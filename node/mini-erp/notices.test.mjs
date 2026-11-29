@@ -557,6 +557,57 @@ test('una importación cortada por un reinicio queda en error al arrancar, y el 
   assert.equal(almacen.estado().fase, 'listo');
 });
 
+// --- Sandbox con aviso real ---
+
+// Un fetch que lleva los orígenes https dados a la API falsa en 127.0.0.1, como si fueran ellos. Anota la
+// URL que pidió el código, antes de cambiarla. Se restaura al terminar la prueba.
+function httpsSimulado(t, origenes, destino) {
+  const original = globalThis.fetch;
+  const pedidas = [];
+  globalThis.fetch = (url, opciones) => {
+    const pedida = new URL(url);
+    pedidas.push(pedida.href);
+    if (!origenes.includes(pedida.origin)) return Promise.reject(new TypeError('fetch failed'));
+    return original(new URL(`${pedida.pathname}${pedida.search}`, destino), opciones);
+  };
+  t.after(() => (globalThis.fetch = original));
+  return pedidas;
+}
+
+test('Importa_un_aviso_de_prueba_de_la_plataforma', async (t) => {
+  // El aviso de una sesión de prueba: el mismo cuerpo y la misma firma que uno real, con "prueba": true
+  // como segunda clave, el RUT sintético de la sesión y respaldo.url en la API real.
+  const urlDelRespaldo = `https://api.enrolamiento.cl/v1/respaldos/${ID_DEL_RESPALDO}/descargar`;
+  const firmadaHttps = 'https://almacen.enrolamiento.test/firmada/abc?firma=xyz';
+  const api = await apiFalsa(t, { urlFirmada: firmadaHttps });
+  const pedidas = httpsSimulado(t, ['https://api.enrolamiento.cl', 'https://almacen.enrolamiento.test'], api.origen);
+  // Modo prueba, sin ENROLAMIENTO_URL: la API configurada es la de siempre.
+  const { almacen, receptor, config } = await receptorDePrueba(t, { env: { ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO: '' } });
+  assert.equal(config.modo, 'prueba');
+  assert.equal(config.urlBase, 'https://api.enrolamiento.cl');
+  const aviso = {
+    evento: 'certificacion.finalizada',
+    prueba: true,
+    id: nuevoId(),
+    fecha: '2026-11-28T15:04:05-03:00',
+    rut: RUT,
+    resolucion: { numero: 80, fecha: '2026-11-27' },
+    respaldo: respaldoListo(urlDelRespaldo),
+  };
+  assert.deepEqual(Object.keys(aviso).slice(0, 2), ['evento', 'prueba']);
+
+  const resultado = receptor.recibir('/webhooks/certificacion', ...firmado(aviso));
+  assert.equal(resultado.status, 200);
+  await resultado.despues;
+  assert.equal(almacen.estado().fase, 'listo', JSON.stringify(almacen.estado()));
+  assert.equal(almacen.estado().respaldoId, ID_DEL_RESPALDO);
+  assert.deepEqual(almacen.resumen(), RESUMEN_DEL_EJEMPLO);
+  // La URL firmada se pidió a la API real con las credenciales, y el archivo, a la URL https sin ellas.
+  assert.deepEqual(pedidas, [`${urlDelRespaldo}?formato=json`, firmadaHttps]);
+  assert.equal(api.pedidos[0].autorizacion, BASIC);
+  assert.equal(api.pedidos[1].autorizacion, undefined);
+});
+
 // --- El servidor de verdad ---
 
 async function arrancarErp(t, env) {

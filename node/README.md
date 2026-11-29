@@ -174,13 +174,18 @@ de un minuto el recorrido llega a la pantalla de cierre, y debajo quedan los eve
   [guía](https://developers.enrolamiento.cl/docs/portabilidad/#probar).
 - **Desde `localhost` no hay que registrar el origen.** En cualquier otro dominio, regístrelo antes
   en el portal de clientes, **Portabilidad › Instalación**.
-- **Una sesión de prueba no envía webhooks.** Para probar su receptor, use `npm run webhooks:probar`. Para ver
-  el camino completo, con el aviso, la descarga del respaldo y la importación, pruebe el [Mini ERP](#mini-erp).
+- **Una sesión de prueba avisa solo a las suscripciones de prueba.** Con un RUT sintético, como el de este
+  ejemplo, al terminar el recorrido manda sus avisos a las suscripciones del grupo **De prueba** (**Mi Cuenta ›
+  Webhooks**), con `"prueba": true` en el cuerpo. Sin una suscripción de prueba no manda nada. Para probar su
+  receptor en su máquina, use `npm run webhooks:probar`. Para ver el camino completo, con el aviso, la descarga
+  del respaldo y la importación, pruebe el [Mini ERP](#mini-erp).
 
 Si la página dice que no pudo crear la sesión, la consola del servidor trae el motivo:
 
 | Motivo | Qué significa |
 |---|---|
+| `PORTABILIDAD_NO_HABILITADA` | La Portabilidad no está habilitada para su cuenta (403). Escriba a soporte, como dice el mensaje. No lo reintente |
+| `PRODUCCION_NO_HABILITADA` | Se pidió una sesión real y su cuenta todavía no crea sesiones reales (403). Se habilita en **Portabilidad › Pasar a producción**. Este ejemplo pide siempre una de prueba |
 | `WIDGET_NO_HABILITADO` | El widget todavía no está habilitado para su cuenta. No lo reintente |
 | `FUNCION_NO_CONTRATADA` | Se pidió una sesión real sin el respaldo activo. Este ejemplo pide siempre una de prueba |
 | `DATOS_INVALIDOS` | Un campo del pedido no es válido; el mensaje dice cuál |
@@ -211,6 +216,11 @@ npm run mini-erp
 Abra `http://localhost:3000`, pulse **Traer mi empresa** y recorra el widget. Al terminar, **Simular el aviso**
 corre `webhooks enviar` del SDK: un aviso firmado con el respaldo de ejemplo listo para descargar. El ERP lo
 verifica, descarga el respaldo y lo importa, como lo haría con uno real.
+
+Con una suscripción de prueba y un túnel que reenvíe solo `/webhooks/…`, el aviso lo manda Enrolamiento al
+terminar el recorrido, firmado como uno real y con `"prueba": true`. El ERP sigue en modo prueba y descarga el
+respaldo de ejemplo desde la API real. Los pasos están en
+[Sandbox con aviso real](mini-erp/README.md#sandbox-con-aviso-real).
 
 Cómo cambiar la marca, qué archivos copiar a su sistema y qué exige el modo real están en
 [`mini-erp/README.md`](mini-erp/README.md).

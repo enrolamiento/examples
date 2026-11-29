@@ -12,7 +12,8 @@ Muestra la integración completa, de punta a punta:
 4. su servidor descarga el respaldo y lo importa.
 
 En una prueba el camino es el mismo que en producción. Solo cambia de dónde sale el aviso: en la prueba lo
-manda la línea de comandos del SDK y en producción, Enrolamiento.
+manda la línea de comandos del SDK, o Enrolamiento por un túnel ([Sandbox con aviso real](#sandbox-con-aviso-real)),
+y en producción, Enrolamiento.
 
 ## Probarlo en su máquina
 
@@ -36,7 +37,8 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
 En la prueba sirve cualquier texto, porque el aviso lo firma el CLI con ese mismo secreto, el que verifica el
-ERP. Pero uno de menos de 8 caracteres aparece tal cual en la salida de «Simular el aviso».
+ERP. Pero uno de menos de 8 caracteres aparece tal cual en la salida de «Simular el aviso». Para recibir el aviso
+de Enrolamiento, es el secreto de su suscripción de prueba ([Sandbox con aviso real](#sandbox-con-aviso-real)).
 
 1. Abra `http://localhost:3000`. El ERP está vacío: «Trae tu empresa desde el facturador gratuito». Pulse
    **Traer mi empresa**.
@@ -101,6 +103,41 @@ El CLI firma siempre con `ENROLAMIENTO_WEBHOOK_SECRETO`. Para probar la segunda 
 ```bash
 node --env-file=.env node_modules/enrolamiento/dist/cli.js webhooks enviar respaldo.finalizado --url http://localhost:3000/webhooks/respaldo
 ```
+
+## Sandbox con aviso real
+
+«Simular el aviso» prueba el ERP sin salir de su máquina. El paso siguiente es recibir el aviso que manda
+Enrolamiento. Una sesión de prueba con un RUT sintético, como la del ERP (`11111111-1`), avisa al terminar su
+recorrido a las suscripciones **de prueba** de su cuenta. El aviso tiene la misma firma y el mismo cuerpo que uno
+real, con `"prueba": true` como segunda clave:
+
+```json
+{"evento":"certificacion.finalizada","prueba":true,"id":"…","fecha":"…","rut":"11111111-1","resolucion":{…},"respaldo":{"estado":"listo","url":"https://api.enrolamiento.cl/v1/respaldos/<id>/descargar",…}}
+```
+
+`respaldo.url` es de la API real. El ERP pide la URL firmada con su usuario y su APIKey, baja el respaldo de
+ejemplo de ese RUT y lo importa, igual que con uno real. Sigue en modo prueba: no cambie `MINI_ERP_MODO` ni defina
+`MINI_ERP_RUT`. La sesión de prueba no descuenta cupos.
+
+1. Abra un túnel `https` hacia el puerto del ERP que reenvíe **solo las rutas que empiezan con `/webhooks/`**.
+   Las demás rutas no piden inicio de sesión: por el túnel, cualquiera crearía sesiones con su APIKey, vería lo
+   importado o lo borraría. Lea el aviso de [Modo real](#modo-real): vale igual acá.
+2. En el portal de clientes, **Mi Cuenta › Webhooks**, en el grupo **De prueba**, registre
+   `https://<su túnel>/webhooks/certificacion` para `certificacion.finalizada` y guarde. Copie el secreto de esa
+   suscripción a `ENROLAMIENTO_WEBHOOK_SECRETO` y reinicie el ERP. La dirección sigue las reglas de una real:
+   `https` pública, en el puerto 443.
+3. Pulse **Traer mi empresa** y recorra el widget. No pulse **Simular el aviso**. Al terminar el recorrido,
+   Enrolamiento manda el aviso por el túnel, y la página pasa de **Esperando el aviso** al inicio con la empresa.
+
+- **Un aviso de prueba nunca va a una suscripción real**, ni uno real a una de prueba.
+- **El CLI sigue sirviendo.** Firma con `ENROLAMIENTO_WEBHOOK_SECRETO`, que ahora es el de la suscripción de
+  prueba: «Simular el aviso» y `npm run mini-erp:aviso` funcionan igual.
+- **No hace falta suscribir `respaldo.finalizado`.** El ERP pide siempre el escenario `camino_feliz`, y el
+  respaldo llega listo en `certificacion.finalizada`.
+- **Si el túnel no estaba arriba**, Enrolamiento reintenta la entrega hasta 24 horas. Los avisos de prueba tienen
+  un tope de 60 por cuenta y hora, con los reintentos.
+- **En su sistema, mire `prueba`.** Un aviso con `"prueba": true` viene de una sesión de prueba: no active nada
+  real con él. Un aviso real no trae el campo. El ERP de ejemplo no lo mira: en modo prueba todo es de prueba.
 
 ## Su marca
 
@@ -200,7 +237,7 @@ Con `MINI_ERP_MODO=real` el código es el mismo. Cambia esto:
 Para recibir un aviso de verdad hace falta:
 
 - el respaldo activo en **Mi plan**;
-- sesiones reales habilitadas para su cuenta;
+- sesiones reales habilitadas para su cuenta: complete **Portabilidad › Pasar a producción**, en el portal;
 - una dirección `https` pública que llegue al puerto del ERP, por ejemplo un túnel. Regístrela en **Mi Cuenta ›
   Notificaciones** para `certificacion.finalizada`, con su secreto en `ENROLAMIENTO_WEBHOOK_SECRETO`. Si
   quiere, regístrela también para `respaldo.finalizado`, con su secreto en `ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO`;
@@ -220,7 +257,7 @@ Además de las de [`node/README.md`](../README.md#configuración):
 
 | Variable | Qué es | Por omisión |
 |---|---|---|
-| `ENROLAMIENTO_WEBHOOK_SECRETO` | El secreto de la suscripción a `certificacion.finalizada`. En modo prueba, cualquier texto | Ninguno: sin él, el ERP arranca y el aviso dice qué falta |
+| `ENROLAMIENTO_WEBHOOK_SECRETO` | El secreto de la suscripción a `certificacion.finalizada`. Con «Simular el aviso», cualquier texto; con el [aviso real de prueba](#sandbox-con-aviso-real), el de la suscripción de prueba | Ninguno: sin él, el ERP arranca y el aviso dice qué falta |
 | `ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO` | El secreto de la suscripción a `respaldo.finalizado` | Ninguno: la ruta `/webhooks/respaldo` responde 404 |
 | `MINI_ERP_NOMBRE`, `MINI_ERP_COLOR` | La marca. Vea [Su marca](#su-marca) | `Andes ERP`, `#1D4ED8` |
 | `MINI_ERP_MODO` | `prueba` o `real`. Cualquier otro valor es `prueba` | `prueba` |
@@ -250,11 +287,19 @@ parsea. El PDF se sirve desde el mismo origen con `Content-Type: application/pdf
 nosniff`.
 
 Las pruebas corren en su máquina, sin salir a la red: una API falsa, y el CLI contra el ERP con un secreto de
-prueba.
+prueba. Una imita el aviso de prueba de Enrolamiento, con `respaldo.url` en `https://api.enrolamiento.cl`: el
+`fetch` de esa prueba lleva la API y el almacenamiento `https` a la API falsa.
 
 ```bash
 npm test                                  # todos los ejemplos
 node --test 'mini-erp/**/*.test.mjs'      # solo el Mini ERP
+```
+
+La prueba `Importa_cada_respaldo_sintetico` importa el respaldo de ejemplo de cada RUT sintético. Esos `.zip` no
+vienen en el paquete de npm: están en el repositorio del SDK. Sin `ENROLAMIENTO_RESPALDOS`, la prueba se salta:
+
+```bash
+ENROLAMIENTO_RESPALDOS=<repositorio del SDK>/assets/respaldos-de-ejemplo node --test mini-erp/import.test.mjs
 ```
 
 ## Qué no es
@@ -267,7 +312,7 @@ node --test 'mini-erp/**/*.test.mjs'      # solo el Mini ERP
 - **Guarda una sola empresa.** Importar de nuevo reemplaza lo anterior.
 - **Recuerda los avisos vistos en memoria.** Se olvidan al reiniciar. En su sistema, guárdelos en su base de datos.
 - **No se expone a la red.** Escucha solo en `127.0.0.1` y, salvo los avisos, responde solo a pedidos con el
-  `Host` del propio ERP. En modo real, el aviso llega por el túnel.
+  `Host` del propio ERP. El aviso de Enrolamiento, de prueba o real, llega por el túnel.
 
 ## Si algo falla
 
@@ -276,6 +321,8 @@ node --test 'mini-erp/**/*.test.mjs'      # solo el Mini ERP
 | `No se pudo crear la sesión. Faltan las credenciales en el servidor…` | Falta `ENROLAMIENTO_USUARIO` o `ENROLAMIENTO_APIKEY` | Complete el `.env` y reinicie el ERP |
 | `No se pudo crear la sesión. La API rechazó las credenciales…` | La API no aceptó su usuario o su APIKey (401) | Escriba el usuario como lo muestra el portal. Si generó una APIKey nueva, la anterior dejó de servir. Reinicie el ERP |
 | `No se pudo crear la sesión. El widget no está habilitado para su cuenta.` | El widget todavía no está habilitado para su cuenta | No lo reintente |
+| `No se pudo crear la sesión. La API respondió PORTABILIDAD_NO_HABILITADA…` | La Portabilidad no está habilitada para su cuenta (403). La consola dice `La Portabilidad no está habilitada para su cuenta…` | Escriba a soporte, como dice el mensaje. No lo reintente |
+| `No se pudo crear la sesión. La API respondió PRODUCCION_NO_HABILITADA…` | Modo real, y su cuenta todavía no crea sesiones reales (403). La consola dice `Su cuenta todavía no crea sesiones reales. Complete Portabilidad › Pasar a producción…` | Complete **Portabilidad › Pasar a producción** en el portal. Mientras tanto, vuelva a `MINI_ERP_MODO=prueba` y reinicie el ERP |
 | `No se pudo crear la sesión. La API respondió …` | La API rechazó el pedido | La consola del servidor trae el código y el mensaje |
 | `No cargó el script del widget (enrolamiento.js)…` | El navegador no pudo bajar el script del widget | Revise su conexión, los bloqueadores de contenido y `ENROLAMIENTO_WIDGET`, si la definió |
 | `Falta MINI_ERP_RUT en el .env, o no es un RUT válido…` | Modo real sin el RUT de la empresa, o con un dígito verificador que no corresponde | Defina `MINI_ERP_RUT` y reinicie el ERP |
@@ -283,6 +330,7 @@ node --test 'mini-erp/**/*.test.mjs'      # solo el Mini ERP
 | El comando espera 120 s y termina con el código 1 | El ERP ignoró el aviso: no se había creado una sesión | Pulse **Traer mi empresa** y recorra el widget antes de mandar el aviso |
 | `No está instalado el paquete enrolamiento…` | Falta instalar el SDK | `npm install`, desde `node/` |
 | `El respaldo pesa … bytes: este ejemplo importa hasta 52428800.` | El respaldo pasa el tope del ejemplo | Vea [El tope de tamaño](#el-tope-de-tamaño) |
+| Con la suscripción de prueba, la página sigue en **Esperando el aviso** tras el recorrido | El aviso no llegó al ERP: el túnel no está arriba, la dirección registrada no termina en `/webhooks/certificacion`, o la suscripción no está en el grupo **De prueba**. Si llegó con otro secreto, la consola dice `Aviso rechazado en /webhooks/certificacion` | Revise el túnel, la dirección y `ENROLAMIENTO_WEBHOOK_SECRETO`, y reinicie el ERP. Enrolamiento reintenta la entrega hasta 24 horas |
 | `La url del respaldo no es de la API configurada…` | En modo real llegó un aviso con una URL local, como el del CLI | En modo real, el aviso lo manda Enrolamiento |
 | `Abra el ERP en http://localhost:3000.` (403) | El pedido llegó con otro `Host`: por un túnel, o con un nombre que no es `localhost` ni `127.0.0.1` | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió. Por el túnel solo llegan los avisos |
 | `Solo se borran los datos desde el propio ERP.` o `Solo se crea la sesión desde el propio ERP.` | La página se abrió desde otra dirección | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió |
