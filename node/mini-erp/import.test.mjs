@@ -3,8 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { abrirAlmacen } from './store.mjs';
 import { ErrorDeImportacion, importarRespaldo, TOPE_DE_BYTES, TOPE_DE_ENTRADAS } from './import.mjs';
@@ -54,6 +56,38 @@ test('el .zip de ejemplo se importa: 20 ventas, 10 compras, sus clientes, provee
   assert.equal(almacen.documento('emitidos', '11111111-1_33_1201').folio, 1201);
   assert.equal(String(almacen.archivo('emitidos', '11111111-1_33_1201', 'pdf').subarray(0, 4)), '%PDF');
   assert.match(String(almacen.archivo('recibidos', '99999999-9_61_1290', 'xml')), /<DTE|<\?xml/);
+});
+
+// Un .zip por RUT sintético, el de una sesión de prueba con ese RUT: el paquete los trae en
+// assets/respaldos-de-ejemplo/. Con ENROLAMIENTO_RESPALDOS se leen de otra carpeta (la del SDK sin publicar).
+const RUTS_CON_RESPALDO = ['11111111-1', '44444444-4', '55555555-5', '66666666-6', '77777777-7', '88888888-8', '99999999-9', '12345678-5'];
+const CARPETA_DE_RESPALDOS = process.env.ENROLAMIENTO_RESPALDOS
+  ? pathToFileURL(join(process.env.ENROLAMIENTO_RESPALDOS, '/'))
+  : new URL('../node_modules/enrolamiento/assets/respaldos-de-ejemplo/', import.meta.url);
+// Sin la variable y con un enrolamiento instalado que todavía no los trae, la prueba se salta; con la
+// variable, una carpeta sin los .zip es una falla.
+const SIN_RESPALDOS_POR_RUT = !process.env.ENROLAMIENTO_RESPALDOS && !existsSync(CARPETA_DE_RESPALDOS)
+  ? 'el enrolamiento instalado no trae assets/respaldos-de-ejemplo/ (use ENROLAMIENTO_RESPALDOS)'
+  : false;
+
+test('Importa_cada_respaldo_sintetico', { skip: SIN_RESPALDOS_POR_RUT }, async (t) => {
+  for (const rut of RUTS_CON_RESPALDO) {
+    await t.test(rut, async (t) => {
+      const bytes = await readFile(new URL(`mipyme-backup-${rut}.zip`, CARPETA_DE_RESPALDOS));
+      const { almacen } = await almacenDePrueba(t);
+      const resumen = await importarRespaldo(bytes, { rut, bytesEsperados: bytes.length, almacen });
+      assert.deepEqual(resumen.empresa, { rut, razon_social: 'Ferretería El Faro SpA' });
+      assert.equal(resumen.ventas, 20);
+      assert.equal(resumen.compras, 10);
+      assert.equal(resumen.productos, 12);
+      // La contraparte con el RUT de la empresa no está: sus documentos son de otra del mismo lado.
+      assert.equal(resumen.clientes + resumen.proveedores, rut === RUT ? 9 : 8);
+      assert.equal(String(almacen.archivo('emitidos', `${rut}_33_1201`, 'pdf').subarray(0, 4)), '%PDF');
+      // Con el RUT de otra sesión, el mismo .zip se rechaza.
+      const otro = rut === RUT ? '44444444-4' : RUT;
+      await assert.rejects(importarRespaldo(bytes, { rut: otro, bytesEsperados: bytes.length, almacen }), ErrorDeImportacion);
+    });
+  }
 });
 
 test('importar dos veces el mismo .zip deja un solo juego de datos', async (t) => {
