@@ -134,8 +134,8 @@ ejemplo de ese RUT y lo importa, igual que con uno real. Sigue en modo prueba: n
   prueba: «Simular el aviso» y `npm run mini-erp:aviso` funcionan igual.
 - **No hace falta suscribir `respaldo.finalizado`.** El ERP pide siempre el escenario `camino_feliz`, y el
   respaldo llega listo en `certificacion.finalizada`.
-- **Si el túnel no estaba arriba**, Enrolamiento reintenta la entrega hasta 24 horas. Los avisos de prueba tienen
-  un tope de 60 por cuenta y hora, con los reintentos.
+- **Si el túnel no estaba arriba**, Enrolamiento reintenta la entrega: el último intento sale unas 32,6 horas después
+  del primero. Los avisos de prueba tienen un tope aproximado de 60 por cuenta y hora, con los reintentos.
 - **En su sistema, mire `prueba`.** Un aviso con `"prueba": true` viene de una sesión de prueba: no active nada
   real con él. Un aviso real no trae el campo. El ERP de ejemplo no lo mira: en modo prueba todo es de prueba.
 
@@ -193,7 +193,7 @@ Las dos rutas importan con la misma función. Un respaldo que llega por las dos 
 | Sin el secreto de `certificacion.finalizada`, responde 503 y dice qué variable falta | Así el ERP arranca igual y el motivo queda a la vista |
 | Responde 200 enseguida y descarga después | La API espera 10 segundos, y el respaldo tarda más |
 | Ignora un aviso ya visto, por su `id` | Un aviso puede llegar más de una vez |
-| Con un respaldo importado o importándose, ignora todo aviso que no sea otro respaldo `listo`, de otro `id` | Una entrega se reintenta hasta 24 horas: un aviso viejo o desordenado no pisa lo importado, y el mismo respaldo no se importa dos veces |
+| Con un respaldo importado o importándose, ignora todo aviso que no sea otro respaldo `listo`, de otro `id` | Una entrega se reintenta hasta unas 32,6 horas después de creada: un aviso viejo o desordenado no pisa lo importado, y el mismo respaldo no se importa dos veces |
 | Ignora el aviso de otro RUT, o si no se creó una sesión | El RUT es el de la sesión, nunca el que trae el aviso |
 | Responde 200 a un evento que no conoce, y lo ignora | La API puede agregar eventos. También ignora el de **Enviar prueba** |
 | Pide `respaldo.url` con `?formato=json` y `Authorization: Basic`, y baja la URL firmada con otro GET, sin `Authorization` | El almacenamiento rechaza un pedido con las dos firmas |
@@ -329,7 +329,7 @@ ENROLAMIENTO_RESPALDOS=<repositorio del SDK>/assets/respaldos-de-ejemplo node --
 | El comando espera 120 s y termina con el código 1 | El ERP ignoró el aviso: no se había creado una sesión | Pulse **Traer mi empresa** y recorra el widget antes de mandar el aviso |
 | `No está instalado el paquete enrolamiento…` | Falta instalar el SDK | `npm install`, desde `node/` |
 | `El respaldo pesa … bytes: este ejemplo importa hasta 52428800.` | El respaldo pasa el tope del ejemplo | Vea [El tope de tamaño](#el-tope-de-tamaño) |
-| Con la suscripción de prueba, la página sigue en **Esperando el aviso** tras el recorrido | El aviso no llegó al ERP: el túnel no está arriba, la dirección registrada no termina en `/webhooks/certificacion`, o la suscripción no está en el grupo **De prueba**. Si llegó con otro secreto, la consola dice `Aviso rechazado en /webhooks/certificacion` | Revise el túnel, la dirección y `ENROLAMIENTO_WEBHOOK_SECRETO`, y reinicie el ERP. Enrolamiento reintenta la entrega hasta 24 horas |
+| Con la suscripción de prueba, la página sigue en **Esperando el aviso** tras el recorrido | El aviso no llegó al ERP: el túnel no está arriba, la dirección registrada no termina en `/webhooks/certificacion`, o la suscripción no está en el grupo **De prueba**. Si llegó con otro secreto, la consola dice `Aviso rechazado en /webhooks/certificacion` | Revise el túnel, la dirección y `ENROLAMIENTO_WEBHOOK_SECRETO`, y reinicie el ERP. Enrolamiento reintenta la entrega: el último intento sale unas 32,6 horas después del primero |
 | `La url del respaldo no es de la API configurada…` | En modo real llegó un aviso con una URL local, como el del CLI | En modo real, el aviso lo manda Enrolamiento |
 | `Abra el ERP en http://localhost:3000.` (403) | El pedido llegó con otro `Host`: por un túnel, o con un nombre que no es `localhost` ni `127.0.0.1` | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió. Por el túnel solo llegan los avisos |
 | `Solo se borran los datos desde el propio ERP.` o `Solo se crea la sesión desde el propio ERP.` | La página se abrió desde otra dirección | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió |

@@ -257,7 +257,8 @@ export function crearReceptor({ config, almacen, credenciales, registro = consol
 
     const respaldo = evento.respaldo ?? null;
     // Un respaldo que se importa o ya se importó no lo cambia un aviso viejo o que llegó desordenado: una
-    // entrega se reintenta hasta 24 horas. Solo otro respaldo listo, con otro id, cambia el estado.
+    // entrega se reintenta hasta unas 32,6 horas después de creada. Solo otro respaldo listo, con otro id,
+    // cambia el estado.
     if ((estado.fase === 'importando' || estado.fase === 'listo') && respaldo?.estado !== 'listo') return;
     if (respaldo === null) {
       almacen.anotar({ fase: 'error', detalle: 'La certificación terminó sin respaldo: la cuenta no tiene el respaldo contratado o la empresa no es MiPyme.' });
