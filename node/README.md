@@ -23,7 +23,7 @@ cp .env.example .env
 |---|---|---|
 | `ENROLAMIENTO_USUARIO` | El RUT de su empresa, con guion y dígito verificador | El mismo con el que entra al portal de clientes |
 | `ENROLAMIENTO_APIKEY` | Su «Llave de acceso» | Portal de clientes: **Mi Cuenta**, pestaña **Integración** |
-| `ENROLAMIENTO_WEBHOOK_SECRETO` | El secreto de firma de los webhooks | Portal de clientes: **Mi Cuenta**, pestaña **Notificaciones**. Se muestra una sola vez |
+| `ENROLAMIENTO_WEBHOOK_SECRETO` | El secreto de firma de los webhooks | Portal de clientes: **Mi Cuenta › Webhooks**. Se muestra una sola vez |
 
 `.env` está en `.gitignore`: no lo suba a un repositorio.
 
@@ -92,7 +92,7 @@ Enrolamiento entrega solo a direcciones `https` públicas, en el puerto 443 y co
 válido.
 
 1. Publique el receptor detrás de su proxy o de un túnel `https`.
-2. En el portal de clientes, **Mi Cuenta**, pestaña **Notificaciones**, escriba esa dirección en el
+2. En el portal de clientes, **Mi Cuenta › Webhooks**, en el grupo **Reales**, escriba esa dirección en el
    evento que quiere recibir y marque **Activa**.
 3. Guarde y copie el secreto de firma a `ENROLAMIENTO_WEBHOOK_SECRETO`. Reinicie el receptor.
 4. Pulse **Enviar prueba**.
@@ -186,9 +186,11 @@ Si la página dice que no pudo crear la sesión, la consola del servidor trae el
 |---|---|
 | `PORTABILIDAD_NO_HABILITADA` | La Portabilidad no está habilitada para su cuenta (403). Escriba a soporte, como dice el mensaje. No lo reintente |
 | `PRODUCCION_NO_HABILITADA` | Se pidió una sesión real y su cuenta todavía no crea sesiones reales (403). Se habilita en **Portabilidad › Pasar a producción**. Este ejemplo pide siempre una de prueba |
-| `WIDGET_NO_HABILITADO` | El widget todavía no está habilitado para su cuenta. No lo reintente |
 | `FUNCION_NO_CONTRATADA` | Se pidió una sesión real sin el respaldo activo. Este ejemplo pide siempre una de prueba |
 | `DATOS_INVALIDOS` | Un campo del pedido no es válido; el mensaje dice cuál |
+
+Una versión anterior de la API respondía 404 sin cuerpo en lugar de `PORTABILIDAD_NO_HABILITADA`. El ejemplo lo
+muestra como `WIDGET_NO_HABILITADO`.
 
 Lo que este ejemplo simplifica, y que su sistema tiene que hacer:
 

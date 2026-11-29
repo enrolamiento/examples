@@ -161,7 +161,7 @@ El logo se publica en el portal de clientes, en **Portabilidad › Apariencia de
 
 ## Por qué hay dos rutas de aviso
 
-En **Mi Cuenta**, pestaña **Notificaciones**, cada evento es una suscripción aparte, con su dirección y su propio
+En **Mi Cuenta › Webhooks**, cada evento es una suscripción aparte, con su dirección y su propio
 secreto de firma. Por eso el ERP tiene una ruta por evento, y cada una verifica con el secreto de su suscripción:
 
 | Ruta | Evento | Secreto |
@@ -239,7 +239,7 @@ Para recibir un aviso de verdad hace falta:
 - el respaldo activo en **Mi plan**;
 - sesiones reales habilitadas para su cuenta: complete **Portabilidad › Pasar a producción**, en el portal;
 - una dirección `https` pública que llegue al puerto del ERP, por ejemplo un túnel. Regístrela en **Mi Cuenta ›
-  Notificaciones** para `certificacion.finalizada`, con su secreto en `ENROLAMIENTO_WEBHOOK_SECRETO`. Si
+  Webhooks**, en el grupo **Reales**, para `certificacion.finalizada`, con su secreto en `ENROLAMIENTO_WEBHOOK_SECRETO`. Si
   quiere, regístrela también para `respaldo.finalizado`, con su secreto en `ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO`;
 - el RUT de una empresa real en `MINI_ERP_RUT`, con guion y dígito verificador.
 
@@ -320,7 +320,6 @@ ENROLAMIENTO_RESPALDOS=<repositorio del SDK>/assets/respaldos-de-ejemplo node --
 |---|---|---|
 | `No se pudo crear la sesión. Faltan las credenciales en el servidor…` | Falta `ENROLAMIENTO_USUARIO` o `ENROLAMIENTO_APIKEY` | Complete el `.env` y reinicie el ERP |
 | `No se pudo crear la sesión. La API rechazó las credenciales…` | La API no aceptó su usuario o su APIKey (401) | Escriba el usuario como lo muestra el portal. Si generó una APIKey nueva, la anterior dejó de servir. Reinicie el ERP |
-| `No se pudo crear la sesión. El widget no está habilitado para su cuenta.` | El widget todavía no está habilitado para su cuenta | No lo reintente |
 | `No se pudo crear la sesión. La API respondió PORTABILIDAD_NO_HABILITADA…` | La Portabilidad no está habilitada para su cuenta (403). La consola dice `La Portabilidad no está habilitada para su cuenta…` | Escriba a soporte, como dice el mensaje. No lo reintente |
 | `No se pudo crear la sesión. La API respondió PRODUCCION_NO_HABILITADA…` | Modo real, y su cuenta todavía no crea sesiones reales (403). La consola dice `Su cuenta todavía no crea sesiones reales. Complete Portabilidad › Pasar a producción…` | Complete **Portabilidad › Pasar a producción** en el portal. Mientras tanto, vuelva a `MINI_ERP_MODO=prueba` y reinicie el ERP |
 | `No se pudo crear la sesión. La API respondió …` | La API rechazó el pedido | La consola del servidor trae el código y el mensaje |
@@ -335,3 +334,6 @@ ENROLAMIENTO_RESPALDOS=<repositorio del SDK>/assets/respaldos-de-ejemplo node --
 | `Abra el ERP en http://localhost:3000.` (403) | El pedido llegó con otro `Host`: por un túnel, o con un nombre que no es `localhost` ni `127.0.0.1` | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió. Por el túnel solo llegan los avisos |
 | `Solo se borran los datos desde el propio ERP.` o `Solo se crea la sesión desde el propio ERP.` | La página se abrió desde otra dirección | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió |
 | `EADDRINUSE` al arrancar | Otro programa usa el puerto 3000 | Defina otro en `PUERTO` |
+
+Una versión anterior de la API respondía 404 sin cuerpo en lugar de `PORTABILIDAD_NO_HABILITADA`. El ERP lo muestra
+como `No se pudo crear la sesión. El widget no está habilitado para su cuenta.`: tampoco se reintenta.
