@@ -30,7 +30,7 @@ export function leerConfig(env) {
     widget: env.ENROLAMIENTO_WIDGET || 'https://widget.enrolamiento.cl',
     urlBase: env.ENROLAMIENTO_URL || 'https://api.enrolamiento.cl',
     marca: leerMarca(env),
-    // Cada evento es una suscripción con su propio secreto de firma (Mi Cuenta > Notificaciones).
+    // Cada evento es una suscripción con su propio secreto de firma (Mi Cuenta › Webhooks).
     secretoCertificacion: leerSecreto(env.ENROLAMIENTO_WEBHOOK_SECRETO),
     secretoRespaldo: leerSecreto(env.ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO),
     // Dónde se guarda el respaldo importado. Por omisión mini-erp/datos/, fuera de git; las pruebas

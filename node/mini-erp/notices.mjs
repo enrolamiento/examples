@@ -228,8 +228,14 @@ export function crearReceptor({ config, almacen, credenciales, registro = consol
     return ok(procesar(evento));
   }
 
+  // Dónde está ese secreto: en modo prueba, la suscripción del grupo «De prueba» (o cualquier texto, con
+  // «Simular el aviso»); en modo real, la del grupo «Reales».
   function sinSecreto(variable) {
-    const mensaje = `Falta ${variable} en el .env: el secreto de firma de esta suscripción (Mi Cuenta › Notificaciones). Defínalo y reinicie el Mini ERP.`;
+    const donde =
+      config.modo === 'real'
+        ? 'el secreto de firma de su suscripción real (Mi Cuenta › Webhooks › Reales)'
+        : 'el secreto de firma de su suscripción de prueba (Mi Cuenta › Webhooks › De prueba). Con «Simular el aviso» sirve cualquier texto';
+    const mensaje = `Falta ${variable} en el .env: ${donde}. Defínalo y reinicie el Mini ERP.`;
     registro.error(`Aviso sin verificar: ${mensaje}`);
     return { status: 503, cuerpo: { error: 'SIN_SECRETO', mensaje } };
   }

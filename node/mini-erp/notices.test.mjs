@@ -324,8 +324,21 @@ test('sin ENROLAMIENTO_WEBHOOK_SECRETO el aviso responde 503 con un cuerpo que n
   const antes = almacen.estado();
   const resultado = receptor.recibir('/webhooks/certificacion', ...firmado(certificacion(null)));
   assert.equal(resultado.status, 503);
-  assert.match(JSON.stringify(resultado.cuerpo), /ENROLAMIENTO_WEBHOOK_SECRETO/);
+  assert.deepEqual(resultado.cuerpo, {
+    error: 'SIN_SECRETO',
+    mensaje:
+      'Falta ENROLAMIENTO_WEBHOOK_SECRETO en el .env: el secreto de firma de su suscripción de prueba (Mi Cuenta › Webhooks › De prueba). Con «Simular el aviso» sirve cualquier texto. Defínalo y reinicie el Mini ERP.',
+  });
   assert.deepEqual(almacen.estado(), antes);
+
+  // En modo real, el secreto es el de la suscripción del grupo «Reales».
+  const real = await receptorDePrueba(t, { env: { ENROLAMIENTO_WEBHOOK_SECRETO: '', MINI_ERP_MODO: 'real', MINI_ERP_RUT: '12345678-5' } });
+  const enReal = real.receptor.recibir('/webhooks/certificacion', ...firmado(certificacion(null, { rut: '12345678-5' })));
+  assert.equal(enReal.status, 503);
+  assert.equal(
+    enReal.cuerpo.mensaje,
+    'Falta ENROLAMIENTO_WEBHOOK_SECRETO en el .env: el secreto de firma de su suscripción real (Mi Cuenta › Webhooks › Reales). Defínalo y reinicie el Mini ERP.',
+  );
 });
 
 test('certificacion.finalizada con el respaldo listo: 200 enseguida y, al terminar, los datos importados', async (t) => {
