@@ -281,6 +281,14 @@ test('con el almacén vacío, las listas llevan al inicio', async () => {
   assert.ok((await pagina('/', sitios.vacio)).html.includes('Trae tu empresa desde el facturador gratuito'));
 });
 
+test('Esperando el aviso dice cuánto suele tardar', async () => {
+  const { respuesta, html } = await pagina('/recorrido');
+  assert.equal(respuesta.status, 200);
+  const esperando = /<section id="esperando"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+  assert.match(esperando, /<h2>Esperando el aviso<\/h2>/);
+  assert.ok(esperando.includes('Suele llegar en uno o dos minutos.'), esperando);
+});
+
 test('«Empezar de nuevo» borra lo importado solo con POST desde el mismo ERP', async () => {
   const sitio = sitios.reiniciar;
   const conDatos = async () => (await pagina('/', sitio)).html.includes('Ferretería El Faro SpA');

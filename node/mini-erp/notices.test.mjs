@@ -715,7 +715,7 @@ test('Importa_un_aviso_de_prueba_de_la_plataforma', async (t) => {
 // El ejemplo de «Avisos de prueba» de la guía de webhooks (developers.enrolamiento.cl/docs/webhooks/), copiado
 // tal cual: el cuerpo que firma la plataforma para el RUT 11111111-1. Si la guía cambia, se copia de nuevo.
 const AVISO_DE_LA_GUIA =
-  '{"evento":"certificacion.finalizada","prueba":true,"id":"0f8fad5b-d9cb-469f-a165-70867728950e","fecha":"2026-11-14T15:04:05-03:00","rut":"11111111-1","resolucion":{"numero":80,"fecha":"2026-11-13"},"respaldo":{"estado":"listo","url":"https://api.enrolamiento.cl/v1/respaldos/3f9c2a7e5b1d4c08a6e2f0b9d7c41e53/descargar","documentos":{"emitidos":1253,"recibidos":1793,"faltantes":0},"completo_hasta":"2026-11-13","bytes":221994,"catalogo":"normalizado","disponible_hasta":"2026-11-21"}}';
+  '{"evento":"certificacion.finalizada","prueba":true,"id":"0f8fad5b-d9cb-469f-a165-70867728950e","fecha":"2026-11-14T15:04:05-03:00","rut":"11111111-1","resolucion":{"numero":80,"fecha":"2026-11-13"},"respaldo":{"estado":"listo","url":"https://api.enrolamiento.cl/v1/respaldos/3f9c2a7e5b1d4c08a6e2f0b9d7c41e53/descargar","documentos":{"emitidos":20,"recibidos":10,"faltantes":0},"completo_hasta":"2026-11-13","bytes":221994,"catalogo":"normalizado","disponible_hasta":"2026-11-21"}}';
 
 test('el aviso de prueba de la plataforma, tal cual lo documenta la guía, se importa de punta a punta', async (t) => {
   // bytes 221994 es el tamaño del .zip de ejemplo de 11111111-1. Si la plataforma no puede leerlo, llega null.
@@ -733,6 +733,10 @@ test('el aviso de prueba de la plataforma, tal cual lo documenta la guía, se im
       await resultado.despues;
       assert.equal(almacen.estado().fase, 'listo', JSON.stringify(almacen.estado()));
       assert.deepEqual(almacen.resumen(), RESUMEN_DEL_EJEMPLO);
+      // Lo que el aviso anuncia es lo que se importa: las ventas son los emitidos y las compras, los recibidos.
+      const { documentos } = JSON.parse(cuerpo).respaldo;
+      assert.equal(almacen.resumen().ventas, documentos.emitidos);
+      assert.equal(almacen.resumen().compras, documentos.recibidos);
       assert.deepEqual(pedidas, [`https://api.enrolamiento.cl/v1/respaldos/${ID_DEL_RESPALDO}/descargar?formato=json`, firmadaHttps]);
     });
   }

@@ -446,6 +446,7 @@ export function paginaRecorrido(config) {
             <h2>Esperando el aviso</h2>
             <p>La empresa terminó el recorrido. ${nombre} importa sus datos cuando llega el aviso firmado
               <code>certificacion.finalizada</code> con el respaldo listo: lo que activa su sistema es el webhook, no esta pantalla.</p>
+            <p>Suele llegar en uno o dos minutos.</p>
             <div id="esperando-acciones" class="panel-acciones"></div>
           </div>
         </section>`,
