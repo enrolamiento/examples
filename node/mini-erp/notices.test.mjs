@@ -64,6 +64,11 @@ async function apiFalsa(t, como = {}) {
         respuesta.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': String(TOPE_DE_BYTES + 1) });
         return respuesta.write(contenido.subarray(0, 10));
       }
+      // Un Content-Length dado tal cual, con el contenido entero detrás.
+      if (como.archivo === 'largo-dado') {
+        respuesta.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': como.largo });
+        return respuesta.end(contenido);
+      }
       if (como.archivo === 'sin-largo') {
         respuesta.writeHead(200, { 'Content-Type': 'application/zip' });
         respuesta.write(contenido.subarray(0, 10));
@@ -201,6 +206,20 @@ test('bytes null con Content-Length sobre el tope: rechaza sin leer el cuerpo', 
   await assert.rejects(
     descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: null, config: PRUEBA, esperas: { archivo: 2000 } }),
     (error) => error instanceof ErrorDeDescarga && error.message === `El respaldo pesa ${TOPE_DE_BYTES + 1} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`,
+  );
+});
+
+test('bytes null con Content-Length 0: archivo vacío; con uno malformado: falla sin importar nada', async (t) => {
+  const vacio = await apiFalsa(t, { archivo: 'largo-dado', largo: '0', contenido: Buffer.alloc(0) });
+  await assert.rejects(
+    descargarRespaldo(vacio.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: null, config: PRUEBA }),
+    (error) => error instanceof ErrorDeDescarga && error.message === 'El archivo del respaldo llegó vacío.',
+  );
+  // fetch no entrega una respuesta con un Content-Length que no es un número: falla como un corte de la conexión.
+  const malformado = await apiFalsa(t, { archivo: 'largo-dado', largo: 'doce' });
+  await assert.rejects(
+    descargarRespaldo(malformado.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: null, config: PRUEBA }),
+    (error) => error instanceof ErrorDeDescarga && !error.message.includes('/firmada/'),
   );
 });
 

@@ -223,7 +223,7 @@ Las dos rutas importan con la misma función. Un respaldo que llega por las dos 
 | Pide la URL firmada a mano, con `fetch` | Solo porque en modo prueba el CLI sirve la descarga en `127.0.0.1`, y no en la API. En su sistema, use `enrolamiento.respaldos.descargar({ id })` del SDK, con el `id` de `respaldo.url` (`/v1/respaldos/{id}/descargar`): manda `?formato=json`, habla solo con su `urlBase`, reintenta y deja `X-Codigo-Error` en `ErrorDeApi.codigo`. Devuelve `{ url, vence }`, y el archivo se baja de esa `url` igual que acá |
 | No sigue redirecciones | Un cliente HTTP que las sigue puede reenviar su credencial a otro host |
 | Manda su usuario y su APIKey solo a la API configurada, por `https`. En modo prueba, también a `localhost` y `127.0.0.1` | La URL del aviso no decide a quién se le entregan las credenciales |
-| Compara el archivo con `respaldo.bytes` y corta lo que pase de ese tamaño. Si `bytes` llega en `null`, compara con el `Content-Length` del archivo; sin `Content-Length`, lee hasta el tope y corta ahí | Un archivo de otro tamaño no es el respaldo del aviso. La guía define `bytes` como entero o `null` |
+| Compara el archivo con `respaldo.bytes` y corta lo que pase de ese tamaño. Si `bytes` llega en `null`, toma el tamaño del `Content-Length` del archivo; sin `Content-Length`, lee hasta el tope y corta ahí | Un archivo de otro tamaño no es el respaldo del aviso. La guía define `bytes` como entero o `null` |
 | Abre el `.zip` y acepta solo la forma de un respaldo (abajo) | El `.zip` llega por la red: ningún nombre de adentro se usa como ruta en el disco |
 | Reemplaza lo importado todo o nada | Un `.zip` dañado o rechazado deja intactos los datos que ya había |
 

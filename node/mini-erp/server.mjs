@@ -157,8 +157,9 @@ const ORIGENES_PROPIOS = [`http://localhost:${config.puerto}`, `http://127.0.0.1
 const delPropioErp = (pedido) => pedido.headers.origin === undefined || ORIGENES_PROPIOS.includes(pedido.headers.origin);
 
 // A qué nombre se le pidió la página. El ERP se abre solo como localhost o 127.0.0.1, con su puerto. Otro
-// Host es un túnel, que en modo real debe exponer solo los avisos (y aun así podría llegar todo), o una
-// página que hace DNS rebinding: un nombre suyo que apunta a 127.0.0.1. Las dos ven 403.
+// Host es un túnel o una página que hace DNS rebinding: un nombre suyo que apunta a 127.0.0.1. Desde un Host
+// ajeno pasa solo POST /webhooks/*, que se verifica por su firma; lo demás ve 403. Por eso el túnel no
+// necesita filtrar rutas.
 const HOSTS_PROPIOS = [`localhost:${config.puerto}`, `127.0.0.1:${config.puerto}`];
 const esUnAviso = (pedido, url) => pedido.method === 'POST' && url.pathname.startsWith('/webhooks/');
 const conHostPropio = (pedido) => HOSTS_PROPIOS.includes(pedido.headers.host?.toLowerCase());

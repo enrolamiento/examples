@@ -88,18 +88,22 @@ async function leerArchivo(respuesta, bytes) {
   const quien = bytes === null ? 'su Content-Length' : 'el aviso';
   if (bytes === null && largo !== null) {
     const declarado = Number(largo);
-    if (!Number.isSafeInteger(declarado) || declarado <= 0) {
-      await respuesta.body?.cancel();
+    if (largo.trim() !== '' && declarado === 0) {
+      await respuesta.body?.cancel().catch(() => {});
+      fallar('El archivo del respaldo llegó vacío.');
+    }
+    if (!Number.isSafeInteger(declarado) || declarado < 0) {
+      await respuesta.body?.cancel().catch(() => {});
       fallar('El aviso no trae el tamaño del respaldo (bytes), y el Content-Length del archivo no es un tamaño válido.');
     }
     if (declarado > TOPE_DE_BYTES) {
-      await respuesta.body?.cancel();
+      await respuesta.body?.cancel().catch(() => {});
       fallar(`El respaldo pesa ${declarado} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`);
     }
     bytes = declarado;
   }
   if (bytes !== null && largo !== null && Number(largo) !== bytes) {
-    await respuesta.body?.cancel();
+    await respuesta.body?.cancel().catch(() => {});
     fallar(`El archivo pesa ${largo} bytes y el aviso dice ${bytes}.`);
   }
   // Sin bytes ni Content-Length, el único límite es el tope.
