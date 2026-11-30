@@ -22,8 +22,8 @@ cp .env.example .env
 | Variable | Qué es | Dónde se obtiene |
 |---|---|---|
 | `ENROLAMIENTO_USUARIO` | El RUT de su empresa, con guion y dígito verificador | El mismo con el que entra al portal de clientes |
-| `ENROLAMIENTO_APIKEY` | Su «Llave de acceso» | Portal de clientes: **Mi Cuenta**, pestaña **Integración** |
-| `ENROLAMIENTO_WEBHOOK_SECRETO` | El secreto de firma de los webhooks | Portal de clientes: **Mi Cuenta › Webhooks**. Se muestra una sola vez |
+| `ENROLAMIENTO_APIKEY` | Su «Llave de acceso» | Portal de clientes: **Mi cuenta › API** |
+| `ENROLAMIENTO_WEBHOOK_SECRETO` | El secreto de firma de los webhooks | Portal de clientes: **Mi cuenta › Webhooks**. Se muestra una sola vez |
 
 `.env` está en `.gitignore`: no lo suba a un repositorio.
 
@@ -92,7 +92,7 @@ Enrolamiento entrega solo a direcciones `https` públicas, en el puerto 443 y co
 válido.
 
 1. Publique el receptor detrás de su proxy o de un túnel `https`.
-2. En el portal de clientes, **Mi Cuenta › Webhooks**, en el grupo **Reales**, escriba esa dirección en el
+2. En el portal de clientes, **Mi cuenta › Webhooks**, en el grupo **Reales**, escriba esa dirección en el
    evento que quiere recibir y marque **Activa**.
 3. Guarde y copie el secreto de firma a `ENROLAMIENTO_WEBHOOK_SECRETO`. Reinicie el receptor.
 4. Pulse **Enviar prueba**.
@@ -163,8 +163,8 @@ node --env-file=.env portability-widget/server.mjs
 
 Abra `http://localhost:3000`. Aparece el widget pidiendo el certificado digital: suba cualquier
 archivo `.pfx` o `.p12` de hasta 75 KB, escriba cualquier contraseña y acepte el uso del certificado.
-En una sesión de prueba el contenido no se valida ni se guarda. Confirme los datos de ejemplo y
-agregue un producto y un servicio, cada uno con su nombre y su precio en números. Desde ahí, en cerca
+En una sesión de prueba el contenido no se valida ni se guarda. Confirme los datos de ejemplo. Si el
+widget pide productos o servicios, agregue uno de cada uno con su precio en números. Desde ahí, en cerca
 de un minuto el recorrido llega a la pantalla de cierre, y debajo quedan los eventos: `ready`, varios
 `step_change` y `completed`.
 
@@ -175,8 +175,8 @@ de un minuto el recorrido llega a la pantalla de cierre, y debajo quedan los eve
 - **Desde `localhost` no hay que registrar el origen.** En cualquier otro dominio, regístrelo antes
   en el portal de clientes, **Portabilidad › Instalación**.
 - **Una sesión de prueba avisa solo a las suscripciones de prueba.** Con un RUT sintético, como el de este
-  ejemplo, al terminar el recorrido manda sus avisos a las suscripciones del grupo **De prueba** (**Mi Cuenta ›
-  Webhooks**), con `"prueba": true` en el cuerpo. Sin una suscripción de prueba no manda nada. Para probar su
+  ejemplo, uno o dos minutos después de terminar el recorrido manda sus avisos a las suscripciones del grupo
+  **De prueba** (**Mi cuenta › Webhooks**), con `"prueba": true` en el cuerpo. Sin una suscripción de prueba no manda nada. Para probar su
   receptor en su máquina, use `npm run webhooks:probar`. Para ver el camino completo, con el aviso, la descarga
   del respaldo y la importación, pruebe el [Mini ERP](#mini-erp).
 
@@ -219,10 +219,12 @@ Abra `http://localhost:3000`, pulse **Traer mi empresa** y recorra el widget. Al
 corre `webhooks enviar` del SDK: un aviso firmado con el respaldo de ejemplo listo para descargar. El ERP lo
 verifica, descarga el respaldo y lo importa, como lo haría con uno real.
 
-Con una suscripción de prueba y un túnel que reenvíe solo `/webhooks/…`, el aviso lo manda Enrolamiento al
-terminar el recorrido, firmado como uno real y con `"prueba": true`. El ERP sigue en modo prueba y descarga el
-respaldo de ejemplo desde la API real. Los pasos están en
-[Sandbox con aviso real](mini-erp/README.md#sandbox-con-aviso-real).
+Con una suscripción de prueba y un túnel `https` (`cloudflared tunnel --url http://localhost:3000` o
+`ngrok http 3000`), el aviso lo manda Enrolamiento uno o dos minutos después de terminar el recorrido, firmado
+como uno real y con `"prueba": true`. `ngrok` pide antes, una sola vez, `ngrok config add-authtoken <token>`,
+con el token de su cuenta de ngrok. Por el túnel, el ERP atiende solo `POST /webhooks/…` y responde 403 a lo
+demás, sin un proxy propio. El ERP sigue en modo prueba y descarga el respaldo de ejemplo desde la API real.
+Los pasos están en [Sandbox con aviso real](mini-erp/README.md#sandbox-con-aviso-real).
 
 Cómo cambiar la marca, qué archivos copiar a su sistema y qué exige el modo real están en
 [`mini-erp/README.md`](mini-erp/README.md).

@@ -80,25 +80,44 @@ async function exigir200(respuesta, queSePide) {
 }
 
 // Lee el archivo hasta `bytes` y ni uno más: un archivo de otro tamaño se corta y se rechaza.
+//
+// `bytes` es «entero o null» en la guía. Con null, el tamaño lo dice el Content-Length del archivo, con el
+// mismo tope; sin Content-Length, se lee hasta TOPE_DE_BYTES y lo que pase se corta y se rechaza.
 async function leerArchivo(respuesta, bytes) {
   const largo = respuesta.headers.get('content-length');
-  if (largo !== null && Number(largo) !== bytes) {
+  const quien = bytes === null ? 'su Content-Length' : 'el aviso';
+  if (bytes === null && largo !== null) {
+    const declarado = Number(largo);
+    if (!Number.isSafeInteger(declarado) || declarado <= 0) {
+      await respuesta.body?.cancel();
+      fallar('El aviso no trae el tamaño del respaldo (bytes), y el Content-Length del archivo no es un tamaño válido.');
+    }
+    if (declarado > TOPE_DE_BYTES) {
+      await respuesta.body?.cancel();
+      fallar(`El respaldo pesa ${declarado} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`);
+    }
+    bytes = declarado;
+  }
+  if (bytes !== null && largo !== null && Number(largo) !== bytes) {
     await respuesta.body?.cancel();
     fallar(`El archivo pesa ${largo} bytes y el aviso dice ${bytes}.`);
   }
+  // Sin bytes ni Content-Length, el único límite es el tope.
+  const tope = bytes ?? TOPE_DE_BYTES;
   const trozos = [];
   let total = 0;
   try {
     for await (const trozo of respuesta.body ?? []) {
       total += trozo.length;
-      if (total > bytes) fallar(`El archivo pesa más de los ${bytes} bytes que dice el aviso.`);
+      if (total > tope) fallar(bytes === null ? `El respaldo pasa el tope de ${TOPE_DE_BYTES} bytes.` : `El archivo pesa más de los ${bytes} bytes que dice ${quien}.`);
       trozos.push(trozo);
     }
   } catch (error) {
     if (error instanceof ErrorDeDescarga) throw error;
     fallar('Se cortó la descarga del archivo.');
   }
-  if (total !== bytes) fallar(`El archivo pesa ${total} bytes y el aviso dice ${bytes}.`);
+  if (bytes === null && total === 0) fallar('El archivo del respaldo llegó vacío.');
+  if (bytes !== null && total !== bytes) fallar(`El archivo pesa ${total} bytes y ${quien} dice ${bytes}.`);
   return Buffer.concat(trozos, total);
 }
 
@@ -122,8 +141,9 @@ export async function descargarRespaldo(url, { credenciales, bytesEsperados, con
         : `La url del respaldo no es de la API configurada (${config.urlBase}) ni de esta máquina: no se le mandan las credenciales.`,
     );
   }
-  if (!Number.isSafeInteger(bytesEsperados) || bytesEsperados <= 0) fallar('El aviso no trae el tamaño del respaldo (bytes).');
-  if (bytesEsperados > TOPE_DE_BYTES) fallar(`El respaldo pesa ${bytesEsperados} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`);
+  // bytesEsperados: el `bytes` del aviso, un entero o null. Con null, manda el Content-Length (leerArchivo).
+  if (bytesEsperados !== null && (!Number.isSafeInteger(bytesEsperados) || bytesEsperados <= 0)) fallar('El aviso no trae el tamaño del respaldo (bytes).');
+  if (bytesEsperados !== null && bytesEsperados > TOPE_DE_BYTES) fallar(`El respaldo pesa ${bytesEsperados} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`);
   if (!credenciales?.usuario || !credenciales?.apikey) {
     fallar('Faltan las credenciales para descargar el respaldo: defina ENROLAMIENTO_USUARIO y ENROLAMIENTO_APIKEY en el .env.');
   }
@@ -233,8 +253,8 @@ export function crearReceptor({ config, almacen, credenciales, registro = consol
   function sinSecreto(variable) {
     const donde =
       config.modo === 'real'
-        ? 'el secreto de firma de su suscripción real (Mi Cuenta › Webhooks › Reales)'
-        : 'el secreto de firma de su suscripción de prueba (Mi Cuenta › Webhooks › De prueba). Con «Simular el aviso» sirve cualquier texto';
+        ? 'el secreto de firma de su suscripción real (Mi cuenta › Webhooks › Reales)'
+        : 'el secreto de firma de su suscripción de prueba (Mi cuenta › Webhooks › De prueba). Con «Simular el aviso» sirve cualquier texto';
     const mensaje = `Falta ${variable} en el .env: ${donde}. Defínalo y reinicie el Mini ERP.`;
     registro.error(`Aviso sin verificar: ${mensaje}`);
     return { status: 503, cuerpo: { error: 'SIN_SECRETO', mensaje } };
@@ -296,7 +316,8 @@ export function crearReceptor({ config, almacen, credenciales, registro = consol
     return (async () => {
       try {
         const bytes = await descargarRespaldo(respaldo.url, { credenciales, bytesEsperados: respaldo.bytes, config });
-        const resumen = await importarRespaldo(bytes, { rut: config.rut, bytesEsperados: respaldo.bytes, almacen });
+        // Con `bytes` null en el aviso, el importador compara con el largo que se descargó.
+        const resumen = await importarRespaldo(bytes, { rut: config.rut, bytesEsperados: respaldo.bytes ?? bytes.length, almacen });
         almacen.anotar({ fase: 'listo', detalle: `Respaldo importado: ${resumen.ventas} ventas y ${resumen.compras} compras.`, respaldoId });
         registro.log(`Respaldo importado: ${resumen.ventas} ventas y ${resumen.compras} compras.`);
       } catch (error) {

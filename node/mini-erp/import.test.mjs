@@ -137,6 +137,8 @@ test('un respaldo con faltantes.json de la forma real, sin empresa, se importa c
 const RECHAZOS = [
   ['un tamaño distinto de bytesEsperados', () => [EJEMPLO, { bytesEsperados: EJEMPLO.length + 1 }]],
   ['sin bytesEsperados', () => [EJEMPLO, { bytesEsperados: undefined }]],
+  // Con un aviso de bytes null, el receptor pasa el largo descargado: el importador no lo adivina.
+  ['bytesEsperados null', () => [EJEMPLO, { bytesEsperados: null }]],
   ['más de TOPE_DE_BYTES', () => {
     const grande = Buffer.alloc(TOPE_DE_BYTES + 1);
     return [grande, { bytesEsperados: grande.length }];

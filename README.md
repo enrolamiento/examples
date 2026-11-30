@@ -16,7 +16,7 @@ la certificación SII para emisores de DTE.
   [`enrolamiento`](https://www.npmjs.com/package/enrolamiento). El Mini ERP suma
   [`fflate`](https://www.npmjs.com/package/fflate), para abrir el `.zip` del respaldo.
 - **Una cuenta de Enrolamiento**, para el ejemplo que llama a la API: su usuario y su APIKey están en
-  el portal de clientes, **Mi Cuenta**, pestaña **Integración**. Si todavía no tiene cuenta, créela en
+  el portal de clientes, **Mi cuenta › API**. Si todavía no tiene cuenta, créela en
   [www.enrolamiento.cl](https://www.enrolamiento.cl).
 
 El receptor de webhooks se puede probar sin cuenta, en su máquina.
@@ -48,7 +48,7 @@ configuración de cada ejemplo y qué hacer si algo falla están en [`node/READM
 
 ## Compatibilidad
 
-Los ejemplos usan la versión 0.3 del SDK, que habla con la versión 1 de la API (`/v1/…`). Un cambio
+Los ejemplos usan la versión 0.4 del SDK, que habla con la versión 1 de la API (`/v1/…`). Un cambio
 incompatible de la API sube su versión mayor y se anuncia en el
 [changelog](https://developers.enrolamiento.cl/docs/changelog/).
 

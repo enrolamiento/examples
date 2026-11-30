@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { webhooks } from 'enrolamiento';
 import { leerConfig } from './config.mjs';
 import { abrirAlmacen } from './store.mjs';
-import { importarRespaldo } from './import.mjs';
+import { importarRespaldo, TOPE_DE_BYTES } from './import.mjs';
 import { crearReceptor, descargarRespaldo, ErrorDeDescarga, hostPermitido, leerCuerpo, TOPE_DEL_AVISO } from './notices.mjs';
 
 const RUT = '11111111-1';
@@ -35,7 +35,7 @@ const ID_DEL_RESPALDO = '3f9c2a7e5b1d4c08a6e2f0b9d7c41e53';
 const escuchar = (servidor) => new Promise((listo) => servidor.listen(0, '127.0.0.1', () => listo(servidor.address().port)));
 
 // La API y el almacenamiento, en un solo servidor. Anota cada pedido (ruta y si trajo Authorization).
-// `como` cambia lo que responde: { api: 'redirige' | 'falla', archivo: 'redirige' | 'falla' | 'sin-largo',
+// `como` cambia lo que responde: { api: 'redirige' | 'falla', archivo: 'redirige' | 'falla' | 'sin-largo' | 'largo-sobre-el-tope',
 // urlFirmada: texto, contenido: bytes }.
 async function apiFalsa(t, como = {}) {
   const pedidos = [];
@@ -59,6 +59,11 @@ async function apiFalsa(t, como = {}) {
       if (pedido.headers.authorization !== undefined) return respuesta.writeHead(400).end();
       if (como.archivo === 'redirige') return respuesta.writeHead(302, { Location: `${origen}/otra` }).end();
       if (como.archivo === 'falla') return respuesta.writeHead(500).end();
+      // Dice pesar más que el tope, manda unos bytes y no termina nunca: leerlo sería quedarse esperando.
+      if (como.archivo === 'largo-sobre-el-tope') {
+        respuesta.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': String(TOPE_DE_BYTES + 1) });
+        return respuesta.write(contenido.subarray(0, 10));
+      }
       if (como.archivo === 'sin-largo') {
         respuesta.writeHead(200, { 'Content-Type': 'application/zip' });
         respuesta.write(contenido.subarray(0, 10));
@@ -163,6 +168,63 @@ test('la descarga rechaza un archivo de otro tamaño que el del aviso, con o sin
   );
 });
 
+// `bytes` es «entero o null» en la guía. Sin él, el tamaño lo dice el Content-Length del archivo, con el mismo
+// tope; sin Content-Length, se lee hasta el tope y ni un byte más.
+test('bytes null y Content-Length: se baja el archivo entero, del tamaño que dice su Content-Length', async (t) => {
+  const api = await apiFalsa(t);
+  const bytes = await descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: null, config: PRUEBA });
+  assert.ok(Buffer.from(bytes).equals(EJEMPLO));
+  assert.equal(api.pedidos.length, 2);
+});
+
+test('bytes null sin Content-Length: lee con tope y rechaza si lo pasa', async (t) => {
+  const dentro = await apiFalsa(t, { archivo: 'sin-largo' });
+  const bytes = await descargarRespaldo(dentro.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: null, config: PRUEBA });
+  assert.ok(Buffer.from(bytes).equals(EJEMPLO));
+
+  const fuera = await apiFalsa(t, { archivo: 'sin-largo', contenido: Buffer.alloc(TOPE_DE_BYTES + 1) });
+  await assert.rejects(
+    descargarRespaldo(fuera.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: null, config: PRUEBA }),
+    (error) => error instanceof ErrorDeDescarga && error.message === `El respaldo pasa el tope de ${TOPE_DE_BYTES} bytes.`,
+  );
+
+  const vacio = await apiFalsa(t, { archivo: 'sin-largo', contenido: Buffer.alloc(0) });
+  await assert.rejects(
+    descargarRespaldo(vacio.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: null, config: PRUEBA }),
+    (error) => error instanceof ErrorDeDescarga && /vacío/.test(error.message),
+  );
+});
+
+test('bytes null con Content-Length sobre el tope: rechaza sin leer el cuerpo', async (t) => {
+  // El cuerpo no termina nunca: si se leyera, la descarga terminaría por la espera, con otro mensaje.
+  const api = await apiFalsa(t, { archivo: 'largo-sobre-el-tope' });
+  await assert.rejects(
+    descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: null, config: PRUEBA, esperas: { archivo: 2000 } }),
+    (error) => error instanceof ErrorDeDescarga && error.message === `El respaldo pesa ${TOPE_DE_BYTES + 1} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`,
+  );
+});
+
+test('con bytes presente y otro tamaño: rechaza como hoy', async (t) => {
+  const api = await apiFalsa(t, { contenido: Buffer.concat([EJEMPLO, Buffer.alloc(1)]) });
+  await assert.rejects(
+    descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: EJEMPLO.length, config: PRUEBA }),
+    (error) => error instanceof ErrorDeDescarga && error.message === `El archivo pesa ${EJEMPLO.length + 1} bytes y el aviso dice ${EJEMPLO.length}.`,
+  );
+  const sinLargo = await apiFalsa(t, { archivo: 'sin-largo', contenido: Buffer.concat([EJEMPLO, Buffer.alloc(1)]) });
+  await assert.rejects(
+    descargarRespaldo(sinLargo.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: EJEMPLO.length, config: PRUEBA }),
+    (error) => error instanceof ErrorDeDescarga && error.message === `El archivo pesa más de los ${EJEMPLO.length} bytes que dice el aviso.`,
+  );
+  // Un bytes que no es entero ni null sigue siendo un aviso sin tamaño.
+  for (const bytesEsperados of [undefined, 0, -1, 1.5, '221994']) {
+    await assert.rejects(
+      descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados, config: PRUEBA }),
+      (error) => error instanceof ErrorDeDescarga && error.message === 'El aviso no trae el tamaño del respaldo (bytes).',
+      String(bytesEsperados),
+    );
+  }
+});
+
 test('un error de la API trae su X-Codigo-Error en el mensaje', async (t) => {
   const api = await apiFalsa(t, { api: 'con-codigo' });
   await assert.rejects(
@@ -208,7 +270,6 @@ test('sin credenciales, o con un tamaño que pasa el tope, la descarga falla sin
     descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: 600_000_000, config: PRUEBA }),
     ErrorDeDescarga,
   );
-  await assert.rejects(descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: null, config: PRUEBA }), ErrorDeDescarga);
   assert.equal(api.pedidos.length, 0);
 });
 
@@ -264,15 +325,17 @@ const respaldoFinalizado = (respaldo, { rut = RUT, id = nuevoId() } = {}) => ({
 });
 
 // Un aviso firmado como lo firma Enrolamiento: el cuerpo crudo y las cabeceras, en minúsculas como en req.headers.
+// El aviso puede ser un objeto o el texto exacto del cuerpo, como el de la guía.
 function firmado(aviso, secreto = SECRETO) {
-  const cuerpo = JSON.stringify(aviso);
+  const cuerpo = typeof aviso === 'string' ? aviso : JSON.stringify(aviso);
+  const { evento, id } = JSON.parse(cuerpo);
   const firma = webhooks.firmar(cuerpo, secreto);
   return [
     Buffer.from(cuerpo),
     {
       'content-type': 'application/json; charset=utf-8',
-      'x-enrolamiento-evento': aviso.evento,
-      'x-enrolamiento-entrega': aviso.id,
+      'x-enrolamiento-evento': evento,
+      'x-enrolamiento-entrega': id,
       'x-enrolamiento-fecha': firma['X-Enrolamiento-Fecha'],
       'x-enrolamiento-firma': firma['X-Enrolamiento-Firma'],
     },
@@ -327,7 +390,7 @@ test('sin ENROLAMIENTO_WEBHOOK_SECRETO el aviso responde 503 con un cuerpo que n
   assert.deepEqual(resultado.cuerpo, {
     error: 'SIN_SECRETO',
     mensaje:
-      'Falta ENROLAMIENTO_WEBHOOK_SECRETO en el .env: el secreto de firma de su suscripción de prueba (Mi Cuenta › Webhooks › De prueba). Con «Simular el aviso» sirve cualquier texto. Defínalo y reinicie el Mini ERP.',
+      'Falta ENROLAMIENTO_WEBHOOK_SECRETO en el .env: el secreto de firma de su suscripción de prueba (Mi cuenta › Webhooks › De prueba). Con «Simular el aviso» sirve cualquier texto. Defínalo y reinicie el Mini ERP.',
   });
   assert.deepEqual(almacen.estado(), antes);
 
@@ -337,7 +400,7 @@ test('sin ENROLAMIENTO_WEBHOOK_SECRETO el aviso responde 503 con un cuerpo que n
   assert.equal(enReal.status, 503);
   assert.equal(
     enReal.cuerpo.mensaje,
-    'Falta ENROLAMIENTO_WEBHOOK_SECRETO en el .env: el secreto de firma de su suscripción real (Mi Cuenta › Webhooks › Reales). Defínalo y reinicie el Mini ERP.',
+    'Falta ENROLAMIENTO_WEBHOOK_SECRETO en el .env: el secreto de firma de su suscripción real (Mi cuenta › Webhooks › Reales). Defínalo y reinicie el Mini ERP.',
   );
 });
 
@@ -533,6 +596,15 @@ test('sin el secreto de respaldo.finalizado, «sigue armándose» dice qué vari
   assert.match(almacen.estado().detalle, /ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO/);
 });
 
+test('aviso de prueba con bytes null y Content-Length: importa', async (t) => {
+  const api = await apiFalsa(t);
+  const { almacen, receptor } = await receptorDePrueba(t);
+  const resultado = await recibir(receptor, '/webhooks/certificacion', certificacion(respaldoListo(api.urlDelRespaldo, null)));
+  assert.equal(resultado.status, 200);
+  assert.equal(almacen.estado().fase, 'listo', JSON.stringify(almacen.estado()));
+  assert.deepEqual(almacen.resumen(), RESUMEN_DEL_EJEMPLO);
+});
+
 test('una descarga que falla deja el estado en error y lo importado antes intacto', async (t) => {
   const api = await apiFalsa(t, { archivo: 'falla' });
   const { almacen, receptor } = await receptorDePrueba(t);
@@ -619,6 +691,32 @@ test('Importa_un_aviso_de_prueba_de_la_plataforma', async (t) => {
   assert.deepEqual(pedidas, [`${urlDelRespaldo}?formato=json`, firmadaHttps]);
   assert.equal(api.pedidos[0].autorizacion, BASIC);
   assert.equal(api.pedidos[1].autorizacion, undefined);
+});
+
+// El ejemplo de «Avisos de prueba» de la guía de webhooks (developers.enrolamiento.cl/docs/webhooks/), copiado
+// tal cual: el cuerpo que firma la plataforma para el RUT 11111111-1. Si la guía cambia, se copia de nuevo.
+const AVISO_DE_LA_GUIA =
+  '{"evento":"certificacion.finalizada","prueba":true,"id":"0f8fad5b-d9cb-469f-a165-70867728950e","fecha":"2026-11-14T15:04:05-03:00","rut":"11111111-1","resolucion":{"numero":80,"fecha":"2026-11-13"},"respaldo":{"estado":"listo","url":"https://api.enrolamiento.cl/v1/respaldos/3f9c2a7e5b1d4c08a6e2f0b9d7c41e53/descargar","documentos":{"emitidos":1253,"recibidos":1793,"faltantes":0},"completo_hasta":"2026-11-13","bytes":221994,"catalogo":"normalizado","disponible_hasta":"2026-11-21"}}';
+
+test('el aviso de prueba de la plataforma, tal cual lo documenta la guía, se importa de punta a punta', async (t) => {
+  // bytes 221994 es el tamaño del .zip de ejemplo de 11111111-1. Si la plataforma no puede leerlo, llega null.
+  assert.equal(EJEMPLO.length, 221994);
+  const sinBytes = AVISO_DE_LA_GUIA.replace('"bytes":221994', '"bytes":null');
+  assert.notEqual(sinBytes, AVISO_DE_LA_GUIA);
+  for (const [nombre, cuerpo] of [['con bytes 221994', AVISO_DE_LA_GUIA], ['con bytes null', sinBytes]]) {
+    await t.test(nombre, async (t) => {
+      const firmadaHttps = 'https://almacen.enrolamiento.test/firmada/abc?firma=xyz';
+      const api = await apiFalsa(t, { urlFirmada: firmadaHttps });
+      const pedidas = httpsSimulado(t, ['https://api.enrolamiento.cl', 'https://almacen.enrolamiento.test'], api.origen);
+      const { almacen, receptor } = await receptorDePrueba(t, { env: { ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO: '' } });
+      const resultado = receptor.recibir('/webhooks/certificacion', ...firmado(cuerpo));
+      assert.equal(resultado.status, 200);
+      await resultado.despues;
+      assert.equal(almacen.estado().fase, 'listo', JSON.stringify(almacen.estado()));
+      assert.deepEqual(almacen.resumen(), RESUMEN_DEL_EJEMPLO);
+      assert.deepEqual(pedidas, [`https://api.enrolamiento.cl/v1/respaldos/${ID_DEL_RESPALDO}/descargar?formato=json`, firmadaHttps]);
+    });
+  }
 });
 
 // --- El servidor de verdad ---

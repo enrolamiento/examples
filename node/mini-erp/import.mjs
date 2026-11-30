@@ -45,7 +45,8 @@ const rechazar = (mensaje) => {
 const citar = (nombre) => JSON.stringify(nombre.length > 80 ? `${nombre.slice(0, 80)}…` : nombre);
 
 // rut: el de la empresa de la sesión, nunca uno que venga en el aviso o en el .zip.
-// bytesEsperados: el `bytes` del aviso. Un .zip de otro tamaño se rechaza antes de abrirlo.
+// bytesEsperados: el `bytes` del aviso o, si el aviso lo trae en null, el largo que se descargó. Un .zip de otro
+// tamaño se rechaza antes de abrirlo.
 export async function importarRespaldo(bytes, { rut, bytesEsperados, almacen }) {
   if (!(bytes instanceof Uint8Array)) throw new TypeError('importarRespaldo: bytes debe ser un Buffer o un Uint8Array.');
   if (!rutValido(rut)) throw new TypeError('importarRespaldo: rut debe ser un RUT válido, como 11111111-1.');

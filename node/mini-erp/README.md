@@ -17,8 +17,8 @@ y en producción, Enrolamiento.
 
 ## Probarlo en su máquina
 
-Necesita Node 22.12 o más nuevo, y su usuario y su APIKey del portal de clientes (**Mi Cuenta**, pestaña
-**Integración**). Es una sesión de prueba: no hace falta contratar nada.
+Necesita Node 22.12 o más nuevo, y su usuario y su APIKey del portal de clientes (**Mi cuenta › API**). Es una
+sesión de prueba: no hace falta contratar nada.
 
 Todos los comandos se corren desde la carpeta `node/`.
 
@@ -43,8 +43,8 @@ de Enrolamiento, es el secreto de su suscripción de prueba ([Sandbox con aviso 
 1. Abra `http://localhost:3000`. El ERP está vacío: «Trae tu empresa desde el facturador gratuito». Pulse
    **Traer mi empresa**.
 2. Recorra el widget, como en el ejemplo `portability-widget`. Suba cualquier archivo `.pfx` o `.p12` de hasta
-   75 KB, escriba cualquier contraseña y acepte el uso del certificado. Confirme los datos de ejemplo y
-   agregue un producto y un servicio, cada uno con su nombre y su precio en números. En cerca de un minuto el
+   75 KB, escriba cualquier contraseña y acepte el uso del certificado. Confirme los datos de ejemplo. Si el
+   widget pide productos o servicios, agregue uno de cada uno con su precio en números. En cerca de un minuto el
    recorrido termina.
 3. La página pasa a **Esperando el aviso**. Pulse **Simular el aviso**: debajo aparecen el comando y su salida,
    línea por línea.
@@ -112,28 +112,51 @@ recorrido a las suscripciones **de prueba** de su cuenta. El aviso tiene la mism
 real, con `"prueba": true` como segunda clave:
 
 ```json
-{"evento":"certificacion.finalizada","prueba":true,"id":"…","fecha":"…","rut":"11111111-1","resolucion":{…},"respaldo":{"estado":"listo","url":"https://api.enrolamiento.cl/v1/respaldos/<id>/descargar",…}}
+{"evento":"certificacion.finalizada","prueba":true,"id":"…","fecha":"…","rut":"11111111-1","resolucion":{…},"respaldo":{"estado":"listo","url":"https://api.enrolamiento.cl/v1/respaldos/<id>/descargar",…,"bytes":221994,"catalogo":"normalizado",…}}
 ```
 
 `respaldo.url` es de la API real. El ERP pide la URL firmada con su usuario y su APIKey, baja el respaldo de
 ejemplo de ese RUT y lo importa, igual que con uno real. Sigue en modo prueba: no cambie `MINI_ERP_MODO` ni defina
 `MINI_ERP_RUT`. La sesión de prueba no descuenta cupos.
 
-1. Abra un túnel `https` hacia el puerto del ERP que reenvíe **solo las rutas que empiezan con `/webhooks/`**.
-   Las demás rutas no piden inicio de sesión: por el túnel, cualquiera crearía sesiones con su APIKey, vería lo
-   importado o lo borraría. Lea el aviso de [Modo real](#modo-real): vale igual acá.
-2. En el portal de clientes, **Mi Cuenta › Webhooks**, en el grupo **De prueba**, registre
+`respaldo.bytes` es el tamaño del `.zip` de ejemplo. La guía lo define como entero o `null`: si llega en `null`, el
+ERP toma el tamaño del `Content-Length` del archivo, con el mismo [tope](#el-tope-de-tamaño).
+
+1. Abra un túnel `https` hacia el puerto del ERP, con uno de estos comandos (cambie 3000 por su `PUERTO`, si lo
+   cambió):
+
+   ```bash
+   cloudflared tunnel --url http://localhost:3000
+   ngrok http 3000
+   ```
+
+   `ngrok` pide antes, una sola vez, `ngrok config add-authtoken <token>`, con el token de su cuenta de ngrok. El
+   comando muestra la dirección `https` del túnel.
+
+   El túnel publica todo el ERP, y no hace falta un proxy que filtre rutas: desde afuera, el ERP atiende solo
+   `POST /webhooks/…` y responde 403 a todo lo demás. Vea [Por el túnel llegan solo los avisos](#por-el-túnel-llegan-solo-los-avisos).
+2. En el portal de clientes, **Mi cuenta › Webhooks**, en el grupo **De prueba**, registre
    `https://<su túnel>/webhooks/certificacion` para `certificacion.finalizada` y guarde. Copie el secreto de esa
    suscripción a `ENROLAMIENTO_WEBHOOK_SECRETO` y reinicie el ERP. La dirección sigue las reglas de una real:
    `https` pública, en el puerto 443.
-3. Pulse **Traer mi empresa** y recorra el widget. No pulse **Simular el aviso**. Al terminar el recorrido,
-   Enrolamiento manda el aviso por el túnel, y la página pasa de **Esperando el aviso** al inicio con la empresa.
+3. Pulse **Traer mi empresa** y recorra el widget. No pulse **Simular el aviso**. Uno o dos minutos después de
+   terminar el recorrido, Enrolamiento manda el aviso por el túnel, y la página pasa de **Esperando el aviso** al
+   inicio con la empresa.
 
 - **Un aviso de prueba nunca va a una suscripción real**, ni uno real a una de prueba.
 - **El CLI sigue sirviendo.** Firma con `ENROLAMIENTO_WEBHOOK_SECRETO`, que ahora es el de la suscripción de
   prueba: «Simular el aviso» y `npm run mini-erp:aviso` funcionan igual.
 - **No hace falta suscribir `respaldo.finalizado`.** El ERP pide siempre el escenario `camino_feliz`, y el
   respaldo llega listo en `certificacion.finalizada`.
+- **Con el escenario `respaldo_en_curso`, el respaldo llega en otro aviso, por otra ruta.** `certificacion.finalizada`
+  llega a `/webhooks/certificacion` con el respaldo `en_proceso`, y unos dos minutos después llega
+  `respaldo.finalizado`, `listo`. Ese segundo aviso es otra suscripción, con su propio secreto: en el grupo
+  **De prueba**, registre `https://<su túnel>/webhooks/respaldo` para `respaldo.finalizado`, copie su secreto a
+  `ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO` y reinicie el ERP. Sin esa variable, `/webhooks/respaldo` responde 404.
+- **«Probar ahora», en Portabilidad › Instalación del portal, usa el mismo RUT, `11111111-1`, y empieza su guion
+  de cero.** Si lo usa mientras el ERP espera el aviso, puede pisar el recorrido del ERP, y sus avisos llegan
+  también al ERP, que los importa porque son del mismo RUT. No use los dos a la vez. Si pasó, pulse **Borrar los
+  datos** y recorra el widget de nuevo.
 - **Si el túnel no estaba arriba**, Enrolamiento reintenta la entrega: el último intento sale unas 32,6 horas después
   del primero. Los avisos de prueba tienen un tope aproximado de 60 por cuenta y hora, con los reintentos.
 - **En su sistema, mire `prueba`.** Un aviso con `"prueba": true` viene de una sesión de prueba: no active nada
@@ -161,7 +184,7 @@ El logo se publica en el portal de clientes, en **Portabilidad › Apariencia de
 
 ## Por qué hay dos rutas de aviso
 
-En **Mi Cuenta › Webhooks**, cada evento es una suscripción aparte, con su dirección y su propio
+En **Mi cuenta › Webhooks**, cada evento es una suscripción aparte, con su dirección y su propio
 secreto de firma. Por eso el ERP tiene una ruta por evento, y cada una verifica con el secreto de su suscripción:
 
 | Ruta | Evento | Secreto |
@@ -200,7 +223,7 @@ Las dos rutas importan con la misma función. Un respaldo que llega por las dos 
 | Pide la URL firmada a mano, con `fetch` | Solo porque en modo prueba el CLI sirve la descarga en `127.0.0.1`, y no en la API. En su sistema, use `enrolamiento.respaldos.descargar({ id })` del SDK, con el `id` de `respaldo.url` (`/v1/respaldos/{id}/descargar`): manda `?formato=json`, habla solo con su `urlBase`, reintenta y deja `X-Codigo-Error` en `ErrorDeApi.codigo`. Devuelve `{ url, vence }`, y el archivo se baja de esa `url` igual que acá |
 | No sigue redirecciones | Un cliente HTTP que las sigue puede reenviar su credencial a otro host |
 | Manda su usuario y su APIKey solo a la API configurada, por `https`. En modo prueba, también a `localhost` y `127.0.0.1` | La URL del aviso no decide a quién se le entregan las credenciales |
-| Compara el archivo con `respaldo.bytes` y corta lo que pase de ese tamaño | Un archivo de otro tamaño no es el respaldo del aviso |
+| Compara el archivo con `respaldo.bytes` y corta lo que pase de ese tamaño. Si `bytes` llega en `null`, compara con el `Content-Length` del archivo; sin `Content-Length`, lee hasta el tope y corta ahí | Un archivo de otro tamaño no es el respaldo del aviso. La guía define `bytes` como entero o `null` |
 | Abre el `.zip` y acepta solo la forma de un respaldo (abajo) | El `.zip` llega por la red: ningún nombre de adentro se usa como ruta en el disco |
 | Reemplaza lo importado todo o nada | Un `.zip` dañado o rechazado deja intactos los datos que ya había |
 
@@ -216,7 +239,9 @@ repetidas y las compresiones que un respaldo no usa. También topa las entradas 
 
 El ERP descarga e importa respaldos de hasta 50 MB (`TOPE_DE_BYTES`, en [`import.mjs`](import.mjs)). Uno más
 grande se rechaza antes de descargarlo, con el mensaje `El respaldo pesa … bytes: este ejemplo importa hasta
-52428800.`
+52428800.` El tamaño sale de `respaldo.bytes` o, si llega en `null`, del `Content-Length` del archivo. Sin ninguno
+de los dos, el ERP lee hasta el tope y, si el archivo lo pasa, corta la descarga con `El respaldo pasa el tope de
+52428800 bytes.`
 
 El respaldo de ejemplo pesa unos 220 KB. El de una empresa con varios años de documentos puede pesar cientos de
 MB. Este ejemplo lo lee entero en memoria. **Antes de llevarlo a producción, ajuste el tope** y procese el
@@ -238,18 +263,26 @@ Para recibir un aviso de verdad hace falta:
 
 - el respaldo activo en **Mi plan**;
 - sesiones reales habilitadas para su cuenta: complete **Portabilidad › Pasar a producción**, en el portal;
-- una dirección `https` pública que llegue al puerto del ERP, por ejemplo un túnel. Regístrela en **Mi Cuenta ›
+- una dirección `https` pública que llegue al puerto del ERP, por ejemplo un túnel. Regístrela en **Mi cuenta ›
   Webhooks**, en el grupo **Reales**, para `certificacion.finalizada`, con su secreto en `ENROLAMIENTO_WEBHOOK_SECRETO`. Si
   quiere, regístrela también para `respaldo.finalizado`, con su secreto en `ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO`;
 - el RUT de una empresa real en `MINI_ERP_RUT`, con guion y dígito verificador.
 
-**El túnel debe exponer solo `/webhooks/…`.** Las demás rutas no piden inicio de sesión: a través del túnel,
-cualquiera crearía sesiones reales con su APIKey (`POST /sesion` entrega un `client_secret` real), vería las
-listas, los XML y los PDF de una empresa real, o borraría los datos. Configure el túnel para que reenvíe solo
-las rutas que empiezan con `/webhooks/`. Si su túnel no puede filtrar rutas, el ERP igual responde 403 a todo
-pedido que no sea un aviso y no llegue con el `Host` del propio ERP, `localhost:<PUERTO>` o
-`127.0.0.1:<PUERTO>`. Eso lo protege también de una página que hace DNS rebinding contra su máquina. Los avisos
-se aceptan con cualquier `Host`, porque se verifican por su firma.
+Los comandos del túnel son los de [Sandbox con aviso real](#sandbox-con-aviso-real).
+
+### Por el túnel llegan solo los avisos
+
+Las rutas del ERP no piden inicio de sesión. Si llegaran desde afuera, cualquiera crearía sesiones con su APIKey
+(en modo real, `POST /sesion` entrega un `client_secret` real), vería las listas, los XML y los PDF de la empresa,
+o borraría los datos. Por eso el ERP responde 403 a todo pedido que no sea `POST /webhooks/…` y no llegue con el
+`Host` del propio ERP, `localhost:<PUERTO>` o `127.0.0.1:<PUERTO>`. Un túnel manda el `Host` de su dirección
+pública, así que por él solo pasan los avisos, y no hace falta un proxy que filtre rutas. La misma guarda lo
+protege de una página que hace DNS rebinding contra su máquina. Los avisos se aceptan con cualquier `Host`,
+porque se verifican por su firma.
+
+No le pida al túnel que cambie el `Host` por `localhost` (`--http-host-header` en `cloudflared`, `--host-header`
+en `ngrok`): con eso, todo lo que llega por el túnel parecería abierto en su máquina, y la guarda dejaría de
+servir.
 
 ## Variables
 
@@ -311,8 +344,8 @@ ENROLAMIENTO_RESPALDOS=<repositorio del SDK>/assets/respaldos-de-ejemplo node --
   su sistema sale de lo que ya sabe del usuario, nunca del navegador.
 - **Guarda una sola empresa.** Importar de nuevo reemplaza lo anterior.
 - **Recuerda los avisos vistos en memoria.** Se olvidan al reiniciar. En su sistema, guárdelos en su base de datos.
-- **No se expone a la red.** Escucha solo en `127.0.0.1` y, salvo los avisos, responde solo a pedidos con el
-  `Host` del propio ERP. El aviso de Enrolamiento, de prueba o real, llega por el túnel.
+- **No se expone a la red.** Escucha solo en `127.0.0.1` y, salvo los avisos (`POST /webhooks/…`), responde solo
+  a pedidos con el `Host` del propio ERP. El aviso de Enrolamiento, de prueba o real, llega por el túnel.
 
 ## Si algo falla
 
@@ -328,8 +361,8 @@ ENROLAMIENTO_RESPALDOS=<repositorio del SDK>/assets/respaldos-de-ejemplo node --
 | `El comando terminó con el código 2.` | Falta `ENROLAMIENTO_WEBHOOK_SECRETO`, o el comando está mal escrito | La salida dice cuál. Complete el `.env` y reinicie el ERP |
 | El comando espera 120 s y termina con el código 1 | El ERP ignoró el aviso: no se había creado una sesión | Pulse **Traer mi empresa** y recorra el widget antes de mandar el aviso |
 | `No está instalado el paquete enrolamiento…` | Falta instalar el SDK | `npm install`, desde `node/` |
-| `El respaldo pesa … bytes: este ejemplo importa hasta 52428800.` | El respaldo pasa el tope del ejemplo | Vea [El tope de tamaño](#el-tope-de-tamaño) |
-| Con la suscripción de prueba, la página sigue en **Esperando el aviso** tras el recorrido | El aviso no llegó al ERP: el túnel no está arriba, la dirección registrada no termina en `/webhooks/certificacion`, o la suscripción no está en el grupo **De prueba**. Si llegó con otro secreto, la consola dice `Aviso rechazado en /webhooks/certificacion` | Revise el túnel, la dirección y `ENROLAMIENTO_WEBHOOK_SECRETO`, y reinicie el ERP. Enrolamiento reintenta la entrega: el último intento sale unas 32,6 horas después del primero |
+| `El respaldo pesa … bytes: este ejemplo importa hasta 52428800.` o `El respaldo pasa el tope de 52428800 bytes.` | El respaldo pasa el tope del ejemplo | Vea [El tope de tamaño](#el-tope-de-tamaño) |
+| Con la suscripción de prueba, la página sigue en **Esperando el aviso** más de dos minutos después del recorrido | El aviso no llegó al ERP: el túnel no está arriba, la dirección registrada no termina en `/webhooks/certificacion`, o la suscripción no está en el grupo **De prueba**. Si llegó con otro secreto, la consola dice `Aviso rechazado en /webhooks/certificacion` | Revise el túnel, la dirección y `ENROLAMIENTO_WEBHOOK_SECRETO`, y reinicie el ERP. Enrolamiento reintenta la entrega: el último intento sale unas 32,6 horas después del primero |
 | `La url del respaldo no es de la API configurada…` | En modo real llegó un aviso con una URL local, como el del CLI | En modo real, el aviso lo manda Enrolamiento |
 | `Abra el ERP en http://localhost:3000.` (403) | El pedido llegó con otro `Host`: por un túnel, o con un nombre que no es `localhost` ni `127.0.0.1` | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió. Por el túnel solo llegan los avisos |
 | `Solo se borran los datos desde el propio ERP.` o `Solo se crea la sesión desde el propio ERP.` | La página se abrió desde otra dirección | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió |
