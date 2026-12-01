@@ -12,7 +12,7 @@ Muestra la integración completa, de punta a punta:
 4. su servidor descarga el respaldo y lo importa.
 
 En una prueba el camino es el mismo que en producción. Solo cambia de dónde sale el aviso: en la prueba lo
-manda la línea de comandos del SDK, o Enrolamiento por un túnel ([Sandbox con aviso real](#sandbox-con-aviso-real)),
+manda la línea de comandos del SDK, o Enrolamiento por un túnel ([Aviso real de prueba](#aviso-real-de-prueba)),
 y en producción, Enrolamiento.
 
 ## Probarlo en su máquina
@@ -38,7 +38,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 En la prueba sirve cualquier texto, porque el aviso lo firma el CLI con ese mismo secreto, el que verifica el
 ERP. Pero uno de menos de 8 caracteres aparece tal cual en la salida de «Simular el aviso». Para recibir el aviso
-de Enrolamiento, es el secreto de su suscripción de prueba ([Sandbox con aviso real](#sandbox-con-aviso-real)).
+de Enrolamiento, es el secreto de su suscripción de prueba ([Aviso real de prueba](#aviso-real-de-prueba)).
 
 1. Abra `http://localhost:3000`. El ERP está vacío: «Trae tu empresa desde el facturador gratuito». Pulse
    **Traer mi empresa**.
@@ -104,7 +104,7 @@ El CLI firma siempre con `ENROLAMIENTO_WEBHOOK_SECRETO`. Para probar la segunda 
 node --env-file=.env node_modules/enrolamiento/dist/cli.js webhooks enviar respaldo.finalizado --url http://localhost:3000/webhooks/respaldo
 ```
 
-## Sandbox con aviso real
+## Aviso real de prueba
 
 «Simular el aviso» prueba el ERP sin salir de su máquina. El paso siguiente es recibir el aviso que manda
 Enrolamiento. Una sesión de prueba con un RUT sintético, como la del ERP (`11111111-1`), avisa al terminar su
@@ -268,7 +268,7 @@ Para recibir un aviso de verdad hace falta:
   quiere, regístrela también para `respaldo.finalizado`, con su secreto en `ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO`;
 - el RUT de una empresa real en `MINI_ERP_RUT`, con guion y dígito verificador.
 
-Los comandos del túnel son los de [Sandbox con aviso real](#sandbox-con-aviso-real).
+Los comandos del túnel son los de [Aviso real de prueba](#aviso-real-de-prueba).
 
 ### Por el túnel llegan solo los avisos
 
@@ -290,7 +290,7 @@ Además de las de [`node/README.md`](../README.md#configuración):
 
 | Variable | Qué es | Por omisión |
 |---|---|---|
-| `ENROLAMIENTO_WEBHOOK_SECRETO` | El secreto de la suscripción a `certificacion.finalizada`. Con «Simular el aviso», cualquier texto; con el [aviso real de prueba](#sandbox-con-aviso-real), el de la suscripción de prueba | Ninguno: sin él, el ERP arranca y el aviso dice qué falta |
+| `ENROLAMIENTO_WEBHOOK_SECRETO` | El secreto de la suscripción a `certificacion.finalizada`. Con «Simular el aviso», cualquier texto; con el [aviso real de prueba](#aviso-real-de-prueba), el de la suscripción de prueba | Ninguno: sin él, el ERP arranca y el aviso dice qué falta |
 | `ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO` | El secreto de la suscripción a `respaldo.finalizado` | Ninguno: la ruta `/webhooks/respaldo` responde 404 |
 | `MINI_ERP_NOMBRE`, `MINI_ERP_COLOR` | La marca. Vea [Su marca](#su-marca) | `Andes ERP`, `#1D4ED8` |
 | `MINI_ERP_MODO` | `prueba` o `real`. Cualquier otro valor es `prueba` | `prueba` |

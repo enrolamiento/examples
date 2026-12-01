@@ -661,7 +661,7 @@ test('una importación cortada por un reinicio queda en error al arrancar, y el 
   assert.equal(almacen.estado().fase, 'listo');
 });
 
-// --- Sandbox con aviso real ---
+// --- Aviso real de prueba ---
 
 // Un fetch que lleva los orígenes https dados a la API falsa en 127.0.0.1, como si fueran ellos. Anota la
 // URL que pidió el código, antes de cambiarla. Se restaura al terminar la prueba.

@@ -256,7 +256,7 @@ Con una suscripción de prueba y un túnel `https` (`cloudflared tunnel --url ht
 como uno real y con `"prueba": true`. `ngrok` pide antes, una sola vez, `ngrok config add-authtoken <token>`,
 con el token de su cuenta de ngrok. Por el túnel, el ERP atiende solo `POST /webhooks/…` y responde 403 a lo
 demás, sin un proxy propio. El ERP sigue en modo prueba y descarga el respaldo de ejemplo desde la API real.
-Los pasos están en [Sandbox con aviso real](mini-erp/README.md#sandbox-con-aviso-real).
+Los pasos están en [Aviso real de prueba](mini-erp/README.md#aviso-real-de-prueba).
 
 Cómo cambiar la marca, qué archivos copiar a su sistema y qué exige el modo real están en
 [`mini-erp/README.md`](mini-erp/README.md).
