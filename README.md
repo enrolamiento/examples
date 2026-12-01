@@ -3,13 +3,14 @@
 Código listo para clonar y correr contra la [API de Enrolamiento](https://developers.enrolamiento.cl):
 la certificación SII para emisores de DTE.
 
-| Ejemplo | Qué muestra | Node |
+| Ejemplo | Qué muestra | Código |
 |---|---|---|
 | Primera llamada | Autenticarse y leer las certificaciones de su cuenta, sin ningún RUT | [`node/quickstart`](node/quickstart/check-account.mjs) |
 | Consultar una certificación | Leer la certificación de una empresa por su RUT, y leer un error | [`node/quickstart`](node/quickstart/get-certification.mjs) |
 | Recibir webhooks | Verificar la firma, deduplicar y responder a tiempo | [`node/webhook-receiver`](node/webhook-receiver/server.mjs) |
 | Widget de Portabilidad | Crear la sesión en el servidor y montar el widget en una página propia | [`node/portability-widget`](node/portability-widget/server.mjs) |
 | Mini ERP | De punta a punta: el widget con su marca, el aviso firmado, la descarga del respaldo y la empresa con sus datos | [`node/mini-erp`](node/mini-erp/README.md) |
+| curl | La primera llamada, una certificación, los CAF de una empresa y la firma de un webhook, desde la terminal y sin instalar un SDK | [`curl`](curl/README.md) |
 
 ## Qué necesita
 
@@ -20,7 +21,8 @@ la certificación SII para emisores de DTE.
   el portal de clientes, **Mi cuenta › API**. Si todavía no tiene cuenta, créela en
   [www.enrolamiento.cl](https://www.enrolamiento.cl).
 
-El receptor de webhooks se puede probar sin cuenta, en su máquina.
+El receptor de webhooks se puede probar sin cuenta, en su máquina. Los ejemplos de [`curl/`](curl/README.md)
+no usan Node: necesitan bash, curl, openssl y jq.
 
 ## Empezar
 

@@ -31,3 +31,36 @@ jobs:
           cache-dependency-path: node/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm test
+
+  curl:
+    name: curl
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Los vectores de conformidad, fijados a una etiqueta. Mientras enrolamiento/sdk-conformance
+      # no sea público, este paso falla sin romper el job y las pruebas se saltan los vectores con
+      # un aviso.
+      - id: vectores
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: enrolamiento/sdk-conformance
+          ref: vectors-v1
+          path: .conformance
+          persist-credentials: false
+      # Node solo para Prism, el mock del contrato, y para tools/pull-contract.mjs.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: shellcheck
+        run: shellcheck curl/*.sh curl/test/*.sh
+      - name: El contrato está en su formato canónico
+        run: node tools/pull-contract.mjs --from contract/openapi.json && git diff --exit-code contract/
+      - name: Pruebas contra Prism y los vectores
+        env:
+          ENROLAMIENTO_VECTORES: ${{ steps.vectores.outcome == 'success' && format('{0}/.conformance/vectors', github.workspace) || '' }}
+        run: |
+          if [ -z "$ENROLAMIENTO_VECTORES" ]; then
+            echo '::warning::No se pudo bajar enrolamiento/sdk-conformance@vectors-v1: las pruebas de curl corren sin los vectores de webhooks.'
+          fi
+          bash curl/test/run.sh

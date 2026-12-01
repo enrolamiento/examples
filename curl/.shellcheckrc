@@ -1,0 +1,3 @@
+# shellcheck sigue el `source` de lib.sh desde cada ejemplo, sin pedir -x.
+external-sources=true
+source-path=SCRIPTDIR
