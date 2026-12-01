@@ -10,6 +10,12 @@ updates:
         patterns:
           - enrolamiento
 
+  - package-ecosystem: npm
+    directory: /tools
+    schedule:
+      interval: weekly
+      day: monday
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
