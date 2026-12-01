@@ -5,7 +5,8 @@
 #     comprueba que cada script pida una ruta que existe en el contrato y lea su respuesta.
 #   - Un servidor de Python en el puerto 4011 que responde un error con X-Codigo-Error y
 #     X-Reintentable, y 401 si la cabecera Authorization no es la esperada. Si el pedido trae el
-#     certificado de prueba bien armado, el código es CERT_RECIBIDO; si no, CERT_REQUERIDO.
+#     certificado de prueba bien armado, el código es CERT_RECIBIDO; si no, CERT_REQUERIDO. En
+#     /v1/lento tarda 30 segundos en responder (para cortar un pedido a medias).
 #
 # Y verify-webhook.sh contra los vectores de sdk-conformance, si ENROLAMIENTO_VECTORES apunta a su
 # carpeta vectors/ (sin la variable, esa parte se salta con un aviso).
@@ -117,8 +118,8 @@ printf 'PFX\0\377de prueba' >"$TEMPORAL/prueba.pfx"
 
 python3 - "$PUERTO_ERROR" "$USUARIO_PRUEBA:$APIKEY_PRUEBA" "$TEMPORAL/prueba.pfx" "$CLAVE_PFX_PRUEBA" \
   >"$TEMPORAL/error.log" 2>&1 <<'PY' &
-import base64, json, sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import base64, json, sys, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 puerto, credencial = int(sys.argv[1]), sys.argv[2]
 esperada = 'Basic ' + base64.b64encode(credencial.encode()).decode()
@@ -126,6 +127,8 @@ certificado = {'Data': base64.b64encode(open(sys.argv[3], 'rb').read()).decode()
 
 class Manejador(BaseHTTPRequestHandler):
     def responder(self):
+        if self.path == '/v1/lento':
+            time.sleep(30)
         if self.headers.get('Authorization') != esperada or self.headers.get('Accept') != 'application/json':
             self.send_response(401)
             self.send_header('Content-Type', 'application/json')
@@ -149,7 +152,8 @@ class Manejador(BaseHTTPRequestHandler):
         self.wfile.write(f'{codigo}:Respuesta de prueba.'.encode())
     do_GET = do_POST = responder
 
-HTTPServer(('127.0.0.1', puerto), Manejador).serve_forever()
+ThreadingHTTPServer.daemon_threads = True
+ThreadingHTTPServer(('127.0.0.1', puerto), Manejador).serve_forever()
 PY
 PID_ERROR=$!
 set +m
@@ -274,6 +278,69 @@ if correr '.env acepta export y comillas' 1 \
   if contiene errores 'HTTP 500'; then bien '.env acepta export y comillas'; else mal '.env acepta export y comillas'; fi
 fi
 
+# Un ~/.curlrc con `verbose` escribiría la cabecera Authorization en stderr: curl no lo lee.
+mkdir -p "$TEMPORAL/casa"
+printf 'verbose\n' >"$TEMPORAL/casa/.curlrc"
+if ! HOME="$TEMPORAL/casa" CURL_HOME="$TEMPORAL/casa" curl -s -o /dev/null "$ERROR/" 2>&1 | grep -q '^> GET'; then
+  mal 'el .curlrc de prueba activa verbose (sin él, la prueba siguiente no prueba nada)'
+elif correr 'un ~/.curlrc con verbose no muestra Authorization' 1 \
+  con_credenciales HOME="$TEMPORAL/casa" CURL_HOME="$TEMPORAL/casa" XDG_CONFIG_HOME="$TEMPORAL/casa" \
+  ENROLAMIENTO_URL="$ERROR" bash "$DIR_CURL/check-account.sh"; then
+  if contiene errores 'HTTP 500' && ! grep -qi 'Authorization' "$TEMPORAL/salida" "$TEMPORAL/errores"; then
+    bien 'un ~/.curlrc con verbose no muestra Authorization'
+  else
+    mal 'un ~/.curlrc con verbose no muestra Authorization'
+  fi
+fi
+
+# La carpeta temporal de llamar se borra: al terminar bien, con un error de la API y con Ctrl-C.
+mkdir -p "$TEMPORAL/tmp-llamar"
+correr 'llamar no deja carpetas temporales (200)' 0 \
+  con_credenciales TMPDIR="$TEMPORAL/tmp-llamar" ENROLAMIENTO_URL="$MOCK" bash "$DIR_CURL/check-account.sh" || true
+correr 'llamar no deja carpetas temporales (500)' 1 \
+  con_credenciales TMPDIR="$TEMPORAL/tmp-llamar" ENROLAMIENTO_URL="$ERROR" bash "$DIR_CURL/check-account.sh" || true
+if [[ -z $(ls -A "$TEMPORAL/tmp-llamar") ]]; then
+  bien 'llamar no deja carpetas temporales'
+else
+  mal 'llamar no deja carpetas temporales'
+fi
+
+# Ctrl-C a mitad del pedido: la señal llega a todo el grupo, como desde la terminal. Con job control
+# (set -m) el proceso en segundo plano tiene su propio grupo y no ignora SIGINT.
+set -m
+# shellcheck disable=SC2016
+con_credenciales TMPDIR="$TEMPORAL/tmp-llamar" ENROLAMIENTO_URL="$ERROR" \
+  bash -c 'source "$1/lib.sh"; llamar GET /v1/lento' _ "$DIR_CURL" >"$TEMPORAL/salida" 2>"$TEMPORAL/errores" &
+pid_lento=$!
+set +m
+intentos=40
+while [[ -z $(ls -A "$TEMPORAL/tmp-llamar") ]] && ((intentos > 0)); do sleep 0.25; intentos=$((intentos - 1)); done
+if ((intentos == 0)); then
+  kill -KILL -- "-$pid_lento" 2>/dev/null || true
+  mal 'llamar cortado con Ctrl-C no deja la carpeta temporal (no llegó a crearla)'
+else
+  sleep 0.5
+  kill -INT -- "-$pid_lento" 2>/dev/null || true
+  wait "$pid_lento" 2>/dev/null || true
+  if [[ -z $(ls -A "$TEMPORAL/tmp-llamar") ]]; then
+    bien 'llamar cortado con Ctrl-C no deja la carpeta temporal'
+  else
+    mal 'llamar cortado con Ctrl-C no deja la carpeta temporal'
+  fi
+fi
+
+# El trap de llamar vive en su subshell: el de quien la llama sigue en pie.
+# shellcheck disable=SC2016
+if correr 'llamar no pisa el trap EXIT de quien la llama' 0 \
+  con_credenciales ENROLAMIENTO_URL="$MOCK" \
+  bash -c 'source "$1/lib.sh"; trap "echo trap-del-llamador" EXIT; llamar GET /v1/certificaciones/stats >/dev/null' _ "$DIR_CURL"; then
+  if contiene salida 'trap-del-llamador'; then
+    bien 'llamar no pisa el trap EXIT de quien la llama'
+  else
+    mal 'llamar no pisa el trap EXIT de quien la llama'
+  fi
+fi
+
 if correr 'list-caf.sh envía el certificado en el cuerpo' 1 \
   con_credenciales ENROLAMIENTO_URL="$ERROR" AMBIENTE=0 ENROLAMIENTO_CERTIFICADO="$TEMPORAL/prueba.pfx" \
   ENROLAMIENTO_CERTIFICADO_CLAVE="$CLAVE_PFX_PRUEBA" bash "$DIR_CURL/list-caf.sh" 76123456-K 33; then
@@ -359,6 +426,17 @@ if correr 'ENROLAMIENTO_AHORA_MS que no es un número sale 2' 2 \
   entorno_limpio ENROLAMIENTO_WEBHOOK_SECRETO="$SECRETO_PRUEBA" ENROLAMIENTO_AHORA_MS=NaN \
   bash "$DIR_CURL/verify-webhook.sh" "$TEMPORAL/cuerpo.json" "$fecha_ahora" "$firma_ahora"; then
   bien 'ENROLAMIENTO_AHORA_MS que no es un número sale 2'
+fi
+
+# ENROLAMIENTO_AHORA_MS en el .env se ignora: con la hora en 0, la firma de ahora estaría vencida.
+cat >"$TEMPORAL/ahora.env" <<ENV
+ENROLAMIENTO_WEBHOOK_SECRETO=$SECRETO_PRUEBA
+ENROLAMIENTO_AHORA_MS=0
+ENV
+if correr 'ENROLAMIENTO_AHORA_MS en el .env no cambia el reloj' 0 \
+  entorno_limpio ENROLAMIENTO_ARCHIVO_ENV="$TEMPORAL/ahora.env" \
+  bash "$DIR_CURL/verify-webhook.sh" "$TEMPORAL/cuerpo.json" "$fecha_ahora" "$firma_ahora"; then
+  bien 'ENROLAMIENTO_AHORA_MS en el .env no cambia el reloj'
 fi
 
 if ! grep -qF -- "$SECRETO_PRUEBA" "$TEMPORAL/salida" "$TEMPORAL/errores"; then

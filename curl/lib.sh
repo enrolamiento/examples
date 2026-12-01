@@ -17,6 +17,8 @@ DIR_EJEMPLOS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # valor entre comillas simples o dobles (se toman tal cual, sin expandir nada). Sin comillas, un #
 # precedido de un espacio abre un comentario. Solo carga ENROLAMIENTO_* y AMBIENTE: un PATH o un
 # LD_PRELOAD en el archivo se ignoran. Una variable que ya tiene valor en el entorno no se pisa.
+# ENROLAMIENTO_AHORA_MS tampoco se carga: cambia el reloj de verify-webhook.sh y es solo para las
+# pruebas, que la pasan por el entorno; en un .env olvidado haría pasar avisos viejos.
 cargar_env() {
   local archivo=$1 linea clave valor
   [[ -f $archivo ]] || return 0
@@ -26,6 +28,7 @@ cargar_env() {
     clave="${BASH_REMATCH[2]}"
     valor="${BASH_REMATCH[3]}"
     [[ $clave == ENROLAMIENTO_* || $clave == AMBIENTE ]] || continue
+    [[ $clave != ENROLAMIENTO_AHORA_MS ]] || continue
     [[ -z ${!clave:-} ]] || continue
     if [[ $valor =~ ^\"(.*)\"[[:space:]]*$ || $valor =~ ^\'(.*)\'[[:space:]]*$ ]]; then
       valor="${BASH_REMATCH[1]}"
@@ -58,7 +61,11 @@ error_de_configuracion() {
 # mensaje de la API, y sale con 1. Sin respuesta (red, tiempo agotado), sale con 1 también.
 #
 # Decida por X-Codigo-Error, nunca por el status: los rechazos de negocio llegan como HTTP 500.
-llamar() {
+#
+# El cuerpo de la función corre en un subshell (los paréntesis): el trap que borra la carpeta
+# temporal no pisa los traps de quien la llama, y un `exit` adentro sale de la función con ese
+# código (con `set -e`, el script que la llamó sale también).
+llamar() (
   local metodo=$1 ruta=$2 cuerpo=${3-}
   local faltan=()
   [[ -n ${ENROLAMIENTO_USUARIO:-} ]] || faltan+=(ENROLAMIENTO_USUARIO)
@@ -73,6 +80,10 @@ llamar() {
 
   local temporal
   temporal="$(mktemp -d)"
+  # La carpeta se borra al salir, también si se corta con Ctrl-C o con kill.
+  trap 'rm -rf "$temporal"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 
   local opciones=(
     --silent --show-error --fail-with-body
@@ -104,14 +115,14 @@ llamar() {
   credencial="${credencial//\"/\\\"}"
 
   local status
-  if status="$(printf 'user = "%s"\n' "$credencial" | curl "${opciones[@]}" "$URL_BASE$ruta")"; then
+  # --disable va primero, o curl no lo respeta: así no lee el ~/.curlrc de usted. Un `verbose` o un
+  # `trace` ahí escribiría en la pantalla la cabecera Authorization, con su usuario y su APIKey.
+  if status="$(printf 'user = "%s"\n' "$credencial" | curl --disable "${opciones[@]}" "$URL_BASE$ruta")"; then
     cat "$temporal/cuerpo"
-    rm -rf "$temporal"
-    return 0
+    exit 0
   fi
 
   if [[ -z $status || $status == 000 ]]; then
-    rm -rf "$temporal"
     echo "Sin respuesta de $URL_BASE: revise su conexión o vuelva a intentar." >&2
     exit 1
   fi
@@ -123,9 +134,8 @@ llamar() {
     # entrada) se acorta.
     echo "Respuesta: $(head -c 500 "$temporal/cuerpo" | tr -d '\r' | tr '\n' ' ')" >&2
   fi
-  rm -rf "$temporal"
   exit 1
-}
+)
 
 # cabecera <archivo> <nombre>: el valor de la cabecera en la respuesta, o «(no vino)».
 cabecera() {

@@ -27,7 +27,8 @@
 #   ENROLAMIENTO_TOLERANCIA_MS  la ventana, en milisegundos. Por omisión, 300000 (5 minutos).
 #   ENROLAMIENTO_AHORA_MS       solo para pruebas: la hora actual, en milisegundos desde 1970, en
 #                               lugar del reloj. Las pruebas la usan para correr los vectores, que
-#                               tienen una hora fija. No la defina en su .env.
+#                               tienen una hora fija. Se lee solo del entorno: en curl/.env se
+#                               ignora.
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
