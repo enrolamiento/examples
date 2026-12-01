@@ -5,7 +5,8 @@ la certificación SII para emisores de DTE.
 
 | Ejemplo | Qué muestra | Node |
 |---|---|---|
-| Consultar una certificación | La primera llamada: autenticarse, leer la respuesta y leer un error | [`node/quickstart`](node/quickstart/get-certification.mjs) |
+| Primera llamada | Autenticarse y leer las certificaciones de su cuenta, sin ningún RUT | [`node/quickstart`](node/quickstart/check-account.mjs) |
+| Consultar una certificación | Leer la certificación de una empresa por su RUT, y leer un error | [`node/quickstart`](node/quickstart/get-certification.mjs) |
 | Recibir webhooks | Verificar la firma, deduplicar y responder a tiempo | [`node/webhook-receiver`](node/webhook-receiver/server.mjs) |
 | Widget de Portabilidad | Crear la sesión en el servidor y montar el widget en una página propia | [`node/portability-widget`](node/portability-widget/server.mjs) |
 | Mini ERP | De punta a punta: el widget con su marca, el aviso firmado, la descarga del respaldo y la empresa con sus datos | [`node/mini-erp`](node/mini-erp/README.md) |
@@ -26,13 +27,19 @@ El receptor de webhooks se puede probar sin cuenta, en su máquina.
 ```bash
 git clone https://github.com/enrolamiento/examples.git
 cd examples/node
-npm install
-cp .env.example .env    # complete su usuario y su APIKey
-node --env-file=.env quickstart/get-certification.mjs <RUT de la empresa>
 ```
 
-El RUT es el de la empresa cliente que usted certifica, no el suyo. La salida esperada, la
-configuración de cada ejemplo y qué hacer si algo falla están en [`node/README.md`](node/README.md).
+1. `npm install`
+2. `cp .env.example .env`, y complete en `.env` su usuario y su APIKey.
+3. `npm run doctor`: comprueba su versión de Node, que la API acepte sus credenciales y la hora de
+   su reloj, sin escribir nada.
+4. `node --env-file=.env quickstart/check-account.mjs`: la primera respuesta 200, con el total de
+   certificaciones de su cuenta y cuántas hay en cada estado. No pide ningún RUT.
+
+Después, consulte una certificación por su RUT:
+`node --env-file=.env quickstart/get-certification.mjs <RUT de la empresa>`. El RUT es el de la
+empresa cliente que usted certifica, no el suyo. La salida esperada, la configuración de cada
+ejemplo y qué hacer si algo falla están en [`node/README.md`](node/README.md).
 
 ## Documentación
 

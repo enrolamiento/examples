@@ -1,23 +1,24 @@
 # Ejemplos en Node
 
-Cuatro ejemplos sobre el SDK oficial, [`enrolamiento`](https://www.npmjs.com/package/enrolamiento). Corren con
+Cinco ejemplos sobre el SDK oficial, [`enrolamiento`](https://www.npmjs.com/package/enrolamiento). Corren con
 Node 22.12 o más nuevo.
 
 | Ejemplo | Archivo | Necesita |
 |---|---|---|
+| Primera llamada: las certificaciones de su cuenta | [`quickstart/check-account.mjs`](quickstart/check-account.mjs) | Su usuario y su APIKey |
 | Consultar una certificación | [`quickstart/get-certification.mjs`](quickstart/get-certification.mjs) | Su usuario y su APIKey |
 | Recibir webhooks | [`webhook-receiver/server.mjs`](webhook-receiver/server.mjs) | Un secreto de firma |
 | Widget de Portabilidad | [`portability-widget/server.mjs`](portability-widget/server.mjs) | Su usuario y su APIKey |
 | Mini ERP: la empresa entra por el widget y termina con sus datos | [`mini-erp/`](mini-erp/README.md) | Su usuario, su APIKey y un secreto de prueba |
 
-## Configuración
+## Empezar
 
 Todos los comandos se corren desde esta carpeta.
 
-```bash
-npm install
-cp .env.example .env
-```
+1. `npm install`
+2. `cp .env.example .env`, y complete en `.env` las variables de la tabla.
+3. `npm run doctor`
+4. `node --env-file=.env quickstart/check-account.mjs`
 
 | Variable | Qué es | Dónde se obtiene |
 |---|---|---|
@@ -27,7 +28,37 @@ cp .env.example .env
 
 `.env` está en `.gitignore`: no lo suba a un repositorio.
 
+### Comprobar la configuración
+
+`npm run doctor` corre `enrolamiento doctor`, del SDK, con las variables de `.env`. Revisa su versión de
+Node, que estén las credenciales, que la API las acepte (con una lectura, sin escribir nada), la hora de su
+reloj y la forma del secreto de los webhooks. No imprime ninguna credencial. Termina con `Todo en orden.`
+o con cuántas comprobaciones fallaron, y cada línea `FALLA` dice qué revisar. Sin
+`ENROLAMIENTO_WEBHOOK_SECRETO` esa comprobación queda `omitida`: hace falta solo para recibir webhooks.
+
+### La primera llamada
+
+```bash
+node --env-file=.env quickstart/check-account.mjs
+```
+
+Lee cuántas certificaciones tiene su cuenta y en qué estado están. No pide ningún RUT, no cambia nada y
+se puede repetir. La salida tiene esta forma:
+
+```text
+Certificaciones: 3970
+  Completada: 3300
+  Creada:     120
+  EnProgreso: 410
+  Error:      140
+```
+
+Una cuenta nueva responde `Su cuenta todavía no tiene certificaciones. La credencial funciona.` Esa
+respuesta también es un 200: la integración ya habla con la API.
+
 ## Consultar una certificación
+
+El segundo paso: leer la certificación de una empresa por su RUT.
 
 ```bash
 node --env-file=.env quickstart/get-certification.mjs <RUT de la empresa>
@@ -125,8 +156,9 @@ npm test
 | Qué ve | Causa | Qué hacer |
 |---|---|---|
 | `Cannot find package 'enrolamiento'` | Falta instalar el SDK | `npm install`, desde esta carpeta |
+| `npm run doctor` termina con `comprobación falló` o `comprobaciones fallaron` | Cada línea `FALLA` dice qué falló | Corrija lo que dice esa línea y repita `npm run doctor` hasta ver `Todo en orden.` |
 | `Faltan las credenciales de la API` | `.env` no se cargó o está incompleto | Corra el comando desde esta carpeta, con `--env-file=.env` |
-| `node: .env: not found` | No existe `.env` | `cp .env.example .env` |
+| `node: .env: not found` o `No se pudo leer el archivo de entorno.` | No existe `.env` | `cp .env.example .env` |
 | `node: bad option: --env-file=.env` | Node anterior a 20.6 | Instale Node 22.12 o más nuevo |
 | `401: revise ENROLAMIENTO_USUARIO…` | La API no aceptó la credencial | Escriba el usuario como lo muestra el portal (con guion, y `K` mayúscula si corresponde). Si generó una APIKey nueva, la anterior dejó de servir |
 | `No hay certificación para…` | No hay una certificación para ese RUT | Es la respuesta esperada para un RUT que todavía no certificó |

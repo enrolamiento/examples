@@ -9,8 +9,9 @@
   "scripts": {
     "test": "node --test",
     "mini-erp": "node --env-file=.env mini-erp/server.mjs",
-    "webhooks:probar": "node --env-file=.env node_modules/enrolamiento/dist/cli.js webhooks probar",
-    "mini-erp:aviso": "node --env-file=.env node_modules/enrolamiento/dist/cli.js webhooks enviar certificacion.finalizada --url http://localhost:3000/webhooks/certificacion"
+    "doctor": "enrolamiento --env-file .env doctor",
+    "webhooks:probar": "enrolamiento --env-file .env webhooks probar",
+    "mini-erp:aviso": "enrolamiento --env-file .env webhooks enviar certificacion.finalizada --url http://localhost:3000/webhooks/certificacion"
   },
   "dependencies": {
     "enrolamiento": "^0.4.0",
