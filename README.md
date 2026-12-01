@@ -64,9 +64,16 @@ incompatible de la API sube su versión mayor y se anuncia en el
 
 ## Soporte
 
-Este repositorio no recibe issues. Para consultas sobre su integración, o si un ejemplo no funciona,
-escriba a soporte@enrolamiento.cl. Para reportar una vulnerabilidad, vea la
-[política de seguridad](https://github.com/enrolamiento/.github/blob/main/SECURITY.md).
+- **Dudas de integración, o un ejemplo que no funciona:** en las
+  [Discussions](https://github.com/orgs/enrolamiento/discussions) de la organización.
+- **Un error del SDK:** abra un [issue](https://github.com/enrolamiento/enrolamiento-node/issues/new/choose)
+  en el repositorio del SDK.
+- **Algo de su cuenta** (credenciales, cobros, una certificación o una empresa en particular): escriba a
+  soporte@enrolamiento.cl.
+- **Una vulnerabilidad:** repórtela en privado, como dice la
+  [política de seguridad](https://github.com/enrolamiento/.github/blob/main/SECURITY.md).
+
+Las discusiones son públicas: no pegue su APIKey, certificados ni RUT de clientes.
 
 ## Licencia
 

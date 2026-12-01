@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Preguntas de integración o un ejemplo que no funciona
+    url: https://github.com/orgs/enrolamiento/discussions
+    about: Este repositorio no recibe issues. Pregunte en las Discussions de la organización.
+  - name: Un error del SDK de Node
+    url: https://github.com/enrolamiento/enrolamiento-node/issues/new/choose
+    about: Si el error es del paquete `enrolamiento` y no del ejemplo, repórtelo en el repositorio del SDK.
+  - name: Algo de su cuenta
+    url: mailto:soporte@enrolamiento.cl
+    about: Credenciales, cobros, una certificación o una empresa en particular. No lo publique en un issue.
+  - name: Seguridad
+    url: https://github.com/enrolamiento/.github/blob/main/SECURITY.md
+    about: Reporte las vulnerabilidades en privado, nunca en un issue público.
