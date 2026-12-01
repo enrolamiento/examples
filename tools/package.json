@@ -1,0 +1,14 @@
+{
+  "name": "enrolamiento-examples-tools",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "openapi-to-postmanv2": "6.4.3"
+  }
+}

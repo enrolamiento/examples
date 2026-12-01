@@ -32,6 +32,26 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
 
+  # Job propio: no necesita Prism ni shellcheck, instala sus dependencias en tools/ y así un
+  # fallo de la colección no se confunde con uno de los ejemplos de curl.
+  postman:
+    name: Postman
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: tools
+      - name: Pruebas de la colección
+        run: npm test
+        working-directory: tools
+      - name: La colección está al día con el contrato
+        run: node tools/generate-postman.mjs && git diff --exit-code postman/
+
   curl:
     name: curl
     runs-on: ubuntu-latest
