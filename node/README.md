@@ -1,15 +1,27 @@
 # Ejemplos en Node
 
-Cinco ejemplos sobre el SDK oficial, [`enrolamiento`](https://www.npmjs.com/package/enrolamiento). Corren con
+Seis ejemplos sobre el SDK oficial, [`enrolamiento`](https://www.npmjs.com/package/enrolamiento). Corren con
 Node 22.12 o más nuevo.
 
 | Ejemplo | Archivo | Necesita |
 |---|---|---|
+| Probar sin cuenta, contra el sandbox | [`quickstart/try-sandbox.mjs`](quickstart/try-sandbox.mjs) | Nada |
 | Primera llamada: las certificaciones de su cuenta | [`quickstart/check-account.mjs`](quickstart/check-account.mjs) | Su usuario y su APIKey |
 | Consultar una certificación | [`quickstart/get-certification.mjs`](quickstart/get-certification.mjs) | Su usuario y su APIKey |
 | Recibir webhooks | [`webhook-receiver/server.mjs`](webhook-receiver/server.mjs) | Un secreto de firma |
 | Widget de Portabilidad | [`portability-widget/server.mjs`](portability-widget/server.mjs) | Su usuario y su APIKey |
 | Mini ERP: la empresa entra por el widget y termina con sus datos | [`mini-erp/`](mini-erp/README.md) | Su usuario, su APIKey y un secreto de prueba |
+
+## Probar sin cuenta
+
+```bash
+npm install
+node quickstart/try-sandbox.mjs
+```
+
+Hace la misma lectura que la primera llamada, contra el sandbox público (`URL_DEL_SANDBOX`, del SDK). El
+sandbox acepta cualquier usuario y APIKey, responde los datos de ejemplo del contrato y no ve ninguna cuenta
+real: no necesita `.env`. La salida esperada es `El sandbox respondió 200: 3970 certificaciones de ejemplo.`
 
 ## Empezar
 

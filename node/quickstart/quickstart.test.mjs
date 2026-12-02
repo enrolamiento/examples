@@ -1,4 +1,4 @@
-// Corre check-account.mjs contra una API falsa en esta máquina: lo que pide, lo que imprime y con qué
+// Corre check-account.mjs y try-sandbox.mjs contra una API falsa en esta máquina: lo que pide, lo que imprime y con qué
 // código sale.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,15 +33,13 @@ after(() => api?.close());
 const json = (cuerpo) => (respuesta) =>
   respuesta.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(cuerpo));
 
-function correr() {
+function correr(archivo = './check-account.mjs', credenciales = { ENROLAMIENTO_USUARIO: '11111111-1', ENROLAMIENTO_APIKEY: 'apikey-de-prueba' }) {
   return new Promise((listo, fallo) => {
-    const ejemplo = spawn(process.execPath, [fileURLToPath(new URL('./check-account.mjs', import.meta.url))], {
-      env: {
-        ...process.env,
-        ENROLAMIENTO_USUARIO: '11111111-1',
-        ENROLAMIENTO_APIKEY: 'apikey-de-prueba',
-        ENROLAMIENTO_URL: urlDeLaApi,
-      },
+    const entorno = { ...process.env, ...credenciales, ENROLAMIENTO_URL: urlDeLaApi };
+    if (!('ENROLAMIENTO_USUARIO' in credenciales)) delete entorno.ENROLAMIENTO_USUARIO;
+    if (!('ENROLAMIENTO_APIKEY' in credenciales)) delete entorno.ENROLAMIENTO_APIKEY;
+    const ejemplo = spawn(process.execPath, [fileURLToPath(new URL(archivo, import.meta.url))], {
+      env: entorno,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let salida = '';
@@ -84,4 +82,33 @@ test('401', async () => {
 
   assert.equal(codigo, 1);
   assert.ok(errores.includes('401: revise ENROLAMIENTO_USUARIO y ENROLAMIENTO_APIKEY.'), errores);
+});
+
+test('try-sandbox: sin .env, con la credencial del sandbox', async () => {
+  pedidos.length = 0;
+  responder = json(ESTADISTICAS);
+  const { codigo, salida, errores } = await correr('./try-sandbox.mjs', {});
+
+  assert.equal(codigo, 0, errores);
+  assert.ok(salida.includes('El sandbox respondió 200: 3970 certificaciones de ejemplo.'), salida);
+  assert.equal(pedidos.length, 1);
+  assert.equal(pedidos[0].ruta, '/v1/certificaciones/stats');
+  assert.equal(pedidos[0].autorizacion, `Basic ${Buffer.from('11111111-1:cualquiera').toString('base64')}`);
+});
+
+test('try-sandbox apunta al sandbox cuando no hay ENROLAMIENTO_URL', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const fuente = await readFile(new URL('./try-sandbox.mjs', import.meta.url), 'utf8');
+  assert.match(fuente, /process\.env\.ENROLAMIENTO_URL \|\| URL_DEL_SANDBOX/);
+  const { URL_DEL_SANDBOX } = await import('enrolamiento');
+  assert.equal(URL_DEL_SANDBOX, 'https://sandbox.enrolamiento.cl');
+});
+
+test('try-sandbox: 429 del sandbox ocupado', async () => {
+  responder = (respuesta) =>
+    respuesta.writeHead(429, { 'Content-Type': 'application/json' }).end(JSON.stringify({ message: 'Too Many Requests' }));
+  const { codigo, errores } = await correr('./try-sandbox.mjs', {});
+
+  assert.equal(codigo, 1);
+  assert.ok(errores.includes('429: el sandbox está ocupado.'), errores);
 });

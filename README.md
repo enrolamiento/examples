@@ -5,6 +5,7 @@ la certificación SII para emisores de DTE.
 
 | Ejemplo | Qué muestra | Código |
 |---|---|---|
+| Probar sin cuenta | La primera llamada contra el sandbox público, sin credenciales | [`node/quickstart`](node/quickstart/try-sandbox.mjs) |
 | Primera llamada | Autenticarse y leer las certificaciones de su cuenta, sin ningún RUT | [`node/quickstart`](node/quickstart/check-account.mjs) |
 | Consultar una certificación | Leer la certificación de una empresa por su RUT, y leer un error | [`node/quickstart`](node/quickstart/get-certification.mjs) |
 | Recibir webhooks | Verificar la firma, deduplicar y responder a tiempo | [`node/webhook-receiver`](node/webhook-receiver/server.mjs) |
@@ -32,6 +33,9 @@ git clone https://github.com/enrolamiento/examples.git
 cd examples/node
 ```
 
+¿Todavía no tiene cuenta? `npm install` y `node quickstart/try-sandbox.mjs` hacen la primera llamada
+contra el sandbox público, sin credenciales. Con su cuenta:
+
 1. `npm install`
 2. `cp .env.example .env`, y complete en `.env` su usuario y su APIKey.
 3. `npm run doctor`: comprueba su versión de Node, que la API acepte sus credenciales y la hora de
@@ -58,7 +62,7 @@ ejemplo y qué hacer si algo falla están en [`node/README.md`](node/README.md).
 
 ## Compatibilidad
 
-Los ejemplos usan la versión 0.5 del SDK, que habla con la versión 1 de la API (`/v1/…`). Un cambio
+Los ejemplos usan la versión 0.6 del SDK, que habla con la versión 1 de la API (`/v1/…`). Un cambio
 incompatible de la API sube su versión mayor y se anuncia en el
 [changelog](https://developers.enrolamiento.cl/docs/changelog/).
 
