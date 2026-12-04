@@ -10,6 +10,16 @@ updates:
         patterns:
           - enrolamiento
 
+  - package-ecosystem: nuget
+    directory: /dotnet
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      enrolamiento:
+        patterns:
+          - Enrolamiento
+
   - package-ecosystem: npm
     directory: /tools
     schedule:

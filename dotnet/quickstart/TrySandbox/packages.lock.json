@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net8.0": {
+      "Enrolamiento": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "IjsCRY+DPVPqrSVg+vqhxR0cw+lf7c9l0QUnFHkJImgHqOrSvxBECAXtrSJr1UMAC/eSqy6HpHMcrkYKZa7j4g=="
+      }
+    }
+  }
+}
