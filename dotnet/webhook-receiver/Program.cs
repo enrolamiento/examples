@@ -12,7 +12,7 @@ using Enrolamiento;
 var builder = WebApplication.CreateBuilder(args);
 
 var secreto = builder.Configuration["ENROLAMIENTO_WEBHOOK_SECRETO"];
-var puerto = int.Parse(builder.Configuration["PUERTO"] ?? "3000");
+var textoPuerto = builder.Configuration["PUERTO"];
 const int TopeBytes = 64 * 1024; // un aviso pesa menos de 1 KB
 
 if (string.IsNullOrEmpty(secreto))
@@ -21,8 +21,16 @@ if (string.IsNullOrEmpty(secreto))
     return 2;
 }
 
+var puerto = 3000;
+if (!string.IsNullOrEmpty(textoPuerto) && !(int.TryParse(textoPuerto, out puerto) && puerto is >= 1 and <= 65535))
+{
+    Console.Error.WriteLine("PUERTO no es un puerto: use un número de 1 a 65535, o no la defina para usar el 3000.");
+    return 2;
+}
+
 builder.WebHost.UseUrls($"http://*:{puerto}");
-// Sin una línea por cada pedido: el registro muestra solo lo que imprime este receptor.
+// Una línea por aviso, y ninguna por cada pedido: el registro muestra solo lo que imprime este receptor.
+builder.Logging.AddSimpleConsole(opciones => opciones.SingleLine = true);
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 var app = builder.Build();
 

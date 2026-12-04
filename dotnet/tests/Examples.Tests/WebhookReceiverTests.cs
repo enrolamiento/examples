@@ -3,7 +3,6 @@ using System.Text;
 using Enrolamiento;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Examples.Tests;
@@ -32,7 +31,8 @@ public sealed class WebhookReceiverTests : IClassFixture<WebhookReceiverTests.Re
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseSetting("ENROLAMIENTO_WEBHOOK_SECRETO", Secreto);
-            builder.ConfigureServices(servicios => servicios.AddSingleton<ILoggerProvider>(Registro));
+            // Solo el registro en memoria: sin la consola, la salida de las pruebas queda limpia.
+            builder.ConfigureLogging(registro => registro.ClearProviders().AddProvider(Registro));
         }
     }
 

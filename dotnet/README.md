@@ -153,6 +153,7 @@ dotnet test
 | `429: el sandbox está ocupado` | El sandbox es compartido y admite 5 llamadas por segundo | Espere unos segundos y vuelva a intentarlo |
 | `Falta ENROLAMIENTO_WEBHOOK_SECRETO` | El receptor no encontró el secreto | Defínalo en la terminal donde arranca el receptor |
 | `address already in use` | Otro programa usa el puerto 3000 | Arranque el receptor con otro puerto en `PUERTO` |
+| `PUERTO no es un puerto` | `PUERTO` no es un número de 1 a 65535 | Corríjala, o bórrela para usar el 3000 |
 | El receptor responde 401 | La firma no coincide | Revise que el secreto sea el del portal, que el reloj del servidor esté en hora y que su proxy no modifique el cuerpo |
 
 ## Llevarlo a su sistema
@@ -168,4 +169,7 @@ credencial, los errores con su código, los reintentos y la verificación de web
   si `ambiente` falta o no se reconoce; el SDK no envía una operación que lo recibe sin él
   ([Ambientes](https://developers.enrolamiento.cl/docs/ambientes/)).
 - **Cree un solo `ClienteEnrolamiento` y reutilícelo** en toda la aplicación.
+- **Deje `RollForward` en su valor por omisión.** Estos proyectos usan `LatestMajor` para que el ejemplo corra en
+  cualquier .NET 8 o más nuevo; en su aplicación, el de omisión (`Minor`) la mantiene en el runtime para el que la
+  compiló y probó.
 - **No ponga la APIKey en código que corra en el navegador.**
