@@ -2,10 +2,12 @@
 
 // Receptor de webhooks de Enrolamiento: verifica la firma, deduplica y responde rápido.
 //
-//   php -S localhost:3000 webhook-receiver/index.php
+//   php -d display_errors=stderr -S 127.0.0.1:3000 webhook-receiver/index.php
 //
 // PHP sin framework: este archivo atiende cada pedido que llega al servidor de `php -S`, en cualquier ruta. En
-// producción, sírvalo con PHP-FPM o con el servidor que ya usa; `php -S` es para desarrollo.
+// producción, sírvalo con PHP-FPM o con el servidor que ya usa; `php -S` es para desarrollo. Con
+// display_errors=stderr, un aviso de PHP (por ejemplo, un cuerpo mayor que post_max_size) va a la terminal y no a la
+// respuesta, donde mostraría rutas del servidor.
 //
 // Enrolamiento solo entrega a direcciones https públicas con un certificado válido:
 // publique este servidor detrás de su proxy o de un túnel https para recibir avisos reales.
@@ -26,8 +28,9 @@ const TOPE_BYTES = 64 * 1024; // un aviso pesa menos de 1 KB
  * Los avisos ya vistos. Un aviso puede llegar más de una vez, con el mismo `id`.
  *
  * PHP arranca cada pedido desde cero, con `php -S` y con PHP-FPM: un arreglo en memoria no llega al pedido siguiente.
- * Este ejemplo anota cada `id` como un archivo vacío en una carpeta temporal. En producción, guarde los
- * identificadores en su base de datos, en una columna con índice único.
+ * Este ejemplo anota cada `id` como un archivo vacío en una carpeta temporal, que crece en un archivo por aviso y
+ * nadie limpia. En producción, guarde los identificadores en una tabla de su base de datos, con un índice único, y
+ * borre los viejos con una tarea periódica.
  */
 final class AvisosVistos
 {
@@ -174,9 +177,10 @@ function responderAntesDeProcesar(): void
     flush();
 }
 
-// Solo dentro de `php -S`: las pruebas cargan este archivo para llamar a las funciones de arriba.
-if (PHP_SAPI === 'cli-server') {
-    // Una línea por aviso en la terminal del servidor, con la hora delante.
+// Al atender un pedido, con `php -S`, PHP-FPM, Apache o CGI. Desde la terminal (PHP_SAPI 'cli') no hace nada: las
+// pruebas cargan este archivo para llamar a las funciones de arriba.
+if (PHP_SAPI !== 'cli') {
+    // Una línea por aviso en el registro de errores de PHP: con `php -S`, la terminal, con la hora delante.
     $registrar = static function (string $linea): void {
         error_log($linea);
     };
@@ -200,6 +204,8 @@ if (PHP_SAPI === 'cli-server') {
     if ($evento !== null) {
         // Cualquier 2xx cuenta como entregado. Responda primero y procese después.
         responderAntesDeProcesar();
-        procesarUnaVez($evento, new AvisosVistos(sys_get_temp_dir() . '/enrolamiento-avisos-vistos'), $registrar);
+        // Una carpeta por copia del receptor, para que dos proyectos en la misma máquina no compartan avisos vistos.
+        $carpeta = sys_get_temp_dir() . '/enrolamiento-avisos-vistos-' . substr(hash('sha256', __DIR__), 0, 12);
+        procesarUnaVez($evento, new AvisosVistos($carpeta), $registrar);
     }
 }

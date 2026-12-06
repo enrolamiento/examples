@@ -75,26 +75,28 @@ respuesta también es un 200: la integración ya habla con la API.
 ### Probarlo en su máquina
 
 No hace falta publicar nada. Use cualquier secreto de prueba en `ENROLAMIENTO_WEBHOOK_SECRETO`, por
-ejemplo el que da este comando. En bash:
+ejemplo el que da PHP. En bash:
 
 ```bash
-export ENROLAMIENTO_WEBHOOK_SECRETO=$(openssl rand -hex 32)
+export ENROLAMIENTO_WEBHOOK_SECRETO=$(php -r "echo bin2hex(random_bytes(32)), PHP_EOL;")
 ```
 
-En PowerShell 7:
+En PowerShell:
 
 ```powershell
-$env:ENROLAMIENTO_WEBHOOK_SECRETO = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()
+$env:ENROLAMIENTO_WEBHOOK_SECRETO = php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
 ```
 
 En esa terminal, arranque el receptor con el servidor que trae PHP. Escucha en el puerto 3000; para otro, cámbielo en
 el comando:
 
 ```bash
-php -S 127.0.0.1:3000 webhook-receiver/index.php
+php -d display_errors=stderr -S 127.0.0.1:3000 webhook-receiver/index.php
 ```
 
 `index.php` atiende todos los pedidos, en cualquier ruta, y no sirve ningún otro archivo de la carpeta.
+`display_errors=stderr` manda los avisos de PHP a la terminal: sin un `php.ini`, un cuerpo de más de 8 MB recibiría un
+200 con el aviso, y la ruta del servidor, en la respuesta.
 
 Si tiene Node, pruébelo desde otra terminal con la línea de comandos del SDK de Node, con el mismo secreto en
 `ENROLAMIENTO_WEBHOOK_SECRETO`:
@@ -118,7 +120,9 @@ Enrolamiento entrega solo a direcciones `https` públicas, en el puerto 443 y co
 válido.
 
 1. Publique el receptor detrás de su proxy o de un túnel `https`. `php -S` es un servidor de desarrollo: en
-   producción, sirva `index.php` con PHP-FPM o con el servidor que ya usa.
+   producción, sirva `index.php` con PHP-FPM o con el servidor que ya usa. PHP-FPM, con `clear_env = yes` (su valor
+   por omisión), no pasa las variables de entorno: defina el secreto en el pool, con
+   `env[ENROLAMIENTO_WEBHOOK_SECRETO]`, o con `fastcgi_param` en nginx; si no, cada aviso recibe un 500.
 2. En el portal de clientes, **Mi cuenta › Webhooks**, en el grupo **Reales**, escriba esa dirección en el
    evento que quiere recibir y marque **Activa**.
 3. Guarde y copie el secreto de firma a `ENROLAMIENTO_WEBHOOK_SECRETO`. Reinicie el receptor.
@@ -143,15 +147,16 @@ cierra la conexión) y después a `fastcgi_finish_request()` con PHP-FPM, o a `f
 procesamiento tarda, mándelo a una cola.
 
 PHP arranca cada pedido desde cero, así que los avisos vistos no pueden quedar en memoria: el receptor los anota como
-archivos vacíos en la carpeta temporal del sistema (`enrolamiento-avisos-vistos`). En su sistema, guárdelos en su base
-de datos, con un índice único.
+archivos vacíos en una carpeta `enrolamiento-avisos-vistos-…` de la carpeta temporal del sistema, propia de esta copia
+del receptor. La carpeta crece en un archivo por aviso y nadie la limpia. En su sistema, guárdelos en una tabla de su
+base de datos, con un índice único, y borre los viejos con una tarea periódica.
 
 ## Pruebas
 
 [`tests/`](tests) corre los dos quickstarts contra una API falsa, un cliente PSR-18
 ([`php-http/mock-client`](https://packagist.org/packages/php-http/mock-client)) que llega al SDK por la opción
 `clienteHttp`, y le envía al receptor avisos bien y mal firmados con `Webhooks::firmar()`: primero a sus funciones y
-después a `php -S`, en `127.0.0.1`. No sale a internet:
+después a `php -S`, en `127.0.0.1`, y a `php-cgi` si está instalado. No sale a internet:
 
 ```bash
 composer test
@@ -161,7 +166,7 @@ composer test
 
 | Qué ve | Causa | Qué hacer |
 |---|---|---|
-| `php: command not found`, o `requires php >=8.1` | Falta PHP, o es anterior al 8.1 | Instale PHP 8.1 o más nuevo |
+| `php: command not found`, o `Your Composer dependencies require a PHP version ">= 8.1.0"` | Falta PHP, o es anterior al 8.1 | Instale PHP 8.1 o más nuevo |
 | `composer: command not found` | Falta Composer | Instálelo como dice [getcomposer.org](https://getcomposer.org/download/) |
 | `requires ext-curl * -> it is missing from your system` | La extensión `curl` no está activa | Actívela en su `php.ini` (en Windows, quite el `;` de `extension=curl`) |
 | `ErrorDeConexion: … no se pudo verificar el certificado TLS de la API` | PHP no tiene un paquete de certificados de CA (pasa en Windows) | Configure `curl.cainfo` y `openssl.cafile` en su `php.ini`, como explica el [README del SDK](https://github.com/enrolamiento/enrolamiento-php#compatibilidad) |
@@ -169,7 +174,7 @@ composer test
 | `401: revise ENROLAMIENTO_USUARIO…` | La API no aceptó la credencial | Escriba el usuario como lo muestra el portal (con guion, y `K` mayúscula si corresponde). Si generó una APIKey nueva, la anterior dejó de servir |
 | `409: se alcanzó el límite de llamadas` | Más de 120 llamadas por minuto | Espere al menos 60 segundos antes de reintentar |
 | `429: el sandbox está ocupado` | El sandbox es compartido y admite 5 llamadas por segundo | Espere unos segundos y vuelva a intentarlo |
-| El receptor responde 500 y registra `Falta ENROLAMIENTO_WEBHOOK_SECRETO` | `php -S` no encontró el secreto | Defínalo en la terminal donde arranca el receptor y vuelva a arrancarlo |
+| El receptor responde 500 y registra `Falta ENROLAMIENTO_WEBHOOK_SECRETO` | PHP no encontró el secreto | Con `php -S`, defínalo en la terminal donde arranca el receptor y vuelva a arrancarlo. Con PHP-FPM, vea [Recibir avisos reales](#recibir-avisos-reales) |
 | `Failed to listen on 127.0.0.1:3000 (reason: Address already in use)` | Otro programa usa el puerto 3000 | Arranque el receptor con otro puerto en el comando |
 | El receptor responde 401 | La firma no coincide | Revise que el secreto sea el del portal, que el reloj del servidor esté en hora y que su proxy no modifique el cuerpo |
 
