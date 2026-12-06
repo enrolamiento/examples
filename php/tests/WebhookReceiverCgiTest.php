@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * webhook-receiver/index.php con otro SAPI que `php -S`: php-cgi, como lo llamaría Apache o un servidor CGI. El
  * receptor tiene que atender el pedido también ahí; si no, respondería 200 sin verificar y el aviso se perdería. Se
- * salta si php-cgi no está junto a PHP ni en el PATH.
+ * salta si php-cgi no está junto a PHP ni en el PATH, salvo con ENROLAMIENTO_EXIGIR_PHP_CGI=1 (la CI): ahí falla.
  */
 final class WebhookReceiverCgiTest extends TestCase
 {
@@ -43,15 +43,26 @@ final class WebhookReceiverCgiTest extends TestCase
         }
     }
 
-    /** php-cgi junto al PHP que corre las pruebas o, si no está, el primero del PATH. */
+    /**
+     * php-cgi de la misma versión que el PHP que corre las pruebas: primero `php-cgi8.4` junto a PHP (así lo instalan
+     * los paquetes de Debian y Ubuntu), después `php-cgi` junto a PHP y al final el primero del PATH.
+     */
     private static function phpCgi(): ?string
     {
-        $nombre = PHP_OS_FAMILY === 'Windows' ? 'php-cgi.exe' : 'php-cgi';
-        $carpetas = [dirname(PHP_BINARY), ...explode(PATH_SEPARATOR, (string) getenv('PATH'))];
-        foreach ($carpetas as $carpeta) {
-            if ($carpeta !== '' && is_file($carpeta . DIRECTORY_SEPARATOR . $nombre)
-                && is_executable($carpeta . DIRECTORY_SEPARATOR . $nombre)) {
-                return $carpeta . DIRECTORY_SEPARATOR . $nombre;
+        $extension = PHP_OS_FAMILY === 'Windows' ? '.exe' : '';
+        $junto = dirname(PHP_BINARY) . DIRECTORY_SEPARATOR;
+        $candidatos = [
+            $junto . 'php-cgi' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . $extension,
+            $junto . 'php-cgi' . $extension,
+        ];
+        foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $carpeta) {
+            if ($carpeta !== '') {
+                $candidatos[] = $carpeta . DIRECTORY_SEPARATOR . 'php-cgi' . $extension;
+            }
+        }
+        foreach ($candidatos as $candidato) {
+            if (is_file($candidato) && is_executable($candidato)) {
+                return $candidato;
             }
         }
 
@@ -69,6 +80,9 @@ final class WebhookReceiverCgiTest extends TestCase
     {
         $cgi = self::phpCgi();
         if ($cgi === null) {
+            if (getenv('ENROLAMIENTO_EXIGIR_PHP_CGI') === '1') {
+                self::fail('ENROLAMIENTO_EXIGIR_PHP_CGI=1 y php-cgi no está junto a PHP ni en el PATH.');
+            }
             self::markTestSkipped('php-cgi no está junto a PHP ni en el PATH.');
         }
         $entorno = [
@@ -89,7 +103,13 @@ final class WebhookReceiverCgiTest extends TestCase
         }
         $registro = $this->carpeta . '/cgi.log';
         $proceso = proc_open(
-            [$cgi, '-d', 'display_errors=stderr', '-d', 'error_log=' . $registro],
+            [
+                $cgi,
+                '-d', 'display_errors=0',
+                '-d', 'log_errors=1',
+                '-d', 'error_log=' . $registro,
+                '-d', 'sys_temp_dir=' . $this->carpeta,
+            ],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $registro, 'a']],
             $tuberias,
             dirname(__DIR__),

@@ -2,12 +2,12 @@
 
 // Receptor de webhooks de Enrolamiento: verifica la firma, deduplica y responde rápido.
 //
-//   php -d display_errors=stderr -S 127.0.0.1:3000 webhook-receiver/index.php
+//   php -d display_errors=0 -d log_errors=1 -S 127.0.0.1:3000 webhook-receiver/index.php
 //
 // PHP sin framework: este archivo atiende cada pedido que llega al servidor de `php -S`, en cualquier ruta. En
-// producción, sírvalo con PHP-FPM o con el servidor que ya usa; `php -S` es para desarrollo. Con
-// display_errors=stderr, un aviso de PHP (por ejemplo, un cuerpo mayor que post_max_size) va a la terminal y no a la
-// respuesta, donde mostraría rutas del servidor.
+// producción, sírvalo con PHP-FPM o con el servidor que ya usa; `php -S` es para desarrollo. display_errors=0 deja
+// las advertencias de PHP (por ejemplo, la de un cuerpo mayor que post_max_size) fuera de la respuesta, donde
+// mostrarían rutas del servidor; log_errors=1 las manda a la terminal.
 //
 // Enrolamiento solo entrega a direcciones https públicas con un certificado válido:
 // publique este servidor detrás de su proxy o de un túnel https para recibir avisos reales.
@@ -177,9 +177,9 @@ function responderAntesDeProcesar(): void
     flush();
 }
 
-// Al atender un pedido, con `php -S`, PHP-FPM, Apache o CGI. Desde la terminal (PHP_SAPI 'cli') no hace nada: las
-// pruebas cargan este archivo para llamar a las funciones de arriba.
-if (PHP_SAPI !== 'cli') {
+// Al atender un pedido, con `php -S`, PHP-FPM, Apache o CGI. Desde la terminal (PHP_SAPI 'cli' o 'phpdbg') no hace
+// nada: las pruebas cargan este archivo para llamar a las funciones de arriba.
+if (!in_array(PHP_SAPI, ['cli', 'phpdbg'], true)) {
     // Una línea por aviso en el registro de errores de PHP: con `php -S`, la terminal, con la hora delante.
     $registrar = static function (string $linea): void {
         error_log($linea);

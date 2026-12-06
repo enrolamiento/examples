@@ -39,7 +39,7 @@ final class WebhookReceiverServerTest extends TestCase
         $entorno['ENROLAMIENTO_WEBHOOK_SECRETO'] = self::SECRETO;
         $entorno['TMPDIR'] = self::$carpeta;
         $servidor = proc_open(
-            [PHP_BINARY, '-d', 'display_errors=stderr', '-S', $direccion, __DIR__ . '/../webhook-receiver/index.php'],
+            [PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=1', '-S', $direccion, __DIR__ . '/../webhook-receiver/index.php'],
             [0 => ['pipe', 'r'], 1 => ['file', self::$registro, 'a'], 2 => ['file', self::$registro, 'a']],
             $tuberias,
             dirname(__DIR__),

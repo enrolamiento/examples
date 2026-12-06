@@ -94,7 +94,10 @@ jobs:
         run: find quickstart webhook-receiver tests -name '*.php' -print0 | xargs -0 -n1 php -l
       # Con el composer.lock, como npm ci con el package-lock.json.
       - run: composer install --no-progress --prefer-dist
+      # Las pruebas por php-cgi fallan, en vez de saltarse, si setup-php no lo instaló.
       - run: composer test
+        env:
+          ENROLAMIENTO_EXIGIR_PHP_CGI: '1'
 
   # Job propio: no necesita Prism ni shellcheck, instala sus dependencias en tools/ y así un
   # fallo de la colección no se confunde con uno de los ejemplos de curl.

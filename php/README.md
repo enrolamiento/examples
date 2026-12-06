@@ -91,12 +91,12 @@ En esa terminal, arranque el receptor con el servidor que trae PHP. Escucha en e
 el comando:
 
 ```bash
-php -d display_errors=stderr -S 127.0.0.1:3000 webhook-receiver/index.php
+php -d display_errors=0 -d log_errors=1 -S 127.0.0.1:3000 webhook-receiver/index.php
 ```
 
 `index.php` atiende todos los pedidos, en cualquier ruta, y no sirve ningún otro archivo de la carpeta.
-`display_errors=stderr` manda los avisos de PHP a la terminal: sin un `php.ini`, un cuerpo de más de 8 MB recibiría un
-200 con el aviso, y la ruta del servidor, en la respuesta.
+`display_errors=0` deja las advertencias de PHP fuera de la respuesta (sin `php.ini`, un cuerpo de más de 8 MB recibiría
+un 200 con la advertencia y la ruta del servidor); `log_errors=1` las manda a la terminal.
 
 Si tiene Node, pruébelo desde otra terminal con la línea de comandos del SDK de Node, con el mismo secreto en
 `ENROLAMIENTO_WEBHOOK_SECRETO`:
