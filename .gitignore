@@ -3,3 +3,4 @@ node_modules/
 node/mini-erp/datos/
 dotnet/**/bin/
 dotnet/**/obj/
+php/vendor/

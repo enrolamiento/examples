@@ -69,6 +69,33 @@ jobs:
       # «(64-bit .NET 10.0.x)»).
       - run: dotnet test -c Release --no-build --logger "console;verbosity=normal"
 
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.1 es el piso documentado (composer.json); 8.5, el PHP vigente. composer.lock se resolvió para 8.1.
+        php: ['8.1', '8.5']
+    defaults:
+      run:
+        working-directory: php
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, json
+          coverage: none
+          tools: composer:v2
+      - name: Sintaxis
+        run: find quickstart webhook-receiver tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      # Con el composer.lock, como npm ci con el package-lock.json.
+      - run: composer install --no-progress --prefer-dist
+      - run: composer test
+
   # Job propio: no necesita Prism ni shellcheck, instala sus dependencias en tools/ y así un
   # fallo de la colección no se confunde con uno de los ejemplos de curl.
   postman:

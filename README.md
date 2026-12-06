@@ -14,6 +14,9 @@ la certificación SII para emisores de DTE.
 | Probar sin cuenta, en .NET | La primera llamada contra el sandbox público, sin credenciales | [`dotnet/quickstart/TrySandbox`](dotnet/quickstart/TrySandbox/Program.cs) |
 | Primera llamada, en .NET | Autenticarse y leer las certificaciones de su cuenta, sin ningún RUT | [`dotnet/quickstart/CheckAccount`](dotnet/quickstart/CheckAccount/Program.cs) |
 | Recibir webhooks, en .NET | Verificar la firma, deduplicar y responder a tiempo, con ASP.NET Core | [`dotnet/webhook-receiver`](dotnet/webhook-receiver/Program.cs) |
+| Probar sin cuenta, en PHP | La primera llamada contra el sandbox público, sin credenciales | [`php/quickstart`](php/quickstart/try-sandbox.php) |
+| Primera llamada, en PHP | Autenticarse y leer las certificaciones de su cuenta, sin ningún RUT | [`php/quickstart`](php/quickstart/check-account.php) |
+| Recibir webhooks, en PHP | Verificar la firma, deduplicar y responder a tiempo, en PHP sin framework | [`php/webhook-receiver`](php/webhook-receiver/index.php) |
 | curl | La primera llamada, una certificación, los CAF de una empresa y la firma de un webhook, desde la terminal y sin instalar un SDK | [`curl`](curl/README.md) |
 | Postman | Todas las operaciones de la API en una colección, con un entorno de homologación y uno del sandbox | [`postman`](postman/README.md) |
 
@@ -24,6 +27,8 @@ la certificación SII para emisores de DTE.
   [`fflate`](https://www.npmjs.com/package/fflate), para abrir el `.zip` del respaldo.
 - **O el SDK de .NET 8 o más nuevo**, para los ejemplos de [`dotnet/`](dotnet/README.md). Usan el SDK oficial
   para .NET, [`Enrolamiento`](https://www.nuget.org/packages/Enrolamiento).
+- **O PHP 8.1 o más nuevo, con Composer**, para los ejemplos de [`php/`](php/README.md). Usan el SDK oficial para
+  PHP, [`enrolamiento/enrolamiento`](https://packagist.org/packages/enrolamiento/enrolamiento).
 - **Una cuenta de Enrolamiento**, para el ejemplo que llama a la API: su usuario y su APIKey están en
   el portal de clientes, **Mi cuenta › API**. Si todavía no tiene cuenta, créela en
   [www.enrolamiento.cl](https://www.enrolamiento.cl).
@@ -58,6 +63,11 @@ el sandbox, sin credenciales. Con su cuenta, defina `ENROLAMIENTO_USUARIO` y `EN
 y corra `dotnet run --project quickstart/CheckAccount`. Los pasos, en bash y en PowerShell, están en
 [`dotnet/README.md`](dotnet/README.md).
 
+¿Usa PHP? Desde `examples/php`, `composer install` y `php quickstart/try-sandbox.php` hacen la primera llamada contra
+el sandbox, sin credenciales. Con su cuenta, defina `ENROLAMIENTO_USUARIO` y `ENROLAMIENTO_APIKEY` en el entorno y
+corra `php quickstart/check-account.php`. Los pasos, en bash y en PowerShell, están en
+[`php/README.md`](php/README.md).
+
 ## Documentación
 
 | | |
@@ -70,11 +80,12 @@ y corra `dotnet run --project quickstart/CheckAccount`. Los pasos, en bash y en 
 | [Changelog](https://developers.enrolamiento.cl/docs/changelog/) | Qué cambió en cada versión de la API |
 | [SDK de Node](https://github.com/enrolamiento/enrolamiento-node#readme) | El paquete que usan estos ejemplos: errores, reintentos, `ambiente` y webhooks |
 | [SDK de .NET](https://github.com/enrolamiento/enrolamiento-dotnet#readme) | El paquete que usan los ejemplos de `dotnet/`: errores, reintentos, `Ambiente` y webhooks, en .NET 8 y .NET Framework |
+| [SDK de PHP](https://github.com/enrolamiento/enrolamiento-php#readme) | El paquete que usan los ejemplos de `php/`: errores, reintentos, `ambiente` y webhooks, en PHP 8.1 o más nuevo, con Laravel y Symfony |
 
 ## Compatibilidad
 
-Los ejemplos de Node usan la versión 0.6 del SDK, y los de .NET, la 0.1 de `Enrolamiento`: los dos SDK hablan
-con la versión 1 de la API (`/v1/…`). Un cambio
+Los ejemplos de Node usan la versión 0.6 del SDK; los de .NET, la 0.1 de `Enrolamiento`, y los de PHP, la 0.1 de
+`enrolamiento/enrolamiento`: los tres SDK hablan con la versión 1 de la API (`/v1/…`). Un cambio
 incompatible de la API sube su versión mayor y se anuncia en el
 [changelog](https://developers.enrolamiento.cl/docs/changelog/).
 
@@ -83,8 +94,9 @@ incompatible de la API sube su versión mayor y se anuncia en el
 - **Dudas de integración, o un ejemplo que no funciona:** en las
   [Discussions](https://github.com/orgs/enrolamiento/discussions) de la organización.
 - **Un error del SDK:** abra un issue en el repositorio del SDK, el de
-  [Node](https://github.com/enrolamiento/enrolamiento-node/issues/new/choose) o el de
-  [.NET](https://github.com/enrolamiento/enrolamiento-dotnet/issues/new/choose).
+  [Node](https://github.com/enrolamiento/enrolamiento-node/issues/new/choose), el de
+  [.NET](https://github.com/enrolamiento/enrolamiento-dotnet/issues/new/choose) o el de
+  [PHP](https://github.com/enrolamiento/enrolamiento-php/issues/new/choose).
 - **Algo de su cuenta** (credenciales, cobros, una certificación o una empresa en particular): escriba a
   soporte@enrolamiento.cl.
 - **Una vulnerabilidad:** repórtela en privado, como dice la
