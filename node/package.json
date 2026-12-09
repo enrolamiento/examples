@@ -14,7 +14,7 @@
     "mini-erp:aviso": "enrolamiento --env-file .env webhooks enviar certificacion.finalizada --url http://localhost:3000/webhooks/certificacion"
   },
   "dependencies": {
-    "enrolamiento": "^0.6.1",
+    "enrolamiento": "^0.7.0",
     "fflate": "0.8.3"
   }
 }

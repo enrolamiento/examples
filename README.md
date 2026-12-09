@@ -84,7 +84,7 @@ corra `php quickstart/check-account.php`. Los pasos, en bash y en PowerShell, es
 
 ## Compatibilidad
 
-Los ejemplos de Node usan la versión 0.6 del SDK; los de .NET, la 0.1 de `Enrolamiento`, y los de PHP, la 0.1 de
+Los ejemplos de Node usan la versión 0.7 del SDK; los de .NET, la 0.1 de `Enrolamiento`, y los de PHP, la 0.1 de
 `enrolamiento/enrolamiento`: los tres SDK hablan con la versión 1 de la API (`/v1/…`). Un cambio
 incompatible de la API sube su versión mayor y se anuncia en el
 [changelog](https://developers.enrolamiento.cl/docs/changelog/).
