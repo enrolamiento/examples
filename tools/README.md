@@ -31,7 +31,7 @@ versiones tienen alertas de seguridad. `package.json` las reemplaza con `overrid
 llama a `uuid.v4()` con `require`, y la 11 lo sigue ofreciendo en CommonJS. La 12 en adelante no se
 usa: el salto sería mayor sin ganar nada.
 
-### Sin corregir: `@faker-js/faker`
+### Descartada, sin corregir: `@faker-js/faker`
 
 [GHSA-qxc2-j82w-r537](https://github.com/advisories/GHSA-qxc2-j82w-r537) alcanza a toda versión
 hasta la 10.4.0. `postman-collection` fija la 5.5.3, y no hay una 5.x corregida. Con la 10.5.0 o una
@@ -43,6 +43,11 @@ La herramienta no queda expuesta: la alerta está en `faker.helpers.fake`, y ni 
 ni `openapi-to-postmanv2` llaman a `fake()`. Además, `generate-postman.mjs` solo convierte el
 contrato de este repositorio.
 
+Por eso la alerta está descartada en GitHub, con el motivo «el código vulnerable no se usa». Se
+revisa cada vez que suba `openapi-to-postmanv2` o `postman-collection`: si alguno empieza a llamar a
+`fake()`, o si `postman-collection` ya acepta la 10.5.0, se quita el descarte y se corrige. Un aviso
+nuevo sobre `@faker-js/faker` abre una alerta nueva; el descarte no la tapa.
+
 ## Cómo probar un cambio de dependencias
 
 La colección tiene que salir idéntica, byte a byte. La CI corre las pruebas y la comparación con
@@ -53,4 +58,5 @@ cd tools && npm ci --ignore-scripts && npm audit --audit-level=low && npm test &
 node tools/generate-postman.mjs && git diff --exit-code postman/
 ```
 
-`npm audit` todavía falla por la alerta de `@faker-js/faker` que se describe arriba.
+`npm audit` todavía falla por la alerta de `@faker-js/faker` que se describe arriba: `npm audit` no
+sabe del descarte de GitHub.
