@@ -42,8 +42,8 @@
       },
       "Enrolamiento": {
         "type": "Transitive",
-        "resolved": "0.1.1",
-        "contentHash": "p1NiG9NsCxqOkrr0XYBcuPK+X357kpKuFmVMaP8pypVX7m6FX5A6Chq0t1uRNOqL8Pt5sn2feWL6v32KzG+x0A=="
+        "resolved": "0.2.0",
+        "contentHash": "sOlrpMRBx5GiqiVM9iH4C0wesBtf8l1C4bcRy8oyoxl0QaS5D6OuWnWv0TS5Og0/eNfhBNJnc3bp4L8akRrk5Q=="
       },
       "Microsoft.AspNetCore.TestHost": {
         "type": "Transitive",
@@ -407,19 +407,19 @@
       "checkaccount": {
         "type": "Project",
         "dependencies": {
-          "Enrolamiento": "[0.1.1, 0.1.1]"
+          "Enrolamiento": "[0.2.0, 0.2.0]"
         }
       },
       "trysandbox": {
         "type": "Project",
         "dependencies": {
-          "Enrolamiento": "[0.1.1, 0.1.1]"
+          "Enrolamiento": "[0.2.0, 0.2.0]"
         }
       },
       "webhookreceiver": {
         "type": "Project",
         "dependencies": {
-          "Enrolamiento": "[0.1.1, 0.1.1]"
+          "Enrolamiento": "[0.2.0, 0.2.0]"
         }
       }
     }
