@@ -10,5 +10,10 @@
   },
   "devDependencies": {
     "openapi-to-postmanv2": "6.4.6"
+  },
+  "overrides": {
+    "js-yaml": "^4.3.2",
+    "uuid": "^11.1.1",
+    "yaml": "^1.10.3"
   }
 }
