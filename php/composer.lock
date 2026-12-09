@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f428fefdcd461c1083f156a13bc7bd20",
+    "content-hash": "ddb1104b6e349d68ce28b3140896b269",
     "packages": [
         {
             "name": "enrolamiento/enrolamiento",
-            "version": "v0.1.2",
+            "version": "v0.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/enrolamiento/enrolamiento-php.git",
-                "reference": "55d009b87d1bf6ca16bb755b0c131cf68a82f575"
+                "reference": "a109272cb3fbe42dfbcba73dd5d0df3173c95ac0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/enrolamiento/enrolamiento-php/zipball/55d009b87d1bf6ca16bb755b0c131cf68a82f575",
-                "reference": "55d009b87d1bf6ca16bb755b0c131cf68a82f575",
+                "url": "https://api.github.com/repos/enrolamiento/enrolamiento-php/zipball/a109272cb3fbe42dfbcba73dd5d0df3173c95ac0",
+                "reference": "a109272cb3fbe42dfbcba73dd5d0df3173c95ac0",
                 "shasum": ""
             },
             "require": {
@@ -71,8 +71,8 @@
                 "issues": "https://github.com/enrolamiento/enrolamiento-php/issues",
                 "source": "https://github.com/enrolamiento/enrolamiento-php"
             },
-            "time": "2026-12-09T03:06:12+00:00",
-            "published-time": "2026-12-09T03:14:39+00:00"
+            "time": "2026-12-09T04:37:50+00:00",
+            "published-time": "2026-12-09T04:48:31+00:00"
         },
         {
             "name": "psr/http-client",
