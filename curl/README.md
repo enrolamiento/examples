@@ -97,7 +97,7 @@ bash curl/test/run.sh    # desde la raíz del repositorio
 Levantan [Prism](https://github.com/stoplightio/prism) con `contract/openapi.json`, el contrato de la
 API, y corren cada script contra ese mock: no llaman a la API real ni necesitan una cuenta. Hacen
 falta además Node (para `npx`) y python3. Con `ENROLAMIENTO_VECTORES` apuntando a la carpeta
-`vectors/` de `enrolamiento/sdk-conformance` (etiqueta `vectors-v1`), `verify-webhook.sh` pasa
+`vectors/` de `enrolamiento/sdk-conformance` (etiqueta `vectors-v3`), `verify-webhook.sh` pasa
 también todos los casos de `webhooks.json`. Para eso las pruebas fijan la hora con
 `ENROLAMIENTO_AHORA_MS`: esa variable es solo para pruebas y se lee solo del entorno (en su
 `.env`, los scripts la ignoran).

@@ -450,7 +450,7 @@ echo '== Vectores de sdk-conformance'
 
 if [[ -z ${ENROLAMIENTO_VECTORES:-} ]]; then
   echo 'AVISO: ENROLAMIENTO_VECTORES no está definida; se saltan los vectores de webhooks.'
-  echo '       Apúntela a la carpeta vectors/ de sdk-conformance, en la etiqueta vectors-v1.'
+  echo '       Apúntela a la carpeta vectors/ de sdk-conformance, en la etiqueta vectors-v3.'
 elif [[ ! -f $ENROLAMIENTO_VECTORES/webhooks.json ]]; then
   echo "No está webhooks.json en ENROLAMIENTO_VECTORES." >&2
   fallas=$((fallas + 1))

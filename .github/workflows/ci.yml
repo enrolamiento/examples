@@ -132,7 +132,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: enrolamiento/sdk-conformance
-          ref: vectors-v1
+          ref: vectors-v3
           path: .conformance
           persist-credentials: false
       # Node solo para Prism, el mock del contrato, y para tools/pull-contract.mjs.
@@ -148,6 +148,6 @@ jobs:
           ENROLAMIENTO_VECTORES: ${{ steps.vectores.outcome == 'success' && format('{0}/.conformance/vectors', github.workspace) || '' }}
         run: |
           if [ -z "$ENROLAMIENTO_VECTORES" ]; then
-            echo '::warning::No se pudo bajar enrolamiento/sdk-conformance@vectors-v1: las pruebas de curl corren sin los vectores de webhooks.'
+            echo '::warning::No se pudo bajar enrolamiento/sdk-conformance@vectors-v3: las pruebas de curl corren sin los vectores de webhooks.'
           fi
           bash curl/test/run.sh
