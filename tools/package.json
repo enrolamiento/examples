@@ -9,6 +9,6 @@
     "test": "node --test"
   },
   "devDependencies": {
-    "openapi-to-postmanv2": "6.4.3"
+    "openapi-to-postmanv2": "6.4.6"
   }
 }
