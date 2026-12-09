@@ -1,10 +1,12 @@
 version: 2
 updates:
+  # node/, dotnet/ y php/ se revisan cada día, para que una versión nueva del SDK llegue a los ejemplos al día
+  # siguiente, sin un paso a mano. Dependabot no admite dos entradas para la misma carpeta, así que lo diario vale
+  # para todas sus dependencias; son pocas. tools/ y las acciones siguen semanales.
   - package-ecosystem: npm
     directory: /node
     schedule:
-      interval: weekly
-      day: monday
+      interval: daily
     groups:
       enrolamiento:
         patterns:
@@ -13,8 +15,7 @@ updates:
   - package-ecosystem: nuget
     directory: /dotnet
     schedule:
-      interval: weekly
-      day: monday
+      interval: daily
     groups:
       enrolamiento:
         patterns:
@@ -23,8 +24,7 @@ updates:
   - package-ecosystem: composer
     directory: /php
     schedule:
-      interval: weekly
-      day: monday
+      interval: daily
     groups:
       enrolamiento:
         patterns:
