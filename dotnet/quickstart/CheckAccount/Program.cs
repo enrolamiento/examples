@@ -29,7 +29,7 @@ public static class Program
         try
         {
             var estadisticas = await enrolamiento.Certificaciones.V1.StatsAsync();
-            if (estadisticas.Total is null or 0)
+            if (estadisticas?.Total is null or 0)
             {
                 // Una cuenta nueva responde 200 con Total 0: la credencial funciona.
                 salida.WriteLine("Su cuenta todavía no tiene certificaciones. La credencial funciona.");

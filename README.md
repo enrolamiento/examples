@@ -95,7 +95,7 @@ están en [`python/README.md`](python/README.md).
 
 ## Compatibilidad
 
-Los ejemplos de Node usan la versión 0.8 del SDK; los de .NET, la 0.2 de `Enrolamiento`; los de PHP, la 0.2 de
+Los ejemplos de Node usan la versión 0.8 del SDK; los de .NET, la 0.3 de `Enrolamiento`; los de PHP, la 0.2 de
 `enrolamiento/enrolamiento`, y los de Python, la 0.1 de `enrolamiento`: los cuatro SDK hablan con la versión 1 de la
 API (`/v1/…`). Un cambio incompatible de la API sube su versión mayor y se anuncia en el
 [changelog](https://developers.enrolamiento.cl/docs/changelog/).
