@@ -4,3 +4,7 @@ node/mini-erp/datos/
 dotnet/**/bin/
 dotnet/**/obj/
 php/vendor/
+python/.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

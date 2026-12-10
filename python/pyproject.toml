@@ -1,0 +1,34 @@
+# Los ejemplos en Python no son un paquete: este archivo solo fija sus dependencias, con uv.lock.
+[project]
+name = "enrolamiento-examples"
+version = "0"
+description = "Ejemplos en Python de la API de Enrolamiento, sobre el SDK oficial."
+requires-python = ">=3.11"
+license = "MIT"
+# Fijado exacto, como en php/composer.json: Dependabot sube la versión con un pull request que corre las pruebas.
+dependencies = ["enrolamiento==0.1.0"]
+
+[dependency-groups]
+dev = ["pytest>=9.2,<10"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+minversion = "9.2"
+testpaths = ["tests"]
+# Los ejemplos se importan como módulos: así las pruebas llaman a sus funciones sin correrlos.
+pythonpath = ["quickstart", "webhook-receiver"]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+# Estilo, para `uvx ruff check` y `uvx ruff format`. No corre en la CI.
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["A", "B", "E", "F", "I", "N", "PT", "RUF", "SIM", "UP", "W"]
+# Los mensajes llevan «», tildes y comillas tipográficas a propósito.
+ignore = ["RUF001", "RUF002", "RUF003"]
