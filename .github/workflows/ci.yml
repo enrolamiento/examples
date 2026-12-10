@@ -99,6 +99,35 @@ jobs:
         env:
           ENROLAMIENTO_EXIGIR_PHP_CGI: '1'
 
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 es el piso documentado (requires-python); 3.15, el Python vigente.
+        python: ['3.11', '3.15']
+    defaults:
+      run:
+        working-directory: python
+    env:
+      # El Python de la pata lo instala uv, no el de la imagen.
+      UV_PYTHON: ${{ matrix.python }}
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.13
+          enable-cache: false
+      # Con el uv.lock, como npm ci con el package-lock.json.
+      - run: uv sync --locked
+      - run: uv run --locked python -VV
+      # pytest sale con 5 si no encontró ninguna prueba: una configuración rota no pasa por verde.
+      - run: uv run --locked pytest
+
   # Job propio: no necesita Prism ni shellcheck, instala sus dependencias en tools/ y así un
   # fallo de la colección no se confunde con uno de los ejemplos de curl.
   postman:
