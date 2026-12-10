@@ -34,7 +34,7 @@ public static class Program
         try
         {
             var estadisticas = await enrolamiento.Certificaciones.V1.StatsAsync();
-            salida.WriteLine($"El sandbox respondió 200: {estadisticas.Total} certificaciones de ejemplo.");
+            salida.WriteLine($"El sandbox respondió 200: {estadisticas?.Total ?? 0} certificaciones de ejemplo.");
             salida.WriteLine("Con su cuenta, la misma llamada está en quickstart/CheckAccount.");
             return 0;
         }
