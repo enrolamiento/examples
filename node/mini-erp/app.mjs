@@ -1,12 +1,10 @@
 // Las rutas del Mini ERP: las pantallas, la sesión del widget, los avisos y los documentos.
 //
 // crearErp arma un ERP para UNA empresa: recibe su configuración, su almacén, su receptor de avisos y quién
-// crea las sesiones, y devuelve `atender`. Es el mismo código en los dos modos del ejemplo:
+// crea las sesiones, y devuelve `atender`. server.mjs lo arma con lo del .env y lo pone a escuchar.
 //
-//   server.mjs   una máquina, una empresa, todo del .env. Es el que usa quien baja el ejemplo.
-//   hosted.mjs   alojado: un ERP por empresa de cada cliente, armado por pedido.
-//
-// Acá no se lee process.env ni se decide quién es el usuario: eso lo resuelve quien llama.
+// Acá no se lee process.env ni se decide quién es el usuario: eso lo resuelve quien llama. En su sistema,
+// quien llama sabe qué usuario inició sesión y cuál es su empresa.
 
 import { readFile } from 'node:fs/promises';
 import { ErrorDeApi, ErrorDeAutenticacion, ErrorDeConfiguracion } from 'enrolamiento';
@@ -54,7 +52,7 @@ export async function servirPublico(respuesta, [archivo, tipo]) {
 // config, almacen y receptor: los de la empresa. simulador: solo en modo prueba, o null.
 // sesiones: { crear(parametros) }, que devuelve la sesión del widget (con su client_secret).
 // origenes: los Origin desde los que se aceptan los POST. exigirOrigen: si un POST sin Origin se rechaza
-// (alojado) o se acepta (una máquina, para curl).
+// (un servidor público) o se acepta (su máquina, para curl).
 // cabeceras: las que se suman a cada página, o ninguna.
 export function crearErp({ config, almacen, receptor, simulador = null, sesiones, origenes, exigirOrigen = false, cabeceras = {} }) {
   const CSP = cspDe(config);
@@ -221,7 +219,7 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
 
 // El error, para el navegador: un código y un texto para la pantalla, nunca el mensaje de la API.
 export function responderError(respuesta, error) {
-  // Un error que ya sabe qué decirle al navegador (el modo alojado tiene los suyos).
+  // Un error que ya sabe qué decirle al navegador: trae su status y su cuerpo.
   if (error?.paraElNavegador) return json(respuesta, error.paraElNavegador.status, error.paraElNavegador.cuerpo);
   if (error instanceof ErrorDeConfiguracion) {
     console.error(error.message);

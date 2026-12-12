@@ -148,14 +148,16 @@ export async function descargarRespaldo(url, { credenciales, bytesEsperados, con
   // bytesEsperados: el `bytes` del aviso, un entero o null. Con null, manda el Content-Length (leerArchivo).
   if (bytesEsperados !== null && (!Number.isSafeInteger(bytesEsperados) || bytesEsperados <= 0)) fallar('El aviso no trae el tamaño del respaldo (bytes).');
   if (bytesEsperados !== null && bytesEsperados > TOPE_DE_BYTES) fallar(`El respaldo pesa ${bytesEsperados} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`);
-  if (!credenciales?.usuario || !credenciales?.apikey) {
+  // Lo normal es su usuario y su APIKey. `cabeceras` es para quien se autentica ante la API de otra forma.
+  const propias = credenciales?.cabeceras && Object.keys(credenciales.cabeceras).length > 0 ? credenciales.cabeceras : null;
+  if (propias === null && (!credenciales?.usuario || !credenciales?.apikey)) {
     fallar('Faltan las credenciales para descargar el respaldo: defina ENROLAMIENTO_USUARIO y ENROLAMIENTO_APIKEY en el .env.');
   }
 
   const pedida = new URL(url);
   pedida.searchParams.set('formato', 'json');
-  const autorizacion = `Basic ${Buffer.from(`${credenciales.usuario}:${credenciales.apikey}`, 'utf8').toString('base64')}`;
-  const deLaApi = await pedir(pedida, { headers: { Authorization: autorizacion, Accept: 'application/json' } }, espera.api, 'la URL del respaldo');
+  const credencial = propias ?? { Authorization: `Basic ${Buffer.from(`${credenciales.usuario}:${credenciales.apikey}`, 'utf8').toString('base64')}` };
+  const deLaApi = await pedir(pedida, { headers: { ...credencial, Accept: 'application/json' } }, espera.api, 'la URL del respaldo');
   await exigir200(deLaApi, 'la URL del respaldo');
   let firmada;
   try {
@@ -214,8 +216,8 @@ const RUTAS = {
 const EVENTOS = ['certificacion.finalizada', 'respaldo.finalizado'];
 
 // credenciales: { usuario, apikey }, para pedir la URL firmada. registro: dónde se escriben los avisos
-// (por omisión, la consola).
-export function crearReceptor({ config, almacen, credenciales, registro = console }) {
+// (por omisión, la consola). descargar: quién trae el .zip; por omisión, descargarRespaldo.
+export function crearReceptor({ config, almacen, credenciales, registro = console, descargar = descargarRespaldo }) {
   // Un aviso puede llegar más de una vez. En su sistema, guarde los id en su base de datos: este Set se
   // pierde al reiniciar el proceso.
   const vistos = new Set();
@@ -319,7 +321,7 @@ export function crearReceptor({ config, almacen, credenciales, registro = consol
     almacen.anotar({ fase: 'importando', respaldoId });
     return (async () => {
       try {
-        const bytes = await descargarRespaldo(respaldo.url, { credenciales, bytesEsperados: respaldo.bytes, config });
+        const bytes = await descargar(respaldo.url, { credenciales, bytesEsperados: respaldo.bytes, config });
         // Con `bytes` null en el aviso, el importador compara con el largo que se descargó.
         const resumen = await importarRespaldo(bytes, { rut: config.rut, bytesEsperados: respaldo.bytes ?? bytes.length, almacen });
         almacen.anotar({ fase: 'listo', detalle: `Respaldo importado: ${resumen.ventas} ventas y ${resumen.compras} compras.`, respaldoId });
