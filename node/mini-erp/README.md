@@ -307,12 +307,17 @@ Además de las de [`node/README.md`](../README.md#configuración):
 | [`notices.mjs`](notices.mjs) | Verifica el aviso, decide por el estado del respaldo, descarga | Sí. Es el centro de la integración |
 | [`import.mjs`](import.mjs) | Abre y valida el `.zip`, y guarda su contenido | Sí, con su almacenamiento y su tope |
 | [`public/journey.js`](public/journey.js) | Monta el widget con la marca, renueva la sesión vencida y espera el aviso | La parte del widget, sí |
-| [`server.mjs`](server.mjs) | Arranca el servidor, reparte las rutas y pone las cabeceras. Crea la sesión en `POST /sesion` | La creación de la sesión y las cabeceras, adaptadas a su servidor |
+| [`app.mjs`](app.mjs) | Reparte las rutas y pone las cabeceras. Crea la sesión en `POST /sesion` | La creación de la sesión y las cabeceras, adaptadas a su servidor |
+| [`server.mjs`](server.mjs) | Arranca el servidor en su máquina: lee el `.env`, arma el ERP de su empresa y escucha | No: su servidor ya arranca |
 | [`config.mjs`](config.mjs) | Lee el entorno: modo, marca, secretos, puerto y carpeta de datos | No: use su configuración |
 | [`store.mjs`](store.mjs) | El almacén de archivos en `datos/` | No: en su sistema, su base de datos |
 | [`simulate.mjs`](simulate.mjs) | Corre el CLI para «Simular el aviso» | No: en producción el aviso lo manda Enrolamiento |
 | [`views.mjs`](views.mjs), [`public/app.css`](public/app.css) | Las pantallas del ERP ficticio | No |
 | `*.test.mjs` | Las pruebas, junto a cada archivo | Como guía para las suyas |
+
+`app.mjs` recibe hechos el almacén, el receptor de avisos y quién crea las sesiones; el receptor recibe quién
+descarga. Así su sistema cambia una pieza (su base de datos en vez de `store.mjs`, por ejemplo) sin tocar las
+demás.
 
 Las páginas traen la política de seguridad `default-src 'self'; script-src 'self' <widget>; frame-src 'self'
 <widget>; object-src 'none'`, sin scripts ni estilos en línea. El XML se muestra siempre escapado y nunca se

@@ -810,3 +810,52 @@ test('de punta a punta: el CLI del paquete envía el aviso y el Mini ERP descarg
   assert.equal(almacen.estado().fase, 'listo', JSON.stringify(almacen.estado()));
   assert.deepEqual(almacen.resumen(), RESUMEN_DEL_EJEMPLO);
 });
+
+test('con otra forma de autenticarse, la descarga manda esas cabeceras a la API y ninguna al archivo', async (t) => {
+  const vistos = [];
+  const servidor = createServer((pedido, respuesta) => {
+    vistos.push({ ruta: pedido.url, propia: pedido.headers['x-mi-credencial'], autorizacion: pedido.headers.authorization });
+    if (pedido.url.startsWith('/v1/respaldos/')) return respuesta.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ url: `${origen}/firmada` }));
+    respuesta.writeHead(200, { 'Content-Length': String(EJEMPLO.length) }).end(EJEMPLO);
+  });
+  const origen = `http://127.0.0.1:${await escuchar(servidor)}`;
+  t.after(() => new Promise((listo) => servidor.close(listo)));
+
+  const bytes = await descargarRespaldo(`${origen}/v1/respaldos/${ID_DEL_RESPALDO}/descargar`, {
+    credenciales: { cabeceras: { 'X-Mi-Credencial': 'abc' } },
+    bytesEsperados: EJEMPLO.length,
+    config: PRUEBA,
+  });
+  assert.ok(Buffer.from(bytes).equals(EJEMPLO));
+  assert.deepEqual(vistos, [
+    { ruta: `/v1/respaldos/${ID_DEL_RESPALDO}/descargar?formato=json`, propia: 'abc', autorizacion: undefined },
+    { ruta: '/firmada', propia: undefined, autorizacion: undefined },
+  ]);
+  // Sin cabeceras no es una credencial.
+  await assert.rejects(descargarRespaldo(`${origen}/v1/respaldos/${ID_DEL_RESPALDO}/descargar`, { credenciales: { cabeceras: {} }, bytesEsperados: EJEMPLO.length, config: PRUEBA }), ErrorDeDescarga);
+  assert.equal(vistos.length, 2);
+});
+
+test('el receptor descarga con quien le digan, y por omisión con descargarRespaldo', async (t) => {
+  const carpeta = await mkdtemp(join(tmpdir(), 'mini-erp-avisos-'));
+  t.after(() => rm(carpeta, { recursive: true, force: true }));
+  const almacen = abrirAlmacen(carpeta);
+  almacen.anotar({ fase: 'esperando' });
+  const config = leerConfig({ ENROLAMIENTO_WEBHOOK_SECRETO: SECRETO, ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO: SECRETO_RESPALDO });
+  const llamadas = [];
+  const receptor = crearReceptor({
+    config,
+    almacen,
+    credenciales: CREDENCIALES,
+    registro: silencio,
+    descargar: async (url, opciones) => {
+      llamadas.push({ url, credenciales: opciones.credenciales, bytesEsperados: opciones.bytesEsperados, config: opciones.config });
+      return EJEMPLO;
+    },
+  });
+  const url = `https://api.enrolamiento.cl/v1/respaldos/${ID_DEL_RESPALDO}/descargar`;
+  await recibir(receptor, '/webhooks/certificacion', certificacion(respaldoListo(url)));
+  assert.equal(almacen.estado().fase, 'listo', JSON.stringify(almacen.estado()));
+  assert.deepEqual(almacen.resumen(), RESUMEN_DEL_EJEMPLO);
+  assert.deepEqual(llamadas, [{ url, credenciales: CREDENCIALES, bytesEsperados: EJEMPLO.length, config }]);
+});

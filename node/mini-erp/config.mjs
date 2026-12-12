@@ -50,7 +50,7 @@ function leerPuerto(texto) {
 }
 
 // Formato 12345678-5 y dígito verificador de módulo 11. Una k minúscula se lee como K.
-function leerRut(texto) {
+export function leerRut(texto) {
   const rut = typeof texto === 'string' ? texto.trim().toUpperCase() : '';
   const partes = /^(\d{7,8})-([0-9K])$/.exec(rut);
   if (!partes) return null;
