@@ -130,7 +130,15 @@ async function leerArchivo(respuesta, bytes, destino = null) {
       if (total > tope) fallar(bytes === null ? `El respaldo pasa el tope de ${TOPE} bytes.` : `El archivo pesa más de los ${bytes} bytes que dice ${quien}.`);
       if (salida === null) trozos.push(trozo);
       // Si el disco va más lento que la red, se espera a que vacíe antes de leer más.
-      else if (!salida.write(trozo) && falloDelDisco === null) await new Promise((seguir) => salida.once('drain', seguir).once('error', seguir));
+      else if (!salida.write(trozo) && falloDelDisco === null) {
+        await new Promise((seguir) => {
+          const listo = () => {
+            salida.off('drain', listo).off('error', listo);
+            seguir();
+          };
+          salida.once('drain', listo).once('error', listo);
+        });
+      }
       if (falloDelDisco !== null) throw falloDelDisco;
     }
     if (salida !== null) await new Promise((listo, fallo) => salida.end((error) => (error || falloDelDisco ? fallo(error ?? falloDelDisco) : listo())));
