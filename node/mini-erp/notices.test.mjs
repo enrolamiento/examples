@@ -5,15 +5,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { unzipSync, zipSync } from 'fflate';
 import { webhooks } from 'enrolamiento';
 import { leerConfig } from './config.mjs';
 import { abrirAlmacen } from './store.mjs';
-import { importarRespaldo, TOPE_DE_BYTES } from './import.mjs';
+import { importarRespaldo, TOPE_DE_BYTES, TOPE_DE_BYTES_EN_DISCO } from './import.mjs';
 import { crearReceptor, descargarRespaldo, ErrorDeDescarga, hostPermitido, leerCuerpo, TOPE_DEL_AVISO } from './notices.mjs';
 
 const RUT = '11111111-1';
@@ -858,4 +860,108 @@ test('el receptor descarga con quien le digan, y por omisión con descargarRespa
   assert.equal(almacen.estado().fase, 'listo', JSON.stringify(almacen.estado()));
   assert.deepEqual(almacen.resumen(), RESUMEN_DEL_EJEMPLO);
   assert.deepEqual(llamadas, [{ url, credenciales: CREDENCIALES, bytesEsperados: EJEMPLO.length, config }]);
+});
+
+// --- Un respaldo grande: al disco y por partes.
+
+test('con destino, la descarga escribe el archivo en el disco y devuelve dónde quedó', async (t) => {
+  const api = await apiFalsa(t);
+  const carpeta = await mkdtemp(join(tmpdir(), 'mini-erp-descarga-'));
+  t.after(() => rm(carpeta, { recursive: true, force: true }));
+  const destino = join(carpeta, 'respaldo.zip');
+  const descargado = await descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: EJEMPLO.length, config: PRUEBA, destino });
+  assert.deepEqual(descargado, { ruta: destino, bytes: EJEMPLO.length });
+  assert.ok((await readFile(destino)).equals(EJEMPLO));
+  assert.equal(api.pedidos[1].autorizacion, undefined, 'el archivo se baja sin Authorization, igual que en memoria');
+});
+
+test('con destino el tope es el del disco: un tamaño sobre el de memoria se pide, y uno sobre el del disco no', async (t) => {
+  const api = await apiFalsa(t);
+  const carpeta = await mkdtemp(join(tmpdir(), 'mini-erp-descarga-'));
+  t.after(() => rm(carpeta, { recursive: true, force: true }));
+  const destino = join(carpeta, 'respaldo.zip');
+  // 600 MB anunciados: pasa el tope de memoria y no el del disco. Se pide, y el archivo (el ejemplo) no pesa eso.
+  await assert.rejects(
+    descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: 600_000_000, config: PRUEBA, destino }),
+    (error) => error instanceof ErrorDeDescarga && /dice 600000000/.test(error.message),
+  );
+  assert.equal(api.pedidos.length, 2);
+  await assert.rejects(
+    descargarRespaldo(api.urlDelRespaldo, { credenciales: CREDENCIALES, bytesEsperados: TOPE_DE_BYTES_EN_DISCO + 1, config: PRUEBA, destino }),
+    (error) => error instanceof ErrorDeDescarga && /importa hasta/.test(error.message),
+  );
+  assert.equal(api.pedidos.length, 2, 'sobre el tope del disco no se pide nada');
+});
+
+// El ejemplo con PDF de relleno hasta pasar el tope de memoria, sin comprimir.
+function respaldoGrande() {
+  const entradas = unzipSync(new Uint8Array(EJEMPLO));
+  const pdfs = Object.keys(entradas).filter((nombre) => nombre.endsWith('.pdf'));
+  const relleno = new Uint8Array(Math.ceil((TOPE_DE_BYTES + 1024 * 1024) / pdfs.length));
+  for (const nombre of pdfs) entradas[nombre] = relleno;
+  return Buffer.from(zipSync(entradas, { level: 0 }));
+}
+
+test('un respaldo más grande que el tope de memoria se baja al disco, se importa por partes y el temporal se borra', async (t) => {
+  const carpeta = await mkdtemp(join(tmpdir(), 'mini-erp-avisos-'));
+  t.after(() => rm(carpeta, { recursive: true, force: true }));
+  const almacen = abrirAlmacen(carpeta);
+  almacen.anotar({ fase: 'esperando' });
+  const config = leerConfig({ ENROLAMIENTO_WEBHOOK_SECRETO: SECRETO, ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO: SECRETO_RESPALDO });
+  const grande = respaldoGrande();
+  assert.ok(grande.length > TOPE_DE_BYTES);
+  const destinos = [];
+  const receptor = crearReceptor({
+    config,
+    almacen,
+    credenciales: CREDENCIALES,
+    registro: silencio,
+    descargar: async (url, opciones) => {
+      destinos.push(opciones.destino);
+      if (opciones.destino === undefined) return EJEMPLO;
+      await writeFile(opciones.destino, grande);
+      return { ruta: opciones.destino, bytes: grande.length };
+    },
+  });
+  const url = `https://api.enrolamiento.cl/v1/respaldos/${ID_DEL_RESPALDO}/descargar`;
+  await recibir(receptor, '/webhooks/certificacion', certificacion(respaldoListo(url, grande.length)));
+  assert.equal(almacen.estado().fase, 'listo', JSON.stringify(almacen.estado()));
+  assert.deepEqual(almacen.resumen(), RESUMEN_DEL_EJEMPLO);
+  assert.equal(destinos.length, 1);
+  assert.match(destinos[0], /respaldo\.zip$/);
+  assert.equal(existsSync(dirname(destinos[0])), false, 'la carpeta temporal de la descarga se borró');
+});
+
+test('un respaldo chico sigue en memoria: a quien descarga no se le pide un destino', async (t) => {
+  const { almacen, receptor } = await receptorDePrueba(t);
+  const api = await apiFalsa(t);
+  await recibir(receptor, '/webhooks/certificacion', certificacion(respaldoListo(api.urlDelRespaldo)));
+  assert.equal(almacen.estado().fase, 'listo', JSON.stringify(almacen.estado()));
+  assert.deepEqual(almacen.resumen(), RESUMEN_DEL_EJEMPLO);
+});
+
+test('un respaldo grande que falla al importar deja el error, lo anterior intacto y sin temporal', async (t) => {
+  const carpeta = await mkdtemp(join(tmpdir(), 'mini-erp-avisos-'));
+  t.after(() => rm(carpeta, { recursive: true, force: true }));
+  const almacen = abrirAlmacen(carpeta);
+  almacen.anotar({ fase: 'esperando' });
+  const config = leerConfig({ ENROLAMIENTO_WEBHOOK_SECRETO: SECRETO, ENROLAMIENTO_WEBHOOK_SECRETO_RESPALDO: SECRETO_RESPALDO });
+  let destino = null;
+  const receptor = crearReceptor({
+    config,
+    almacen,
+    credenciales: CREDENCIALES,
+    registro: silencio,
+    descargar: async (url, opciones) => {
+      destino = opciones.destino;
+      const basura = Buffer.alloc(TOPE_DE_BYTES + 10, 1);
+      await writeFile(destino, basura);
+      return { ruta: destino, bytes: basura.length };
+    },
+  });
+  const url = `https://api.enrolamiento.cl/v1/respaldos/${ID_DEL_RESPALDO}/descargar`;
+  await recibir(receptor, '/webhooks/certificacion', certificacion(respaldoListo(url, TOPE_DE_BYTES + 10)));
+  assert.equal(almacen.estado().fase, 'error');
+  assert.match(almacen.estado().detalle, /no es un \.zip legible/);
+  assert.equal(existsSync(dirname(destino)), false);
 });
