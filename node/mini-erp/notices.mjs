@@ -148,14 +148,20 @@ export async function descargarRespaldo(url, { credenciales, bytesEsperados, con
   // bytesEsperados: el `bytes` del aviso, un entero o null. Con null, manda el Content-Length (leerArchivo).
   if (bytesEsperados !== null && (!Number.isSafeInteger(bytesEsperados) || bytesEsperados <= 0)) fallar('El aviso no trae el tamaño del respaldo (bytes).');
   if (bytesEsperados !== null && bytesEsperados > TOPE_DE_BYTES) fallar(`El respaldo pesa ${bytesEsperados} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`);
-  if (!credenciales?.usuario || !credenciales?.apikey) {
+  const conLlaveDelTrial = typeof credenciales?.llaveDelTrial === 'string' && credenciales.llaveDelTrial !== '';
+  if (!conLlaveDelTrial && (!credenciales?.usuario || !credenciales?.apikey)) {
     fallar('Faltan las credenciales para descargar el respaldo: defina ENROLAMIENTO_USUARIO y ENROLAMIENTO_APIKEY en el .env.');
   }
 
   const pedida = new URL(url);
   pedida.searchParams.set('formato', 'json');
-  const autorizacion = `Basic ${Buffer.from(`${credenciales.usuario}:${credenciales.apikey}`, 'utf8').toString('base64')}`;
-  const deLaApi = await pedir(pedida, { headers: { Authorization: autorizacion, Accept: 'application/json' } }, espera.api, 'la URL del respaldo');
+  // Con la llave de «Portabilidad en vivo» (el modo alojado) las mismas lecturas están en /trial/v1/respaldos,
+  // y la credencial va en X-Enrolamiento-Trial. Con su usuario y su APIKey, como siempre.
+  if (conLlaveDelTrial) pedida.pathname = pedida.pathname.replace(/^\/v1\/respaldos\//, '/trial/v1/respaldos/');
+  const credencial = conLlaveDelTrial
+    ? { 'X-Enrolamiento-Trial': credenciales.llaveDelTrial }
+    : { Authorization: `Basic ${Buffer.from(`${credenciales.usuario}:${credenciales.apikey}`, 'utf8').toString('base64')}` };
+  const deLaApi = await pedir(pedida, { headers: { ...credencial, Accept: 'application/json' } }, espera.api, 'la URL del respaldo');
   await exigir200(deLaApi, 'la URL del respaldo');
   let firmada;
   try {
@@ -213,7 +219,7 @@ const RUTAS = {
 
 const EVENTOS = ['certificacion.finalizada', 'respaldo.finalizado'];
 
-// credenciales: { usuario, apikey }, para pedir la URL firmada. registro: dónde se escriben los avisos
+// credenciales: { usuario, apikey } o { llaveDelTrial }, para pedir la URL firmada. registro: dónde se escriben los avisos
 // (por omisión, la consola).
 export function crearReceptor({ config, almacen, credenciales, registro = console }) {
   // Un aviso puede llegar más de una vez. En su sistema, guarde los id en su base de datos: este Set se

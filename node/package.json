@@ -9,6 +9,7 @@
   "scripts": {
     "test": "node --test",
     "mini-erp": "node --env-file=.env mini-erp/server.mjs",
+    "mini-erp:alojado": "node --env-file=.env mini-erp/hosted.mjs",
     "doctor": "enrolamiento --env-file .env doctor",
     "webhooks:probar": "enrolamiento --env-file .env webhooks probar",
     "mini-erp:aviso": "enrolamiento --env-file .env webhooks enviar certificacion.finalizada --url http://localhost:3000/webhooks/certificacion"

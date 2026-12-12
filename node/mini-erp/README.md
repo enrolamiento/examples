@@ -284,6 +284,33 @@ No le pida al túnel que cambie el `Host` por `localhost` (`--http-host-header` 
 en `ngrok`): con eso, todo lo que llega por el túnel parecería abierto en su máquina, y la guarda dejaría de
 servir.
 
+## Modo alojado
+
+`npm run mini-erp:alojado` arranca [`hosted.mjs`](hosted.mjs): este mismo ERP, para muchos clientes a la vez. Es el
+que corre en «Portabilidad en vivo», la prueba de la Portabilidad con empresas reales que se abre desde el portal
+de Enrolamiento. **Para integrar no lo necesita**: su sistema ya sabe quién es el usuario y cuál es su empresa.
+
+Lo que resuelve, y nada más:
+
+| Qué | Cómo |
+|---|---|
+| Quién es el cliente | Entra desde el portal con un pase de un solo uso, en `/entrar#pase=…`. El ERP lo cambia por una llave de la prueba y deja una sesión en una cookie `HttpOnly`, `Secure`, `SameSite=Lax` |
+| Cuál es la empresa | La elige en `/empresas`. Cada empresa de cada cliente tiene su propio ERP y su carpeta de datos |
+| A quién le llega un aviso | A `POST /webhooks/enrolamiento/<id del cliente>`, firmado con el secreto de ese cliente |
+
+Crear la sesión del widget, recibir el aviso, descargar el respaldo e importarlo es el mismo código que en su
+máquina: [`app.mjs`](app.mjs), [`notices.mjs`](notices.mjs) e [`import.mjs`](import.mjs). Una prueba falla si el
+modo alojado suma su propia copia. La única diferencia es la credencial: con la llave de la prueba, la sesión y
+la descarga van con la cabecera `X-Enrolamiento-Trial` en vez de su usuario y su APIKey.
+
+Necesita `MINI_ERP_ORIGEN`, el origen público del ERP (`https://su-dominio`), y escucha en `MINI_ERP_ESCUCHA`
+(por omisión `127.0.0.1`: delante va un proxy con TLS). No usa `ENROLAMIENTO_USUARIO`, `ENROLAMIENTO_APIKEY`,
+`MINI_ERP_MODO`, `MINI_ERP_RUT` ni los secretos de aviso del `.env`. En `MINI_ERP_DATOS` queda, por cliente, su
+llave y su secreto de avisos: cuide esa carpeta como cuida una credencial.
+
+Lo que todavía no hace: usar la marca de cada cliente (todos ven la de `MINI_ERP_NOMBRE` y `MINI_ERP_COLOR`) y
+borrar los datos de un cliente cuando termina su prueba.
+
 ## Variables
 
 Además de las de [`node/README.md`](../README.md#configuración):
@@ -307,11 +334,13 @@ Además de las de [`node/README.md`](../README.md#configuración):
 | [`notices.mjs`](notices.mjs) | Verifica el aviso, decide por el estado del respaldo, descarga | Sí. Es el centro de la integración |
 | [`import.mjs`](import.mjs) | Abre y valida el `.zip`, y guarda su contenido | Sí, con su almacenamiento y su tope |
 | [`public/journey.js`](public/journey.js) | Monta el widget con la marca, renueva la sesión vencida y espera el aviso | La parte del widget, sí |
-| [`server.mjs`](server.mjs) | Arranca el servidor, reparte las rutas y pone las cabeceras. Crea la sesión en `POST /sesion` | La creación de la sesión y las cabeceras, adaptadas a su servidor |
+| [`app.mjs`](app.mjs) | Reparte las rutas y pone las cabeceras. Crea la sesión en `POST /sesion` | La creación de la sesión y las cabeceras, adaptadas a su servidor |
+| [`server.mjs`](server.mjs) | Arranca el servidor en su máquina: lee el `.env` y arma el ERP de su empresa | No: su servidor ya arranca |
 | [`config.mjs`](config.mjs) | Lee el entorno: modo, marca, secretos, puerto y carpeta de datos | No: use su configuración |
 | [`store.mjs`](store.mjs) | El almacén de archivos en `datos/` | No: en su sistema, su base de datos |
 | [`simulate.mjs`](simulate.mjs) | Corre el CLI para «Simular el aviso» | No: en producción el aviso lo manda Enrolamiento |
 | [`views.mjs`](views.mjs), [`public/app.css`](public/app.css) | Las pantallas del ERP ficticio | No |
+| [`hosted.mjs`](hosted.mjs), [`trial.mjs`](trial.mjs), [`hosted-views.mjs`](hosted-views.mjs), [`public/entrar.js`](public/entrar.js) | El [modo alojado](#modo-alojado) | No |
 | `*.test.mjs` | Las pruebas, junto a cada archivo | Como guía para las suyas |
 
 Las páginas traen la política de seguridad `default-src 'self'; script-src 'self' <widget>; frame-src 'self'
