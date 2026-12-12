@@ -7,8 +7,12 @@
 // El receptor verifica la firma, responde enseguida (la API espera 10 segundos) y descarga e importa
 // después. Nunca se escribe en un log ni en el estado la cabecera Authorization ni la URL firmada.
 
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ErrorDeConfiguracion, ErrorDeFirma, webhooks } from 'enrolamiento';
-import { ErrorDeImportacion, importarRespaldo, TOPE_DE_BYTES } from './import.mjs';
+import { ErrorDeImportacion, importarRespaldo, importarRespaldoDeArchivo, TOPE_DE_BYTES, TOPE_DE_BYTES_EN_DISCO } from './import.mjs';
 
 // Un aviso pesa menos de 1 KB: más que esto no es un aviso.
 export const TOPE_DEL_AVISO = 1024 * 1024;
@@ -83,7 +87,11 @@ async function exigir200(respuesta, queSePide) {
 //
 // `bytes` es «entero o null» en la guía. Con null, el tamaño lo dice el Content-Length del archivo, con el
 // mismo tope; sin Content-Length, se lee hasta TOPE_DE_BYTES y lo que pase se corta y se rechaza.
-async function leerArchivo(respuesta, bytes) {
+//
+// Con `destino` (una ruta), el archivo no se junta en memoria: se escribe ahí a medida que llega, con el
+// tope del disco, y se devuelve { ruta, bytes }. Es el camino de un respaldo grande.
+async function leerArchivo(respuesta, bytes, destino = null) {
+  const TOPE = destino === null ? TOPE_DE_BYTES : TOPE_DE_BYTES_EN_DISCO;
   const largo = respuesta.headers.get('content-length');
   const quien = bytes === null ? 'su Content-Length' : 'el aviso';
   if (bytes === null && largo !== null) {
@@ -96,9 +104,9 @@ async function leerArchivo(respuesta, bytes) {
       await respuesta.body?.cancel().catch(() => {});
       fallar('El aviso no trae el tamaño del respaldo (bytes), y el Content-Length del archivo no es un tamaño válido.');
     }
-    if (declarado > TOPE_DE_BYTES) {
+    if (declarado > TOPE) {
       await respuesta.body?.cancel().catch(() => {});
-      fallar(`El respaldo pesa ${declarado} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`);
+      fallar(`El respaldo pesa ${declarado} bytes: este ejemplo importa hasta ${TOPE}.`);
     }
     bytes = declarado;
   }
@@ -107,22 +115,34 @@ async function leerArchivo(respuesta, bytes) {
     fallar(`El archivo pesa ${largo} bytes y el aviso dice ${bytes}.`);
   }
   // Sin bytes ni Content-Length, el único límite es el tope.
-  const tope = bytes ?? TOPE_DE_BYTES;
+  const tope = bytes ?? TOPE;
   const trozos = [];
+  const salida = destino === null ? null : createWriteStream(destino);
+  // Un error del disco llega por acá; sin esto, tumbaría el proceso.
+  let falloDelDisco = null;
+  salida?.once('error', (error) => {
+    falloDelDisco = error;
+  });
   let total = 0;
   try {
     for await (const trozo of respuesta.body ?? []) {
       total += trozo.length;
-      if (total > tope) fallar(bytes === null ? `El respaldo pasa el tope de ${TOPE_DE_BYTES} bytes.` : `El archivo pesa más de los ${bytes} bytes que dice ${quien}.`);
-      trozos.push(trozo);
+      if (total > tope) fallar(bytes === null ? `El respaldo pasa el tope de ${TOPE} bytes.` : `El archivo pesa más de los ${bytes} bytes que dice ${quien}.`);
+      if (salida === null) trozos.push(trozo);
+      // Si el disco va más lento que la red, se espera a que vacíe antes de leer más.
+      else if (!salida.write(trozo) && falloDelDisco === null) await new Promise((seguir) => salida.once('drain', seguir).once('error', seguir));
+      if (falloDelDisco !== null) throw falloDelDisco;
     }
+    if (salida !== null) await new Promise((listo, fallo) => salida.end((error) => (error || falloDelDisco ? fallo(error ?? falloDelDisco) : listo())));
   } catch (error) {
+    salida?.destroy();
     if (error instanceof ErrorDeDescarga) throw error;
+    if (error === falloDelDisco) fallar('No se pudo guardar el archivo del respaldo en el disco.');
     fallar('Se cortó la descarga del archivo.');
   }
   if (bytes === null && total === 0) fallar('El archivo del respaldo llegó vacío.');
   if (bytes !== null && total !== bytes) fallar(`El archivo pesa ${total} bytes y ${quien} dice ${bytes}.`);
-  return Buffer.concat(trozos, total);
+  return salida === null ? Buffer.concat(trozos, total) : { ruta: destino, bytes: total };
 }
 
 // La descarga, como la describe la guía «Respaldo MiPyme» (§Descargar): la url del aviso, con
@@ -136,7 +156,10 @@ async function leerArchivo(respuesta, bytes) {
 // el CLI sirve la descarga en 127.0.0.1, en un puerto que cambia en cada corrida, y no en la API.
 //
 // esperas: { api, archivo }, en milisegundos. Se cambian en las pruebas.
-export async function descargarRespaldo(url, { credenciales, bytesEsperados, config, esperas = {} }) {
+// destino: una ruta donde guardar el archivo en vez de devolverlo en memoria; entonces el tope es el del
+// disco (TOPE_DE_BYTES_EN_DISCO) y devuelve { ruta, bytes }. Sin destino devuelve un Buffer, como siempre.
+export async function descargarRespaldo(url, { credenciales, bytesEsperados, config, esperas = {}, destino = null }) {
+  const TOPE = destino === null ? TOPE_DE_BYTES : TOPE_DE_BYTES_EN_DISCO;
   const espera = { api: ESPERA_DE_LA_API_MS, archivo: ESPERA_DEL_ARCHIVO_MS, ...esperas };
   if (!hostPermitido(url, config)) {
     fallar(
@@ -147,7 +170,7 @@ export async function descargarRespaldo(url, { credenciales, bytesEsperados, con
   }
   // bytesEsperados: el `bytes` del aviso, un entero o null. Con null, manda el Content-Length (leerArchivo).
   if (bytesEsperados !== null && (!Number.isSafeInteger(bytesEsperados) || bytesEsperados <= 0)) fallar('El aviso no trae el tamaño del respaldo (bytes).');
-  if (bytesEsperados !== null && bytesEsperados > TOPE_DE_BYTES) fallar(`El respaldo pesa ${bytesEsperados} bytes: este ejemplo importa hasta ${TOPE_DE_BYTES}.`);
+  if (bytesEsperados !== null && bytesEsperados > TOPE) fallar(`El respaldo pesa ${bytesEsperados} bytes: este ejemplo importa hasta ${TOPE}.`);
   // Lo normal es su usuario y su APIKey. `cabeceras` es para quien se autentica ante la API de otra forma.
   const propias = credenciales?.cabeceras && Object.keys(credenciales.cabeceras).length > 0 ? credenciales.cabeceras : null;
   if (propias === null && (!credenciales?.usuario || !credenciales?.apikey)) {
@@ -172,7 +195,7 @@ export async function descargarRespaldo(url, { credenciales, bytesEsperados, con
   // Sin Authorization: la URL lleva su propia firma, y el almacenamiento rechaza un pedido con las dos.
   const archivo = await pedir(firmada, {}, espera.archivo, 'el archivo');
   await exigir200(archivo, 'el archivo');
-  return leerArchivo(archivo, bytesEsperados);
+  return leerArchivo(archivo, bytesEsperados, destino);
 }
 
 // El cuerpo crudo del pedido, como Buffer, o null si pasa el tope. La firma cubre sus bytes exactos.
@@ -320,10 +343,23 @@ export function crearReceptor({ config, almacen, credenciales, registro = consol
     // Se anota antes de responder: un aviso que llega mientras tanto ya lo ve.
     almacen.anotar({ fase: 'importando', respaldoId });
     return (async () => {
+      // Un respaldo que el aviso anuncia más grande que el tope de memoria va por el disco: se baja a un
+      // archivo temporal y se importa por partes. Los demás, en memoria, como siempre.
+      const porElDisco = Number.isSafeInteger(respaldo.bytes) && respaldo.bytes > TOPE_DE_BYTES;
+      const temporal = porElDisco ? await mkdtemp(join(tmpdir(), 'mini-erp-respaldo-')) : null;
       try {
-        const bytes = await descargar(respaldo.url, { credenciales, bytesEsperados: respaldo.bytes, config });
-        // Con `bytes` null en el aviso, el importador compara con el largo que se descargó.
-        const resumen = await importarRespaldo(bytes, { rut: config.rut, bytesEsperados: respaldo.bytes ?? bytes.length, almacen });
+        const descargado = await descargar(respaldo.url, {
+          credenciales,
+          bytesEsperados: respaldo.bytes,
+          config,
+          ...(porElDisco ? { destino: join(temporal, 'respaldo.zip') } : {}),
+        });
+        // Quien descarga puede devolver los bytes (un Buffer) o dónde dejó el archivo ({ ruta, bytes }).
+        const resumen =
+          descargado instanceof Uint8Array
+            ? // Con `bytes` null en el aviso, el importador compara con el largo que se descargó.
+              await importarRespaldo(descargado, { rut: config.rut, bytesEsperados: respaldo.bytes ?? descargado.length, almacen })
+            : await importarRespaldoDeArchivo(descargado.ruta, { rut: config.rut, bytesEsperados: respaldo.bytes ?? descargado.bytes, almacen });
         almacen.anotar({ fase: 'listo', detalle: `Respaldo importado: ${resumen.ventas} ventas y ${resumen.compras} compras.`, respaldoId });
         registro.log(`Respaldo importado: ${resumen.ventas} ventas y ${resumen.compras} compras.`);
       } catch (error) {
@@ -332,6 +368,8 @@ export function crearReceptor({ config, almacen, credenciales, registro = consol
         const detalle = conocido ? error.message : 'Falló la importación del respaldo. Mire la consola del servidor.';
         almacen.anotar({ fase: 'error', detalle, respaldoId });
         registro.error(conocido ? `No se importó el respaldo: ${detalle}` : error);
+      } finally {
+        if (temporal !== null) await rm(temporal, { recursive: true, force: true });
       }
     })();
   }

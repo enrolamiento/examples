@@ -235,17 +235,27 @@ va solo si hubo documentos que no se pudieron bajar, y no trae `empresa`: trae `
 repetidas y las compresiones que un respaldo no usa. También topa las entradas (50.000) y lo descomprimido
 (200 MB). Los archivos en el disco toman el nombre del `id` de cada documento, ya validado.
 
-### El tope de tamaño
+### El tamaño: en memoria o por partes
 
-El ERP descarga e importa respaldos de hasta 50 MB (`TOPE_DE_BYTES`, en [`import.mjs`](import.mjs)). Uno más
-grande se rechaza antes de descargarlo, con el mensaje `El respaldo pesa … bytes: este ejemplo importa hasta
-52428800.` El tamaño sale de `respaldo.bytes` o, si llega en `null`, del `Content-Length` del archivo. Sin ninguno
-de los dos, el ERP lee hasta el tope y, si el archivo lo pasa, corta la descarga con `El respaldo pasa el tope de
-52428800 bytes.`
+El respaldo de ejemplo pesa unos 220 KB. El de una empresa real trae el PDF de cada documento: con unos mil
+documentos ya pesa más de 200 MB. El ERP tiene dos caminos y elige por el `bytes` del aviso:
 
-El respaldo de ejemplo pesa unos 220 KB. El de una empresa con varios años de documentos puede pesar cientos de
-MB. Este ejemplo lo lee entero en memoria. **Antes de llevarlo a producción, ajuste el tope** y procese el
-archivo por partes, desde el disco.
+| `respaldo.bytes` | Cómo se descarga | Cómo se importa |
+|---|---|---|
+| Hasta 50 MB (`TOPE_DE_BYTES`) | En memoria | `importarRespaldo`: el `.zip` entero en memoria |
+| Más, hasta 2 GB (`TOPE_DE_BYTES_EN_DISCO`) | A un archivo temporal, a medida que llega | `importarRespaldoDeArchivo`: lee el índice del `.zip` y después cada archivo de a uno |
+| Más de 2 GB | No se descarga | Se rechaza: `El respaldo pesa … bytes: este ejemplo importa hasta 2147483648.` |
+
+Por partes, en memoria hay un solo archivo del `.zip` a la vez. Las reglas son las mismas en los dos caminos (la
+forma del respaldo, los nombres, la empresa), y por partes se comprueba además el tamaño y el CRC de cada
+archivo. El archivo temporal se borra al terminar, haya salido bien o mal. Los dos topes están en
+[`import.mjs`](import.mjs).
+
+Si `respaldo.bytes` llega en `null`, el tamaño sale del `Content-Length` del archivo y vale el camino en memoria:
+uno más grande se rechaza, y sin `Content-Length` el ERP lee hasta el tope y corta con `El respaldo pasa el tope
+de 52428800 bytes.`
+
+**En su sistema** use el camino por partes para todos y ajuste el tope a su disco.
 
 ## Modo real
 
