@@ -410,7 +410,8 @@ const SESION_DE = {
   real: 'Es una sesión real: consulta al SII, crea la certificación de la empresa y descuenta cupos.',
 };
 
-// El recorrido: el widget y, al terminar, el panel que espera el aviso firmado. En modo real sin
+// El recorrido: el widget y, al terminar, el panel que espera el aviso firmado. El bloque #avance lo
+// muestra journey.js con el evento `progress` del widget, mientras se copian los documentos. En modo real sin
 // MINI_ERP_RUT (config.rut null), solo el motivo: sin empresa no hay widget que montar.
 export function paginaRecorrido(config) {
   const nombre = escapar(config.marca.nombre);
@@ -436,6 +437,11 @@ export function paginaRecorrido(config) {
           <p id="recorrido-error-texto"></p>
           <button id="reintentar" class="boton" type="button">Reintentar</button>
         </div>
+        <section id="avance" class="tarjeta panel-avance" aria-labelledby="avance-titulo" hidden>
+          <h2 id="avance-titulo">Respaldando la información de la empresa</h2>
+          <p id="avance-texto" role="status"></p>
+          <progress id="avance-barra" aria-labelledby="avance-texto"></progress>
+        </section>
         <section id="widget" class="tarjeta tarjeta-widget" aria-label="Certificación de la empresa">
           <p id="cargando" class="cargando">Preparando la sesión…</p>
           <div id="portabilidad"></div>

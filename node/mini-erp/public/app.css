@@ -293,6 +293,25 @@ a {
   display: none;
 }
 
+/* El avance de la copia, fuera del widget: lo pinta journey.js con el evento progress. */
+
+.panel-avance {
+  display: grid;
+  gap: 8px;
+  padding: 16px 24px;
+}
+
+.panel-avance p {
+  margin: 0;
+  color: var(--texto-tenue);
+}
+
+.panel-avance progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--marca);
+}
+
 /* «Simular el aviso»: el botón, el comando y la salida del CLI. */
 
 .simular {
