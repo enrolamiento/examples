@@ -289,6 +289,16 @@ test('Esperando el aviso dice cuánto suele tardar', async () => {
   assert.ok(esperando.includes('Suele llegar en uno o dos minutos.'), esperando);
 });
 
+test('el bloque del avance viene oculto, con su texto anunciable y una barra <progress> nativa', async () => {
+  const { html } = await pagina('/recorrido');
+  const avance = /<section id="avance"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+  assert.match(avance, /^<section [^>]*aria-labelledby="avance-titulo"[^>]*hidden>/);
+  assert.match(avance, /<p id="avance-texto" role="status"><\/p>/);
+  assert.match(avance, /<progress id="avance-barra" aria-labelledby="avance-texto"><\/progress>/);
+  // Antes del widget, fuera de su iframe.
+  assert.ok(html.indexOf('id="avance"') < html.indexOf('id="portabilidad"'));
+});
+
 test('«Empezar de nuevo» borra lo importado solo con POST desde el mismo ERP', async () => {
   const sitio = sitios.reiniciar;
   const conDatos = async () => (await pagina('/', sitio)).html.includes('Ferretería El Faro SpA');

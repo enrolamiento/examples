@@ -10,6 +10,9 @@ const esperando = document.querySelector('#esperando');
 const cajaDeError = document.querySelector('#recorrido-error');
 const textoDeError = document.querySelector('#recorrido-error-texto');
 const acciones = document.querySelector('#esperando-acciones');
+const bloqueAvance = document.querySelector('#avance');
+const textoAvance = document.querySelector('#avance-texto');
+const barraAvance = document.querySelector('#avance-barra');
 
 function mostrarError(texto) {
   textoDeError.textContent = texto;
@@ -32,6 +35,7 @@ async function empezar() {
   const miTurno = ++turno;
   cajaDeError.hidden = true;
   esperando.hidden = true;
+  bloqueAvance.hidden = true;
   seccionWidget.hidden = false;
   cargando.hidden = false;
   // Sin el script del widget no hay recorrido: se dice en vez de quedar en «Preparando la sesión…».
@@ -77,6 +81,7 @@ async function empezar() {
   // Sirve para la pantalla. Lo que el ERP activa, lo activa el webhook certificacion.finalizada.
   portabilidad.on('completed', () => {
     seccionWidget.hidden = true;
+    bloqueAvance.hidden = true;
     esperando.hidden = false;
     esperarAviso();
   });
@@ -90,7 +95,64 @@ async function empezar() {
     }
   });
 
+  // Opcional: el avance de la copia de los documentos, para mostrarlo también fuera del widget. Un
+  // cargador que no conoce el evento nunca lo dispara, y el bloque queda oculto.
+  portabilidad.on('progress', (e) => {
+    // Después de completed, un avance atrasado no vuelve a mostrar el bloque.
+    if (esperando.hidden) pintarAvance(e?.avance);
+  });
+
   portabilidad.mount('#portabilidad');
+}
+
+// --- El avance de la copia ---------------------------------------------------------------------
+// Mientras el widget dice «Respaldando tu información», la copia de los documentos desde el SII
+// puede durar más de una hora. El evento `progress` trae { etapa, listados, completos,
+// proximo_intento }, y llega de afuera: lo que no tiene la forma esperada no se pinta.
+
+const ETAPAS = ['buscando', 'copiando', 'revisando', 'reintentando'];
+const esCantidad = (n) => Number.isInteger(n) && n >= 0;
+
+// El avance en palabras, o null si no tiene la forma esperada. Una función pura, para probarla sin
+// navegador. Sin porcentaje ni tiempo estimado: la copia depende del SII.
+function leerAvance(avance, ahora = Date.now()) {
+  if (typeof avance !== 'object' || avance === null || !ETAPAS.includes(avance.etapa)) return null;
+  const { etapa, listados, completos, proximo_intento: proximo } = avance;
+  // Los dos números llegan juntos, o los dos en null mientras no se sabe cuántos documentos son.
+  const hayNumeros = listados !== null || completos !== null;
+  if (hayNumeros && !(esCantidad(listados) && esCantidad(completos) && completos <= listados)) return null;
+  const hora = proximo === null ? null : new Date(proximo);
+  if (hora !== null && (typeof proximo !== 'string' || Number.isNaN(hora.getTime()))) return null;
+
+  const conteo = hayNumeros ? `${completos.toLocaleString('es-CL')} de ${listados.toLocaleString('es-CL')}` : null;
+  let texto;
+  if (etapa === 'buscando') texto = 'Buscando los documentos en el SII…';
+  else if (etapa === 'copiando') texto = conteo ? `Copiando documentos desde el SII: ${conteo}` : 'Copiando documentos desde el SII';
+  else if (etapa === 'revisando') texto = conteo ? `Revisando los documentos: ${conteo}` : 'Revisando los documentos';
+  else {
+    texto = `${conteo ? `${conteo}. ` : ''}Algunos documentos no bajaron; se reintenta solo.`;
+    // La hora del navegador. Una hora ya pasada no se muestra: el intento ya salió.
+    if (hora !== null && hora.getTime() > ahora) {
+      const hhmm = [hora.getHours(), hora.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+      texto += ` Próximo intento a las ${hhmm}.`;
+    }
+  }
+  // En buscando, o sin números, la barra queda indeterminada: sin value, el navegador la anima.
+  const barra = etapa !== 'buscando' && hayNumeros && listados > 0 ? { valor: completos, maximo: listados } : null;
+  return { texto, barra };
+}
+
+function pintarAvance(avance) {
+  const leido = leerAvance(avance);
+  if (leido === null) return;
+  textoAvance.textContent = leido.texto;
+  if (leido.barra) {
+    barraAvance.max = leido.barra.maximo;
+    barraAvance.value = leido.barra.valor;
+  } else {
+    barraAvance.removeAttribute('value');
+  }
+  bloqueAvance.hidden = false;
 }
 
 // --- Esperando el aviso ------------------------------------------------------------------------

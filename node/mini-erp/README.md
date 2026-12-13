@@ -182,6 +182,36 @@ El ejemplo le pasa al widget solo las claves básicas de `appearance`, `nombre` 
 El logo se publica en el portal de clientes, en **Portabilidad › Apariencia del widget**. El widget no lo toma de
 `appearance`.
 
+## El avance de la copia, en su página
+
+Mientras el widget muestra «Respaldando tu información», copia los documentos de la empresa desde el SII, y eso
+puede durar más de una hora. El widget ya muestra el avance. Si usted quiere mostrarlo también en su propia
+interfaz, escuche el evento `progress`. Es opcional: un cargador que no lo conoce nunca lo dispara, y
+`on('progress', …)` no falla.
+
+```js
+portabilidad.on('progress', (e) => {
+  // e = { tipo: 'progress', avance: { etapa, listados, completos, proximo_intento } }
+  pintarAvance(e?.avance);
+});
+```
+
+| Campo | Qué es |
+|---|---|
+| `etapa` | `buscando`, `copiando`, `revisando` o `reintentando`: el último intento no bajó ningún documento y se reintenta solo |
+| `listados`, `completos` | Cuántos documentos hay y cuántos están copiados. `null` mientras no se sabe, en `buscando` |
+| `proximo_intento` | Cuándo sale el próximo intento, con desfase (`2026-12-12T15:40:00-03:00`), o `null`. Puede venir en cualquier etapa |
+
+Llega cada vez que el avance cambia. El Mini ERP lo pinta sobre el widget, en el bloque `#avance` de la página
+«Traer empresa», con un `<progress>` nativo: «Copiando documentos desde el SII: 812 de 1.280». Lo muestra con el
+primer `progress` y lo oculta con `completed` o al pulsar **Reintentar**. Sin porcentaje ni tiempo estimado: la
+copia depende del SII. En `reintentando` agrega «Próximo intento a las 15:40», solo si esa hora no pasó.
+
+El mensaje viene de afuera de su página: `leerAvance`, en [`public/journey.js`](public/journey.js), revisa la
+etapa, los números y la fecha, y si algo no tiene la forma esperada no pinta nada. El texto va con
+`textContent`, nunca como HTML. Las pruebas ([`journey.test.mjs`](journey.test.mjs)) corren el script sin
+navegador, con un widget falso que dispara `progress`.
+
 ## Por qué hay dos rutas de aviso
 
 En **Mi cuenta › Webhooks**, cada evento es una suscripción aparte, con su dirección y su propio
@@ -316,7 +346,7 @@ Además de las de [`node/README.md`](../README.md#configuración):
 |---|---|---|
 | [`notices.mjs`](notices.mjs) | Verifica el aviso, decide por el estado del respaldo, descarga | Sí. Es el centro de la integración |
 | [`import.mjs`](import.mjs) | Abre y valida el `.zip`, y guarda su contenido | Sí, con su almacenamiento y su tope |
-| [`public/journey.js`](public/journey.js) | Monta el widget con la marca, renueva la sesión vencida y espera el aviso | La parte del widget, sí |
+| [`public/journey.js`](public/journey.js) | Monta el widget con la marca, muestra el avance de la copia, renueva la sesión vencida y espera el aviso | La parte del widget, sí |
 | [`app.mjs`](app.mjs) | Reparte las rutas y pone las cabeceras. Crea la sesión en `POST /sesion` | La creación de la sesión y las cabeceras, adaptadas a su servidor |
 | [`server.mjs`](server.mjs) | Arranca el servidor en su máquina: lee el `.env`, arma el ERP de su empresa y escucha | No: su servidor ya arranca |
 | [`config.mjs`](config.mjs) | Lee el entorno: modo, marca, secretos, puerto y carpeta de datos | No: use su configuración |
