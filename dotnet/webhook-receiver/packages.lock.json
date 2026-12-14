@@ -4,9 +4,9 @@
     "net8.0": {
       "Enrolamiento": {
         "type": "Direct",
-        "requested": "[0.3.0, 0.3.0]",
-        "resolved": "0.3.0",
-        "contentHash": "16x9EUXkYUAJoHIX7HorF+cQ0EduSAKYbvf1vG/6kwv1p0Rhgs2b0yAlfzAy6+Az/olxF2t5Xz4glMsYIp8VPw=="
+        "requested": "[0.5.1, 0.5.1]",
+        "resolved": "0.5.1",
+        "contentHash": "+3MaddZ7FRITkALWsBESfp88mJnvYvDKTMzbBbvFJm82wyQmq2DAEx1xi2MMZPa0CZRQZJDijlsbvlf8jsEaXw=="
       }
     }
   }
