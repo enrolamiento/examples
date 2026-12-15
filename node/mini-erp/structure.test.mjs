@@ -1,5 +1,6 @@
 // Guardas que leen el fuente del Mini ERP. Cuidan lo que una prueba de comportamiento no ve: que la
 // interfaz no se mezcle con la integración, que nada salga en línea y que el ejemplo no gane dependencias.
+// G8, que todo texto de interfaz pase por escapar, tiene su propio archivo: escape.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';

@@ -2,7 +2,8 @@
 // para quien las usa (app.mjs y las pruebas).
 //
 // Todo valor que se interpola pasa por `escapar` (views/layout.mjs): el nombre de la marca sale del .env y
-// los datos salen del respaldo de la empresa, que arma un tercero. Las páginas no traen scripts ni estilos
+// los datos salen del respaldo de la empresa, que arma un tercero. Un trozo de HTML ya armado se nombra
+// …Html; la guarda G8 (escape.test.mjs) lo revisa en cada vista. Las páginas no traen scripts ni estilos
 // en línea: la política de seguridad (CSP) de app.mjs no los deja correr.
 
 export { escapar, fecha, hojaDeMarca, monto, numero } from './views/layout.mjs';

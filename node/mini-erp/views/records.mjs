@@ -82,20 +82,20 @@ export function barrasPorMes(porMes, { titulo, id }) {
   const descripcion = meses.length === 0
     ? 'Sin meses que mostrar.'
     : meses.map((m) => `${mesCorto(m.mes)} ${String(m.mes ?? '').slice(0, 4)}: ${monto(finito(m.monto))}`).join('; ');
-  const barras = meses.map((m, i) => {
+  const barrasHtml = meses.map((m, i) => {
     const valor = finito(m.monto);
     const alto = maximo > 0 && valor > 0 ? Math.max(2, r2((valor / maximo) * ALTO)) : 0;
     return `<g class="ficha-grafico-columna">
-              <rect class="ficha-grafico-barra${valor < 0 ? ' ficha-grafico-barra-negativa' : ''}" x="${i * PASO + (PASO - ANCHO_BARRA) / 2}" y="${r2(ALTO - alto)}" width="${ANCHO_BARRA}" height="${alto}" rx="3"><title>${escapar(`${mesCorto(m.mes)} ${String(m.mes ?? '').slice(0, 4)}: ${monto(valor)}`)}</title></rect>
+              <rect class="ficha-grafico-barra${valor < 0 ? ' ficha-grafico-barra-negativa' : ''}" x="${i * PASO + (PASO - ANCHO_BARRA) / 2}" y="${r2(ALTO - alto)}" width="${ANCHO_BARRA}" height="${escapar(alto)}" rx="3"><title>${escapar(`${mesCorto(m.mes)} ${String(m.mes ?? '').slice(0, 4)}: ${monto(valor)}`)}</title></rect>
               <text class="ficha-grafico-eje" x="${i * PASO + PASO / 2}" y="${ALTO + 16}" text-anchor="middle">${escapar(mesCorto(m.mes))}</text>
             </g>`;
   });
   return `<figure class="ficha-grafico">
-            <svg class="ficha-grafico-svg" viewBox="0 0 ${ancho} ${ALTO + 22}" role="img" aria-labelledby="${escapar(id)}-titulo ${escapar(id)}-desc" preserveAspectRatio="xMidYMid meet">
+            <svg class="ficha-grafico-svg" viewBox="0 0 ${escapar(ancho)} ${ALTO + 22}" role="img" aria-labelledby="${escapar(id)}-titulo ${escapar(id)}-desc" preserveAspectRatio="xMidYMid meet">
               <title id="${escapar(id)}-titulo">${escapar(titulo)}</title>
               <desc id="${escapar(id)}-desc">${escapar(descripcion)}</desc>
-              <line class="ficha-grafico-base" x1="0" y1="${ALTO}" x2="${ancho}" y2="${ALTO}"></line>
-              ${barras.join('\n              ')}
+              <line class="ficha-grafico-base" x1="0" y1="${ALTO}" x2="${escapar(ancho)}" y2="${ALTO}"></line>
+              ${barrasHtml.join('\n              ')}
             </svg>
           </figure>`;
 }
@@ -109,21 +109,21 @@ export function lineaDePrecios(precios, { titulo, id, moneda = 'CLP' }) {
   const MARGEN = 28;
   const minimo = puntos.length ? Math.min(...puntos.map((p) => p.precio)) : 0;
   const maximo = puntos.length ? Math.max(...puntos.map((p) => p.precio)) : 0;
-  const x = (i) => (puntos.length <= 1 ? ANCHO / 2 : r2(MARGEN + (i * (ANCHO - 2 * MARGEN)) / (puntos.length - 1)));
-  const y = (precio) => (maximo === minimo ? ALTO / 2 : r2(ALTO - MARGEN - ((precio - minimo) * (ALTO - 2 * MARGEN)) / (maximo - minimo)));
+  const xDe = (i) => (puntos.length <= 1 ? ANCHO / 2 : r2(MARGEN + (i * (ANCHO - 2 * MARGEN)) / (puntos.length - 1)));
+  const yDe = (precio) => (maximo === minimo ? ALTO / 2 : r2(ALTO - MARGEN - ((precio - minimo) * (ALTO - 2 * MARGEN)) / (maximo - minimo)));
   const descripcion = puntos.length === 0
     ? 'Sin ventas con precio.'
     : `${cuantos(puntos.length, 'venta', 'ventas')}; mínimo ${monto(minimo, moneda)}, máximo ${monto(maximo, moneda)}. ${puntos.map((p) => `${fecha(p.fecha)}: ${monto(p.precio, moneda)}`).join('; ')}`;
-  const trazo = puntos.length > 1 ? `<polyline class="ficha-grafico-linea" points="${puntos.map((p, i) => `${x(i)},${y(p.precio)}`).join(' ')}"></polyline>` : '';
-  const marcas = puntos.map(
-    (p, i) => `<circle class="ficha-grafico-punto" cx="${x(i)}" cy="${y(p.precio)}" r="4"><title>${escapar(`${fecha(p.fecha)}: ${monto(p.precio, moneda)}`)}</title></circle>`,
+  const trazoHtml = puntos.length > 1 ? `<polyline class="ficha-grafico-linea" points="${puntos.map((p, i) => `${xDe(i)},${yDe(p.precio)}`).join(' ')}"></polyline>` : '';
+  const marcasHtml = puntos.map(
+    (p, i) => `<circle class="ficha-grafico-punto" cx="${xDe(i)}" cy="${yDe(p.precio)}" r="4"><title>${escapar(`${fecha(p.fecha)}: ${monto(p.precio, moneda)}`)}</title></circle>`,
   );
   return `<figure class="ficha-grafico">
             <svg class="ficha-grafico-svg" viewBox="0 0 ${ANCHO} ${ALTO}" role="img" aria-labelledby="${escapar(id)}-titulo ${escapar(id)}-desc" preserveAspectRatio="xMidYMid meet">
               <title id="${escapar(id)}-titulo">${escapar(titulo)}</title>
               <desc id="${escapar(id)}-desc">${escapar(descripcion)}</desc>
-              ${trazo}
-              ${marcas.join('\n              ')}
+              ${trazoHtml}
+              ${marcasHtml.join('\n              ')}
             </svg>
           </figure>`;
 }
@@ -141,7 +141,7 @@ function cifrasDeFicha(cifras) {
 function paginacion(base, { pagina: actual, paginas }, ancla, que) {
   if (paginas <= 1) return '';
   // La primera página es la ficha misma, sin ?pagina=1: una sola dirección por página.
-  const enlace = (n, texto, rel) => `<a class="boton boton-chico" rel="${rel}" href="${escapar(`${base}${n > 1 ? `?pagina=${n}` : ''}#${ancla}`)}">${escapar(texto)}</a>`;
+  const enlace = (n, texto, rel) => `<a class="boton boton-chico" rel="${escapar(rel)}" href="${escapar(`${base}${n > 1 ? `?pagina=${n}` : ''}#${ancla}`)}">${escapar(texto)}</a>`;
   return `<nav class="paginacion" aria-label="${escapar(`Páginas de ${que}`)}">
             ${actual > 1 ? enlace(actual - 1, 'Anterior', 'prev') : ''}
             <span>Página ${escapar(numero(actual))} de ${escapar(numero(paginas))}</span>
@@ -162,13 +162,13 @@ const nombreCorto = (d) => `${d.tipo_dte_nombre || `Documento tipo ${d.tipo_dte}
 // Una tabla de la ficha, con su caja de desplazamiento. En un teléfono la caja se corre de lado, y una caja
 // que se desplaza tiene que poder recibir el foco: sin enlaces adentro (un proveedor cuyas líneas no traen
 // código), con el teclado no se podría leer lo que queda fuera. `rotulo` la nombra para el lector de pantalla.
-function tablaDeFicha(columnas, filas, vacia, rotulo) {
-  if (filas.length === 0) return `<p class="tenue">${escapar(vacia)}</p>`;
+function tablaDeFicha(columnas, filasHtml, vacia, rotulo) {
+  if (filasHtml.length === 0) return `<p class="tenue">${escapar(vacia)}</p>`;
   return `<div class="tabla-caja" tabindex="0" role="region" aria-label="${escapar(rotulo)}">
             <table class="tabla">
               <thead><tr>${columnas.map(([titulo, numerica]) => `<th scope="col"${numerica ? ' class="num"' : ''}>${escapar(titulo)}</th>`).join('')}</tr></thead>
               <tbody>
-                ${filas.join('\n                ')}
+                ${filasHtml.join('\n                ')}
               </tbody>
             </table>
           </div>`;
@@ -197,7 +197,7 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
   const lugar = [c.comuna, c.ciudad !== c.comuna ? c.ciudad : null].filter(Boolean).join(', ');
   // Cuántos documentos quedan fuera, no cuánto suman: fuera es un monto, y puede ser cero o negativo
   // aunque haya documentos fuera (una factura de exportación y su nota de crédito).
-  const fuera = ficha.cifras.documentosFuera > 0
+  const fueraHtml = ficha.cifras.documentosFuera > 0
     ? `<p class="tenue ficha-nota">${escapar(cuantos(ficha.cifras.documentosFuera, 'documento no entra', 'documentos no entran'))} en el total: están en otra moneda o no son ${libro === 'ventas' ? 'una venta' : 'una compra'} (como una guía de despacho).</p>`
     : '';
 
@@ -210,7 +210,7 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
     ['Otros correos', otrosDe(c.otros_emails, 'email')],
   ].filter(([, valor]) => typeof valor === 'string' && valor !== '');
 
-  const filasDocs = docs.filas.map(
+  const filasDocsHtml = docs.filas.map(
     (d) => `<tr class="fila-enlace">
                   <td><a class="estirar" href="${escapar(`/${libro}/${d.id}`)}">${escapar(nombreCorto(d))}</a>${d.enSuma ? '' : '<span class="secundario">No entra en el total</span>'}</td>
                   <td class="sin-corte">${escapar(fecha(d.fecha_emision))}</td>
@@ -218,7 +218,7 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
                   <td class="num">${escapar(monto(d.totalConSigno, d.moneda))}</td>
                 </tr>`,
   );
-  const filasProductos = ficha.productos.map(
+  const filasProductosHtml = ficha.productos.map(
     (p) => `<tr>
                   <td>${p.codigo ? enlaceAFicha('productos', p.codigo, p.nombre ?? p.codigo) : escapar(p.nombre ?? '—')}</td>
                   <td class="mono">${escapar(p.codigo ?? '—')}</td>
@@ -245,7 +245,7 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
           [desde, fecha(ficha.cifras.primero)],
           [ultimo, fecha(ficha.cifras.ultimo)],
         ])}
-        ${fuera}
+        ${fueraHtml}
         <div class="ficha-rejilla">
           <section class="tarjeta seccion" aria-labelledby="ficha-por-mes">
             <h2 class="tarjeta-titulo" id="ficha-por-mes">${escapar(porMes)}</h2>
@@ -263,13 +263,13 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
         </div>
         <section class="tarjeta seccion" id="documentos" aria-labelledby="ficha-documentos">
           <h2 class="tarjeta-titulo" id="ficha-documentos">Documentos <span class="tenue">${escapar(numero(docs.total))}</span></h2>
-          ${tablaDeFicha([['Documento'], ['Fecha'], ['Condición'], ['Total', true]], filasDocs, 'No hay documentos.', 'Documentos')}
+          ${tablaDeFicha([['Documento'], ['Fecha'], ['Condición'], ['Total', true]], filasDocsHtml, 'No hay documentos.', 'Documentos')}
           ${paginacion(base, docs, 'documentos', 'documentos')}
         </section>
         <section class="tarjeta seccion" aria-labelledby="ficha-productos">
           <h2 class="tarjeta-titulo" id="ficha-productos">${escapar(rotuloProductos)} <span class="tenue">${escapar(numero(ficha.productos.length))}</span></h2>
           ${libro === 'compras' ? '<p class="tenue">Las líneas de compra no traen código: se agrupan por el nombre que puso el proveedor.</p>' : ''}
-          ${tablaDeFicha([['Producto'], ['Código'], ['Cantidad', true], ['Monto neto', true]], filasProductos, 'Sus documentos no traen líneas.', rotuloProductos)}
+          ${tablaDeFicha([['Producto'], ['Código'], ['Cantidad', true], ['Monto neto', true]], filasProductosHtml, 'Sus documentos no traen líneas.', rotuloProductos)}
         </section>`,
   });
 }
@@ -294,7 +294,7 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
   const minMax = typeof p.precio?.minimo === 'number' && typeof p.precio?.maximo === 'number' ? `${monto(p.precio.minimo, moneda)} · ${monto(p.precio.maximo, moneda)}` : '—';
 
   const alias = ficha.alias ?? [];
-  const otrosNombres = alias.length
+  const otrosNombresHtml = alias.length
     ? `<section class="tarjeta seccion" aria-labelledby="ficha-alias">
             <h2 class="tarjeta-titulo" id="ficha-alias">Cómo aparece en los documentos</h2>
             ${ficha.catalogo?.normalizado ? `<p class="tenue">El catálogo del respaldo unió estos nombres en un solo producto.</p>` : ''}
@@ -304,7 +304,7 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
           </section>`
     : '';
 
-  const filasMovs = movs.filas.map(
+  const filasMovsHtml = movs.filas.map(
     (m) => `<tr class="fila-enlace">
                   <td><a class="estirar" href="${escapar(`/${m.libro}/${m.id}`)}">${escapar(nombreCorto(m))}</a><span class="secundario">${escapar(fecha(m.fecha_emision))}</span>${m.enSuma ? '' : '<span class="secundario">No entra en el total</span>'}</td>
                   <td>${m.contraparte?.rut ? enlaceAFicha('clientes', m.contraparte.rut, m.contraparte.razon_social ?? m.contraparte.rut) : escapar(m.contraparte?.razon_social ?? '—')}</td>
@@ -312,7 +312,7 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
                   <td class="num">${escapar(monto(m.precio, m.moneda ?? moneda))}</td>
                 </tr>`,
   );
-  const filasClientes = (ficha.clientes ?? []).map(
+  const filasClientesHtml = (ficha.clientes ?? []).map(
     (c) => `<tr>
                   <td>${enlaceAFicha('clientes', c.rut, c.razon_social ?? c.rut)}</td>
                   <td class="num">${escapar(numero(c.cantidad))}</td>
@@ -349,15 +349,15 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
             </ol>`
               : '<p class="tenue">No hay ventas en pesos con su precio.</p>'}
           </section>
-          ${otrosNombres}
+          ${otrosNombresHtml}
         </div>
         <section class="tarjeta seccion" aria-labelledby="ficha-clientes">
-          <h2 class="tarjeta-titulo" id="ficha-clientes">Quién lo compra <span class="tenue">${escapar(numero(filasClientes.length))}</span></h2>
-          ${tablaDeFicha([['Cliente'], ['Cantidad', true], ['Monto neto', true]], filasClientes, 'Ningún cliente lo compró en pesos.', 'Quién lo compra')}
+          <h2 class="tarjeta-titulo" id="ficha-clientes">Quién lo compra <span class="tenue">${escapar(numero(filasClientesHtml.length))}</span></h2>
+          ${tablaDeFicha([['Cliente'], ['Cantidad', true], ['Monto neto', true]], filasClientesHtml, 'Ningún cliente lo compró en pesos.', 'Quién lo compra')}
         </section>
         <section class="tarjeta seccion" id="movimientos" aria-labelledby="ficha-movimientos">
           <h2 class="tarjeta-titulo" id="ficha-movimientos">Movimientos <span class="tenue">${escapar(numero(movs.total))}</span></h2>
-          ${tablaDeFicha([['Documento'], ['Cliente'], ['Cantidad', true], ['Precio', true]], filasMovs, 'No aparece en ninguna venta.', 'Movimientos')}
+          ${tablaDeFicha([['Documento'], ['Cliente'], ['Cantidad', true], ['Precio', true]], filasMovsHtml, 'No aparece en ninguna venta.', 'Movimientos')}
           ${paginacion(base, movs, 'movimientos', 'movimientos')}
         </section>`,
   });

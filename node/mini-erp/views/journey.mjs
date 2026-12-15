@@ -34,16 +34,16 @@ const ICONO_DE_ERROR =
 // Al final queda un contenedor vacío, [data-tarjeta-alojada]: el lugar de la tarjeta que la demo alojada
 // pone bajo el widget durante la espera (Task 4.3 del plan del trial). Su contenido es de ese plan.
 export function paginaRecorrido(config) {
-  const nombre = escapar(config.marca.nombre);
-  const encabezado = `        <header class="encabezado">
+  const nombreHtml = escapar(config.marca.nombre);
+  const encabezadoHtml = `        <header class="encabezado">
           <h1>Traer empresa</h1>
-          <p class="entrada">La empresa autoriza a ${nombre} y certifica su facturación electrónica. ${escapar(SESION_DE[config.modo])}</p>
+          <p class="entrada">La empresa autoriza a ${nombreHtml} y certifica su facturación electrónica. ${escapar(SESION_DE[config.modo])}</p>
         </header>`;
   if (config.rut === null) {
     return pagina(config, {
       titulo: 'Traer empresa',
       actual: '/recorrido',
-      cuerpo: `${encabezado}
+      cuerpo: `${encabezadoHtml}
         <div class="aviso aviso-error recorrido-aviso" role="alert">
           ${ICONO_DE_ERROR}
           <div class="recorrido-aviso-texto">
@@ -56,7 +56,7 @@ export function paginaRecorrido(config) {
   return pagina(config, {
     titulo: 'Traer empresa',
     actual: '/recorrido',
-    cuerpo: `${encabezado}
+    cuerpo: `${encabezadoHtml}
         <div id="recorrido-error" class="aviso aviso-error recorrido-aviso" role="alert" hidden>
           ${ICONO_DE_ERROR}
           <p id="recorrido-error-texto" class="recorrido-aviso-texto"></p>
@@ -81,7 +81,7 @@ export function paginaRecorrido(config) {
           <span id="esperando-punto" class="recorrido-punto" data-fase="esperando" aria-hidden="true"></span>
           <div class="recorrido-espera-cuerpo">
             <h2>Esperando el aviso</h2>
-            <p>La empresa terminó el recorrido. ${nombre} importa sus datos cuando llega el aviso firmado
+            <p>La empresa terminó el recorrido. ${nombreHtml} importa sus datos cuando llega el aviso firmado
               <code>certificacion.finalizada</code> con el respaldo listo: lo que activa su sistema es el webhook, no esta pantalla.</p>
             <dl class="recorrido-falta">
               <div>

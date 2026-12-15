@@ -86,14 +86,14 @@ function estadoDe(lista, columnas) {
 // El encabezado de una columna: si ordena, un enlace. La que ordena lleva aria-sort y su enlace da vuelta
 // el sentido; las otras ordenan por su sentido de omisión.
 function encabezado(ruta, columnas, columna, lista, estado) {
-  const clase = columna.numerica ? ' class="num"' : '';
-  if (!columna.orden) return `<th scope="col"${clase}>${escapar(columna.titulo)}</th>`;
+  const claseHtml = columna.numerica ? ' class="num"' : '';
+  if (!columna.orden) return `<th scope="col"${claseHtml}>${escapar(columna.titulo)}</th>`;
   const activa = lista.orden.campo === columna.orden;
   const sentido = activa ? (lista.orden.sentido === 'asc' ? 'desc' : 'asc') : columna.sentido;
   const href = direccion(ruta, { ...estado, ...parametrosDelOrden(columnas, columna.orden, sentido) });
-  const aria = activa ? ` aria-sort="${lista.orden.sentido === 'asc' ? 'ascending' : 'descending'}"` : '';
-  const flecha = activa ? `<span class="orden-flecha" aria-hidden="true">${lista.orden.sentido === 'asc' ? '↑' : '↓'}</span>` : '';
-  return `<th scope="col"${clase}${aria}><a class="orden" href="${escapar(href)}">${escapar(columna.titulo)}${flecha}<span class="solo-lectores">: ordenar ${escapar(columna[sentido])}</span></a></th>`;
+  const ariaHtml = activa ? ` aria-sort="${lista.orden.sentido === 'asc' ? 'ascending' : 'descending'}"` : '';
+  const flechaHtml = activa ? `<span class="orden-flecha" aria-hidden="true">${lista.orden.sentido === 'asc' ? '↑' : '↓'}</span>` : '';
+  return `<th scope="col"${claseHtml}${ariaHtml}><a class="orden" href="${escapar(href)}">${escapar(columna.titulo)}${flechaHtml}<span class="solo-lectores">: ordenar ${escapar(columna[sentido])}</span></a></th>`;
 }
 
 // En palabras, cómo está ordenada la lista.
@@ -119,8 +119,8 @@ function tituloConEstado(titulo, columnas, lista) {
 
 // Un enlace de filtro, con su conteo. El elegido lleva aria-current.
 function opcionDeFiltro(href, texto, n, elegida, unidad) {
-  const lectores = unidad ? `<span class="solo-lectores"> ${escapar(n === 1 ? unidad[0] : unidad[1])}</span>` : '';
-  return `<li><a class="filtro-opcion" href="${escapar(href)}"${elegida ? ' aria-current="true"' : ''}><span class="filtro-texto">${escapar(texto)}</span><span class="filtro-cuenta"><span class="solo-lectores">, </span>${escapar(numero(n))}${lectores}</span></a></li>`;
+  const lectoresHtml = unidad ? `<span class="solo-lectores"> ${escapar(n === 1 ? unidad[0] : unidad[1])}</span>` : '';
+  return `<li><a class="filtro-opcion" href="${escapar(href)}"${elegida ? ' aria-current="true"' : ''}><span class="filtro-texto">${escapar(texto)}</span><span class="filtro-cuenta"><span class="solo-lectores">, </span>${escapar(numero(n))}${lectoresHtml}</span></a></li>`;
 }
 
 // Un grupo de filtros: «Todos» y cada opción con su conteo, como enlaces. Las que no caben a la vista
@@ -132,23 +132,23 @@ function grupoDeFiltro(ruta, nombre, titulo, opciones, lista, estado, unidad) {
   const todos = { valor: null, texto: 'Todos', cuantos: opciones.reduce((suma, o) => suma + o.cuantos, 0) };
   const resto = opciones.slice(OPCIONES_A_LA_VISTA);
   const elegidaEscondida = resto.find((o) => o.valor === activo);
-  const visibles = [todos, ...(elegidaEscondida ? [elegidaEscondida] : []), ...opciones.slice(0, OPCIONES_A_LA_VISTA)].map(enlace);
-  const escondidas = resto.filter((o) => o !== elegidaEscondida).map(enlace);
+  const visiblesHtml = [todos, ...(elegidaEscondida ? [elegidaEscondida] : []), ...opciones.slice(0, OPCIONES_A_LA_VISTA)].map(enlace);
+  const escondidasHtml = resto.filter((o) => o !== elegidaEscondida).map(enlace);
   const id = `filtro-${nombre}`;
-  const mas = escondidas.length
+  const masHtml = escondidasHtml.length
     ? `
               <details class="filtro-mas">
-                <summary>${escapar(`${numero(escondidas.length)} más`)}</summary>
+                <summary>${escapar(`${numero(escondidasHtml.length)} más`)}</summary>
                 <ul class="filtro-opciones">
-                  ${escondidas.join('\n                  ')}
+                  ${escondidasHtml.join('\n                  ')}
                 </ul>
               </details>`
     : '';
   return `<section class="filtro" aria-labelledby="${escapar(id)}">
               <h2 class="filtro-titulo" id="${escapar(id)}">${escapar(titulo)}</h2>
               <ul class="filtro-opciones">
-                ${visibles.join('\n                ')}
-              </ul>${mas}
+                ${visiblesHtml.join('\n                ')}
+              </ul>${masHtml}
             </section>`;
 }
 
@@ -167,8 +167,8 @@ function paginacion(ruta, lista, estado, unidad) {
   const ir = (n) => direccion(ruta, { ...estado, pagina: n === 1 ? null : n });
   const boton = (n, texto, rel) =>
     n >= 1 && n <= lista.paginas
-      ? `<a class="boton boton-chico" href="${escapar(ir(n))}" rel="${rel}">${texto}</a>`
-      : `<span class="boton boton-chico" aria-disabled="true">${texto}</span>`;
+      ? `<a class="boton boton-chico" href="${escapar(ir(n))}" rel="${escapar(rel)}">${escapar(texto)}</a>`
+      : `<span class="boton boton-chico" aria-disabled="true">${escapar(texto)}</span>`;
   return `
           <nav class="paginacion" aria-label="Páginas">
             <p>${escapar(`${numero(desde)}–${numero(hasta)} de ${numero(lista.total)} ${unidad} · página ${numero(lista.pagina)} de ${numero(lista.paginas)}`)}</p>
@@ -189,21 +189,21 @@ function fueraDelTotal(pie) {
 }
 
 const notaDelPie = (pie, columnas) => {
-  const nota = fueraDelTotal(pie);
-  return nota ? `\n              <tr><td colspan="${columnas}" class="pie-nota">${nota}</td></tr>` : '';
+  const notaHtml = fueraDelTotal(pie);
+  return notaHtml ? `\n              <tr><td colspan="${escapar(columnas)}" class="pie-nota">${notaHtml}</td></tr>` : '';
 };
 
 // La caja de la tabla con su pie, o el estado vacío.
-function tablaDeLista({ ruta, columnas, lista, estado, filas, pie, vacia }) {
+function tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia }) {
   if (lista.total === 0) return `        <p class="tarjeta tabla-vacia">${escapar(vacia)}</p>`;
   return `        <div class="tarjeta tabla-caja">
           <table class="tabla tabla-lista">
             <thead><tr>${columnas.map((c) => encabezado(ruta, columnas, c, lista, estado)).join('')}</tr></thead>
             <tbody>
-              ${filas.join('\n              ')}
+              ${filasHtml.join('\n              ')}
             </tbody>
             <tfoot>
-              ${pie}
+              ${pieHtml}
             </tfoot>
           </table>
         </div>`;
@@ -234,31 +234,31 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
   const filtrada = Object.keys(lista.filtros.activos).length > 0;
   const unidad = ['documento', 'documentos'];
 
-  const filas = lista.filas.map((d) => {
+  const filasHtml = lista.filas.map((d) => {
     const parte = d.contraparte ?? {};
     const nombre = parte.razon_social ?? parte.rut ?? '—';
     // La ficha, con la misma dirección que sirve app.mjs (hrefDeFicha); un RUT sin su forma no tiene.
     const ficha = hrefDeFicha(libro === 'ventas' ? 'clientes' : 'proveedores', parte.rut);
-    const contraparte = ficha !== null
+    const contraparteHtml = ficha !== null
       ? `<a href="${escapar(ficha)}">${escapar(nombre)}</a><span class="secundario mono">${escapar(parte.rut)}</span>`
       : `${escapar(nombre)}${typeof parte.rut === 'string' && parte.rut !== '' ? `<span class="secundario mono">${escapar(parte.rut)}</span>` : ''}`;
     const total = typeof d.total === 'number' ? signoDe(d) * d.total : null;
-    const fuera = d.enSuma ? '' : '<span class="secundario">No entra en el total</span>';
+    const fueraHtml = d.enSuma ? '' : '<span class="secundario">No entra en el total</span>';
     return `<tr class="fila-enlace">
                 <td><span class="codigo-tipo">${escapar(d.tipo_dte)}</span> ${escapar(nombreDelTipo(d))}</td>
                 <td class="num"><a class="estirar" href="${escapar(`${ruta}/${encodeURIComponent(d.id)}`)}">${escapar(d.folio)}</a></td>
                 <td class="sin-corte">${escapar(fecha(d.fecha_emision))}</td>
-                <td>${contraparte}</td>
-                <td class="num${total < 0 ? ' monto-negativo' : ''}">${escapar(monto(total, d.moneda ?? 'CLP'))}${fuera}</td>
+                <td>${contraparteHtml}</td>
+                <td class="num${total < 0 ? ' monto-negativo' : ''}">${escapar(monto(total, d.moneda ?? 'CLP'))}${fueraHtml}</td>
               </tr>`;
   });
-  const pie = `<tr>
+  const pieHtml = `<tr>
                 <td colspan="4">${escapar(`Total de lo filtrado (${cuantos(lista.pie.documentos ?? lista.total, 'documento', 'documentos')}, notas de crédito restadas)`)}</td>
                 <td class="num">${escapar(monto(lista.pie.monto))}</td>
               </tr>${notaDelPie(lista.pie, 5)}`;
 
   const o = lista.filtros.opciones;
-  const filtros =
+  const filtrosHtml =
     lista.total === 0 && !filtrada
       ? ''
       : `
@@ -274,9 +274,9 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
     actual: ruta,
     conteos,
     cuerpo: `${encabezadoDeLaLista(titulo, resumen, ruta, estado)}
-        <div class="lista-con-filtros">${filtros}
+        <div class="lista-con-filtros">${filtrosHtml}
           <section class="lista-cuerpo" aria-label="${escapar(titulo)}">
-${tablaDeLista({ ruta, columnas, lista, estado, filas, pie, vacia: filtrada ? 'Ningún documento con estos filtros.' : vacia })}${paginacion(ruta, lista, estado, 'documentos')}
+${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: filtrada ? 'Ningún documento con estos filtros.' : vacia })}${paginacion(ruta, lista, estado, 'documentos')}
           </section>
         </div>`,
   });
@@ -294,20 +294,20 @@ export function paginaContrapartes(config, cual, lista, { conteos = null } = {})
   const { titulo, ruta, singular, plural, vacia } = CONTRAPARTES[cual];
   const columnas = COLUMNAS.contrapartes;
   const estado = estadoDe(lista, columnas);
-  const filas = lista.filas.map((c) => {
-    const giro = c.giro ? `<span class="secundario">${escapar(c.giro)}</span>` : '';
+  const filasHtml = lista.filas.map((c) => {
+    const giroHtml = c.giro ? `<span class="secundario">${escapar(c.giro)}</span>` : '';
     const fechas = c.primero || c.ultimo ? `${fecha(c.primero)} · ${fecha(c.ultimo)}` : '—';
     const ficha = hrefDeFicha(cual, c.rut);
-    const nombre = escapar(c.razon_social ?? c.rut);
+    const nombreHtml = escapar(c.razon_social ?? c.rut);
     return `${fila(ficha)}
                 <td class="mono sin-corte">${escapar(c.rut)}</td>
-                <td>${ficha === null ? nombre : `<a class="estirar" href="${escapar(ficha)}">${nombre}</a>`}${giro}</td>
+                <td>${ficha === null ? nombreHtml : `<a class="estirar" href="${escapar(ficha)}">${nombreHtml}</a>`}${giroHtml}</td>
                 <td class="sin-corte">${escapar(fechas)}</td>
                 <td class="num">${escapar(numero(c.documentos))}</td>
                 <td class="num${c.monto < 0 ? ' monto-negativo' : ''}">${escapar(monto(c.monto))}</td>
               </tr>`;
   });
-  const pie = `<tr>
+  const pieHtml = `<tr>
                 <td colspan="3">Total, con las notas de crédito restadas</td>
                 <td class="num">${escapar(numero(lista.pie.documentos))}</td>
                 <td class="num">${escapar(monto(lista.pie.monto))}</td>
@@ -319,7 +319,7 @@ export function paginaContrapartes(config, cual, lista, { conteos = null } = {})
     conteos,
     cuerpo: `${encabezadoDeLaLista(titulo, resumen, ruta, estado)}
         <section class="lista-cuerpo" aria-label="${escapar(titulo)}">
-${tablaDeLista({ ruta, columnas, lista, estado, filas, pie, vacia })}${paginacion(ruta, lista, estado, plural)}
+${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia })}${paginacion(ruta, lista, estado, plural)}
         </section>`,
   });
 }
@@ -334,21 +334,21 @@ export function paginaProductos(config, lista, { conteos = null } = {}) {
   const ruta = '/productos';
   const columnas = COLUMNAS.productos;
   const estado = estadoDe(lista, columnas);
-  const filas = lista.filas.map((p) => {
+  const filasHtml = lista.filas.map((p) => {
     const alias = (Array.isArray(p.alias) ? p.alias : []).filter((a) => a !== p.nombre);
     const nombre = p.nombre || p.codigo;
     // Un código con / o .. no tiene ficha (claveDeFicha): la fila queda sin enlace.
     const ficha = hrefDeFicha('productos', p.codigo);
-    const enlace = ficha === null ? escapar(nombre) : `<a class="estirar" href="${escapar(ficha)}">${escapar(nombre)}</a>`;
+    const enlaceHtml = ficha === null ? escapar(nombre) : `<a class="estirar" href="${escapar(ficha)}">${escapar(nombre)}</a>`;
     return `${fila(ficha)}
                 <td class="mono">${escapar(p.codigo)}</td>
-                <td>${enlace}${alias.length ? `<span class="secundario">También: ${escapar(alias.join(' · '))}</span>` : ''}</td>
+                <td>${enlaceHtml}${alias.length ? `<span class="secundario">También: ${escapar(alias.join(' · '))}</span>` : ''}</td>
                 <td><span class="etiqueta">${escapar(TIPO_DE_PRODUCTO[p.tipo] ?? p.tipo ?? '—')}</span></td>
                 <td class="num">${escapar(monto(p.precio?.ultimo, p.monedas?.[0]))}</td>
                 <td class="num${p.monto < 0 ? ' monto-negativo' : ''}">${escapar(monto(p.monto))}</td>
               </tr>`;
   });
-  const pie = `<tr>
+  const pieHtml = `<tr>
                 <td colspan="4">Total vendido de lo filtrado, con las notas de crédito restadas</td>
                 <td class="num">${escapar(monto(lista.pie.monto))}</td>
               </tr>`;
@@ -356,7 +356,7 @@ export function paginaProductos(config, lista, { conteos = null } = {}) {
   // columna aparte. Con un solo tipo no hay nada que filtrar.
   const opciones = lista.filtros.opciones.tipo ?? [];
   const activo = lista.filtros.activos.tipo ?? null;
-  const tipos =
+  const tiposHtml =
     opciones.length > 1 || activo
       ? `
         <nav class="filtro-fila" aria-label="Tipo">
@@ -373,9 +373,9 @@ export function paginaProductos(config, lista, { conteos = null } = {}) {
     titulo: tituloConEstado('Productos', columnas, lista),
     actual: ruta,
     conteos,
-    cuerpo: `${encabezadoDeLaLista('Productos', resumen, ruta, estado)}${tipos}
+    cuerpo: `${encabezadoDeLaLista('Productos', resumen, ruta, estado)}${tiposHtml}
         <section class="lista-cuerpo" aria-label="Productos">
-${tablaDeLista({ ruta, columnas, lista, estado, filas, pie, vacia: activo ? 'Ningún producto con este filtro.' : 'El respaldo no trae productos.' })}${paginacion(ruta, lista, estado, 'productos')}
+${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: activo ? 'Ningún producto con este filtro.' : 'El respaldo no trae productos.' })}${paginacion(ruta, lista, estado, 'productos')}
         </section>`,
   });
 }
