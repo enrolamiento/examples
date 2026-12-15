@@ -19,23 +19,43 @@ import { RUT } from './backups.mjs';
 
 export const WIDGET = 'https://widget.enrolamiento.cl';
 
+// El error con que responde la API cuando el widget no está habilitado, ya traducido para el navegador
+// (responderError): lo que ve la página cuando no se pudo crear la sesión.
+export const SESION_FALLIDA = { status: 502, cuerpo: { error: 'WIDGET_NO_HABILITADO', mensaje: 'El widget no está habilitado para su cuenta.' } };
+
 // zip: el respaldo que queda importado, o null para un ERP vacío. estado: el del aviso, si no es el que sale
 // de los datos. modo: 'prueba' o 'real'. rut: el de la empresa (null es el modo real sin MINI_ERP_RUT).
-export async function levantarSitio({ zip = null, estado = null, modo = 'prueba', rut = RUT, marca = {} } = {}) {
+// Para los recorridos en un navegador (e2e/):
+//   widget: el origen del que se carga el script del widget; el de testing/widget-falso.mjs, que no sale a la red.
+//   aviso: { zip, falla }: con él existe «Simular el aviso», que en vez de correr el CLI importa ese .zip
+//     (o, con `falla`, deja el aviso en error con ese detalle). Sin él, como en modo real, no hay simulador.
+//   sesionesQueFallan: cuántas de las primeras sesiones fallan como si el widget no estuviera habilitado.
+export async function levantarSitio({ zip = null, estado = null, modo = 'prueba', rut = RUT, marca = {}, widget = WIDGET, aviso = null, sesionesQueFallan = 0 } = {}) {
   const carpeta = await mkdtemp(join(tmpdir(), 'mini-erp-sitio-'));
   const almacen = abrirAlmacen(carpeta);
   if (zip) await importarRespaldo(zip, { rut: RUT, bytesEsperados: zip.length, almacen });
   if (estado) almacen.anotar(estado);
 
-  const config = { modo, rut, widget: WIDGET, marca: { nombre: 'Andes ERP', color: '#1D4ED8', textoSobreColor: '#ffffff', ...marca } };
+  const config = { modo, rut, widget, marca: { nombre: 'Andes ERP', color: '#1D4ED8', textoSobreColor: '#ffffff', ...marca } };
   const sesiones = [];
+  let porFallar = sesionesQueFallan;
   // El Origin del propio sitio se sabe recién cuando el servidor tiene puerto.
   const origenes = [];
   const erp = crearErp({
     config,
     almacen,
     receptor: { recibir: () => ({ status: 200, cuerpo: { recibido: true } }) },
-    sesiones: { crear: async (parametros) => (sesiones.push(parametros), { client_secret: 'wst_de_prueba' }) },
+    sesiones: {
+      crear: async (parametros) => {
+        sesiones.push(parametros);
+        if (porFallar > 0) {
+          porFallar -= 1;
+          throw Object.assign(new Error('La API respondió 404 sin código.'), { paraElNavegador: SESION_FALLIDA });
+        }
+        return { client_secret: 'wst_de_prueba' };
+      },
+    },
+    simulador: aviso ? crearSimuladorFalso({ almacen, ...aviso }) : null,
     origenes,
     exigirOrigen: true,
   });
@@ -62,6 +82,55 @@ export async function levantarSitio({ zip = null, estado = null, modo = 'prueba'
       await rm(carpeta, { recursive: true, force: true });
     },
   };
+}
+
+// «Simular el aviso» sin el CLI ni la API: el mismo contrato que crearSimulador de simulate.mjs (simular,
+// salida, corriendo), con una salida corta, un momento en «importando» y, al final, el respaldo `zip`
+// importado al almacén del sitio, o el aviso en error con el detalle `falla`. pausa: cuánto tarda cada paso.
+export function crearSimuladorFalso({ almacen, zip = null, falla = null, pausa = 300 }) {
+  let corriendo = false;
+  let lineas = [];
+  let termino = false;
+  let codigo = null;
+  const esperar = () => new Promise((listo) => setTimeout(listo, pausa));
+
+  async function correr() {
+    lineas.push('Firmando el aviso certificacion.finalizada con ENROLAMIENTO_WEBHOOK_SECRETO…');
+    await esperar();
+    lineas.push('POST /webhooks/certificacion → 200 { recibido: true }');
+    almacen.anotar({ fase: 'importando' });
+    await esperar();
+    if (falla !== null || zip === null) {
+      almacen.anotar({ fase: 'error', detalle: falla ?? 'El simulador falso no tiene un respaldo que importar.' });
+      lineas.push('El receptor no importó el respaldo.');
+      codigo = 1;
+      return;
+    }
+    const resumen = await importarRespaldo(zip, { rut: RUT, bytesEsperados: zip.length, almacen });
+    almacen.anotar({ fase: 'listo', detalle: `Respaldo importado: ${resumen.ventas} ventas y ${resumen.compras} compras.` });
+    lineas.push('El receptor descargó el respaldo.');
+    codigo = 0;
+  }
+
+  function simular() {
+    if (corriendo) return { corriendo: true };
+    corriendo = true;
+    lineas = [];
+    termino = false;
+    codigo = null;
+    correr()
+      .catch((error) => {
+        lineas.push(`Falló el simulador falso: ${error.message}`);
+        codigo = 1;
+      })
+      .finally(() => {
+        corriendo = false;
+        termino = true;
+      });
+    return { corriendo: false };
+  }
+
+  return { simular, salida: () => ({ lineas: [...lineas], termino, codigo }), corriendo: () => corriendo };
 }
 
 // --- Leer el HTML, lo justo para las pruebas ---------------------------------------------------------
