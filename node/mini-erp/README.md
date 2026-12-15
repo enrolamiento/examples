@@ -471,7 +471,7 @@ prueba lleva la API y el almacenamiento `https` a la API falsa.
 ```bash
 npm test                                  # todos los ejemplos
 node --test 'mini-erp/**/*.test.mjs'      # solo el Mini ERP
-npm run test:cobertura                    # con la cobertura de analytics.mjs y queries.mjs
+npm run test:cobertura                    # con la cobertura de analytics, queries, search y csv
 ```
 
 - **La integración.** `notices.test.mjs`, `import.test.mjs`, `simulate.test.mjs`, `server.test.mjs`,
@@ -496,7 +496,7 @@ npm run test:cobertura                    # con la cobertura de analytics.mjs y 
   integración las pantallas, las vistas no leen del almacén, nada arma una expresión regular con texto del
   usuario y `package.json` no gana dependencias.
 
-`npm run test:cobertura` falla si `analytics.mjs` o `queries.mjs` bajan de 90 % de líneas o de ramas.
+`npm run test:cobertura` falla si `analytics.mjs`, `queries.mjs`, `search.mjs` o `csv.mjs` bajan de 90 % de líneas o de ramas.
 
 La prueba `Importa_cada_respaldo_sintetico` importa el respaldo de ejemplo de cada RUT sintético. Esos `.zip` no
 vienen en el paquete de npm: están en el repositorio del SDK. Sin `ENROLAMIENTO_RESPALDOS`, la prueba se salta:

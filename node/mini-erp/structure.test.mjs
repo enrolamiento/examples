@@ -114,7 +114,13 @@ test('G5: las vistas no leen el almacén ni el disco: reciben los datos de quien
 });
 
 test('G6: ninguna ruta arma una expresión regular con un valor que llega del pedido', async () => {
-  for (const archivo of ['app.mjs', 'store.mjs', 'queries.mjs', 'analytics.mjs', ...VISTAS]) assert.doesNotMatch(await leer(archivo), /new RegExp\(/, archivo);
+  // search.mjs recibe la consulta tal cual: es el primero que tiene que compararla como texto.
+  for (const archivo of ['app.mjs', 'store.mjs', 'queries.mjs', 'analytics.mjs', 'search.mjs', 'csv.mjs', ...VISTAS]) assert.doesNotMatch(await leer(archivo), /new RegExp\(/, archivo);
+});
+
+test('la cobertura mide los cuatro módulos puros del plan: analytics, queries, search y csv', async () => {
+  const { scripts } = JSON.parse(await leer('../package.json'));
+  for (const modulo of ['analytics', 'queries', 'search', 'csv']) assert.ok(scripts['test:cobertura'].split(' ').includes(`--test-coverage-include=mini-erp/${modulo}.mjs`), modulo);
 });
 
 test('las cuentas son puras y las consultas son la única puerta: analytics no importa nada ni mira el reloj', async () => {
