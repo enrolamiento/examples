@@ -1,7 +1,8 @@
 // Lo que el navegador le suma a las páginas del Mini ERP: el buscador ⌘K, las cifras que cuentan hasta
-// su valor, el cartel de llegada que no se repite, los botones de copiar y la confirmación antes de borrar. Es mejora progresiva: sin este
-// script todo funciona igual (el buscador es un formulario que lleva a /buscar, las cifras ya están
-// escritas en el HTML, el formulario de borrar envía). Si al navegador le falta algo (fetch, <dialog>,
+// su valor, el cartel de llegada que no se repite, los botones de copiar, la confirmación antes de borrar
+// y los desplegables de filtros de las listas. Es mejora progresiva: sin este script todo funciona igual
+// (el buscador es un formulario que lleva a /buscar, las cifras ya están escritas en el HTML, el
+// formulario de borrar envía, los desplegables abren y sus opciones son enlaces). Si al navegador le falta algo (fetch, <dialog>,
 // el portapapeles), la mejora que lo necesita no se aplica, y las demás sí.
 //
 // Es un script clásico con defer, envuelto en una función: así no deja nombres globales que choquen
@@ -441,8 +442,92 @@
     }
   }
 
+  // ---- Los filtros desplegables de las listas (un <details> con enlaces; sin JavaScript ya funcionan).
+  // Acá: uno abierto a la vez; se cierra con Esc (el foco vuelve al botón) o con un clic afuera; al abrir
+  // se ve la opción elegida; y si son muchas, un campo para buscar entre ellas, sin tildes ni mayúsculas.
+  const OPCIONES_PARA_BUSCAR = 12;
+  const sinTildes = (texto) => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  function iniciarDesplegables() {
+    const desplegables = [...document.querySelectorAll('details[data-desplegable]')];
+    if (desplegables.length === 0) return;
+    for (const desplegable of desplegables) {
+      const boton = desplegable.querySelector('summary');
+      const panel = desplegable.querySelector('.desplegable-panel');
+      const lista = panel?.querySelector('.filtro-opciones');
+      if (!boton || !panel || !lista) continue;
+      const items = [...lista.querySelectorAll('li')];
+      let campo = null;
+      if (items.length > OPCIONES_PARA_BUSCAR) {
+        const titulo = document.getElementById(desplegable.closest('[aria-labelledby]')?.getAttribute('aria-labelledby') ?? '')?.textContent ?? '';
+        campo = document.createElement('input');
+        campo.type = 'search';
+        campo.className = 'desplegable-buscar';
+        campo.placeholder = 'Buscar';
+        campo.autocomplete = 'off';
+        campo.setAttribute('aria-label', `Buscar ${titulo.trim().toLowerCase()}`);
+        const nada = document.createElement('p');
+        nada.className = 'desplegable-nada';
+        nada.textContent = 'Ninguna opción con ese texto.';
+        nada.hidden = true;
+        nada.setAttribute('role', 'status');
+        panel.prepend(campo);
+        panel.append(nada);
+        campo.addEventListener('input', () => {
+          const buscado = sinTildes(campo.value).trim();
+          let visibles = 0;
+          for (const item of items) {
+            const coincide = buscado === '' || sinTildes(item.textContent).includes(buscado);
+            item.hidden = !coincide;
+            if (coincide) visibles += 1;
+          }
+          nada.hidden = visibles > 0;
+        });
+        campo.addEventListener('keydown', (evento) => {
+          if (evento.key === 'ArrowDown' || evento.key === 'Enter') {
+            const primero = items.find((item) => !item.hidden)?.querySelector('a');
+            if (!primero) return;
+            evento.preventDefault();
+            if (evento.key === 'Enter') primero.click();
+            else primero.focus();
+          }
+        });
+      }
+      desplegable.addEventListener('toggle', () => {
+        if (!desplegable.open) return;
+        for (const otro of desplegables) if (otro !== desplegable) otro.open = false;
+        const elegida = lista.querySelector('[aria-current="true"]');
+        if (elegida) lista.scrollTop = Math.max(0, elegida.offsetTop - lista.offsetTop - lista.clientHeight / 2);
+        if (campo && !matchMedia('(pointer: coarse)').matches) campo.focus();
+      });
+      // Las flechas recorren las opciones visibles.
+      lista.addEventListener('keydown', (evento) => {
+        if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return;
+        const enlaces = items.filter((item) => !item.hidden).map((item) => item.querySelector('a'));
+        const i = enlaces.indexOf(document.activeElement);
+        if (i === -1) return;
+        evento.preventDefault();
+        const siguiente = enlaces[i + (evento.key === 'ArrowDown' ? 1 : -1)];
+        if (siguiente) siguiente.focus();
+        else if (evento.key === 'ArrowUp' && campo) campo.focus();
+      });
+      desplegable.addEventListener('keydown', (evento) => {
+        if (evento.key !== 'Escape' || !desplegable.open) return;
+        evento.preventDefault();
+        desplegable.open = false;
+        boton.focus();
+      });
+    }
+    document.addEventListener('click', (evento) => {
+      for (const desplegable of desplegables) {
+        if (desplegable.open && !desplegable.contains(evento.target)) desplegable.open = false;
+      }
+    });
+  }
+
   iniciarBuscador();
   iniciarLlegada();
+  iniciarDesplegables();
   iniciarContadores();
   iniciarCopiar();
   iniciarConfirmar();

@@ -3,7 +3,8 @@
 //
 // Filtros, orden y páginas son enlaces GET, no JavaScript: funcionan sin él, se pueden compartir y
 // la tecla Atrás hace lo esperado. Cada enlace lleva solo los parámetros que no valen lo de omisión, en
-// un orden fijo: la misma lista tiene una sola dirección.
+// un orden fijo: la misma lista tiene una sola dirección. El tipo de documento va como fichas; la
+// contraparte y el mes, que pueden ser cientos, en un desplegable.
 
 import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
 import { hrefDeFicha } from './records.mjs';
@@ -48,9 +49,6 @@ const COLUMNAS = {
     { titulo: 'Vendido neto', numerica: true, orden: 'monto', sentido: 'desc', asc: 'por lo vendido, de menos a más', desc: 'por lo vendido, de más a menos' },
   ],
 };
-
-// Cuántas opciones de un filtro se ven de entrada; el resto, en un <details> (sin JavaScript).
-const OPCIONES_A_LA_VISTA = 8;
 
 // La dirección de una lista con estos parámetros: en orden fijo y sin los vacíos.
 export function direccion(ruta, valores = {}) {
@@ -123,32 +121,42 @@ function opcionDeFiltro(href, texto, n, elegida, unidad) {
   return `<li><a class="filtro-opcion" href="${escapar(href)}"${elegida ? ' aria-current="true"' : ''}><span class="filtro-texto">${escapar(texto)}</span><span class="filtro-cuenta"><span class="solo-lectores">, </span>${escapar(numero(n))}${lectoresHtml}</span></a></li>`;
 }
 
-// Un grupo de filtros: «Todos» y cada opción con su conteo, como enlaces. Las que no caben a la vista
-// quedan en un <details>; la elegida, siempre a la vista. «Todos» cuenta lo que queda con los otros
-// filtros: la suma de las opciones.
-function grupoDeFiltro(ruta, nombre, titulo, opciones, lista, estado, unidad) {
+// Una fila de fichas: «Todos» y cada opción con su conteo, como enlaces. Para un filtro de pocas
+// opciones (el tipo de documento), que se ven todas sin ocupar alto.
+function fichasDeFiltro(ruta, nombre, titulo, opciones, lista, estado, unidad) {
   const activo = lista.filtros.activos[nombre] ?? null;
   const enlace = (o) => opcionDeFiltro(direccion(ruta, { ...estado, [nombre]: o.valor }), o.texto ?? o.valor, o.cuantos, o.valor === activo, unidad);
   const todos = { valor: null, texto: 'Todos', cuantos: opciones.reduce((suma, o) => suma + o.cuantos, 0) };
-  const resto = opciones.slice(OPCIONES_A_LA_VISTA);
-  const elegidaEscondida = resto.find((o) => o.valor === activo);
-  const visiblesHtml = [todos, ...(elegidaEscondida ? [elegidaEscondida] : []), ...opciones.slice(0, OPCIONES_A_LA_VISTA)].map(enlace);
-  const escondidasHtml = resto.filter((o) => o !== elegidaEscondida).map(enlace);
   const id = `filtro-${nombre}`;
-  const masHtml = escondidasHtml.length
-    ? `
-              <details class="filtro-mas">
-                <summary>${escapar(`${numero(escondidasHtml.length)} más`)}</summary>
-                <ul class="filtro-opciones">
-                  ${escondidasHtml.join('\n                  ')}
-                </ul>
-              </details>`
-    : '';
-  return `<section class="filtro" aria-labelledby="${escapar(id)}">
+  return `<section class="filtro filtro-fichas" aria-labelledby="${escapar(id)}">
               <h2 class="filtro-titulo" id="${escapar(id)}">${escapar(titulo)}</h2>
               <ul class="filtro-opciones">
-                ${visiblesHtml.join('\n                ')}
-              </ul>${masHtml}
+                ${[todos, ...opciones].map(enlace).join('\n                ')}
+              </ul>
+            </section>`;
+}
+
+// Un filtro de muchas opciones (la contraparte, el mes) como desplegable: un <details> con todas las
+// opciones como enlaces, con su conteo. Cerrado ocupa una línea aunque haya cientos y muestra lo elegido;
+// abierto, la lista se desplaza en su panel. Sin JavaScript funciona igual (son enlaces); ui.js le suma un
+// campo para buscar adentro y lo cierra con Esc o al hacer clic afuera. No es un <select>: el de WebKit
+// arma su interior con estilos en línea, y la CSP del ERP los bloquea.
+function desplegableDeFiltro(ruta, nombre, titulo, opciones, lista, estado, unidad) {
+  const activo = lista.filtros.activos[nombre] ?? null;
+  const enlace = (o) => opcionDeFiltro(direccion(ruta, { ...estado, [nombre]: o.valor }), o.texto ?? o.valor, o.cuantos, o.valor === activo, unidad);
+  const todos = { valor: null, texto: 'Todos', cuantos: opciones.reduce((suma, o) => suma + o.cuantos, 0) };
+  const elegida = opciones.find((o) => o.valor === activo) ?? todos;
+  const id = `filtro-${nombre}`;
+  return `<section class="filtro filtro-desplegable" aria-labelledby="${escapar(id)}">
+              <h2 class="filtro-titulo" id="${escapar(id)}">${escapar(titulo)}</h2>
+              <details class="desplegable" data-desplegable>
+                <summary class="desplegable-boton"><span class="desplegable-valor" title="${escapar(elegida.texto ?? elegida.valor)}">${escapar(elegida.texto ?? elegida.valor)}</span><span class="filtro-cuenta"><span class="solo-lectores">, </span>${escapar(numero(elegida.cuantos))}<span class="solo-lectores"> ${escapar(elegida.cuantos === 1 ? unidad[0] : unidad[1])}</span></span></summary>
+                <div class="desplegable-panel">
+                  <ul class="filtro-opciones">
+                    ${[todos, ...opciones].map(enlace).join('\n                    ')}
+                  </ul>
+                </div>
+              </details>
             </section>`;
 }
 
@@ -194,10 +202,11 @@ const notaDelPie = (pie, columnas) => {
 };
 
 // La caja de la tabla con su pie, o el estado vacío.
-function tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia }) {
+// `documentos`: es la tabla de ventas o compras, que en un teléfono va como tarjetas (app.css).
+function tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia, documentos = false }) {
   if (lista.total === 0) return `        <p class="tarjeta tabla-vacia">${escapar(vacia)}</p>`;
-  return `        <div class="tarjeta tabla-caja">
-          <table class="tabla tabla-lista">
+  return `        <div class="tarjeta tabla-caja tabla-caja-lista">
+          <table class="tabla tabla-lista${documentos ? ' tabla-documentos' : ''}">
             <thead><tr>${columnas.map((c) => encabezado(ruta, columnas, c, lista, estado)).join('')}</tr></thead>
             <tbody>
               ${filasHtml.join('\n              ')}
@@ -240,12 +249,12 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
     // La ficha, con la misma dirección que sirve app.mjs (hrefDeFicha); un RUT sin su forma no tiene.
     const ficha = hrefDeFicha(libro === 'ventas' ? 'clientes' : 'proveedores', parte.rut);
     const contraparteHtml = ficha !== null
-      ? `<a href="${escapar(ficha)}">${escapar(nombre)}</a><span class="secundario mono">${escapar(parte.rut)}</span>`
-      : `${escapar(nombre)}${typeof parte.rut === 'string' && parte.rut !== '' ? `<span class="secundario mono">${escapar(parte.rut)}</span>` : ''}`;
+      ? `<a class="nombre-largo" href="${escapar(ficha)}" title="${escapar(nombre)}">${escapar(nombre)}</a><span class="secundario mono">${escapar(parte.rut)}</span>`
+      : `<span class="nombre-largo" title="${escapar(nombre)}">${escapar(nombre)}</span>${typeof parte.rut === 'string' && parte.rut !== '' ? `<span class="secundario mono">${escapar(parte.rut)}</span>` : ''}`;
     const total = typeof d.total === 'number' ? signoDe(d) * d.total : null;
     const fueraHtml = d.enSuma ? '' : '<span class="secundario">No entra en el total</span>';
     return `<tr class="fila-enlace">
-                <td><span class="codigo-tipo">${escapar(d.tipo_dte)}</span> ${escapar(nombreDelTipo(d))}</td>
+                <td><span class="codigo-tipo">${escapar(d.tipo_dte)}</span> <span class="nombre-tipo">${escapar(nombreDelTipo(d))}</span></td>
                 <td class="num"><a class="estirar" href="${escapar(hrefDeDocumento(ruta, d.id))}">${escapar(d.folio)}</a></td>
                 <td class="sin-corte">${escapar(fecha(d.fecha_emision))}</td>
                 <td>${contraparteHtml}</td>
@@ -262,11 +271,13 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
     lista.total === 0 && !filtrada
       ? ''
       : `
-          <aside class="filtros" aria-label="Filtros">
-            ${grupoDeFiltro(ruta, 'tipo', 'Tipo de documento', o.tipo ?? [], lista, estado, unidad)}
-            ${grupoDeFiltro(ruta, 'contraparte', rotulo, o.contraparte ?? [], lista, estado, unidad)}
-            ${grupoDeFiltro(ruta, 'mes', 'Mes', o.mes ?? [], lista, estado, unidad)}
+          <aside class="filtros filtros-arriba" aria-label="Filtros">
+            ${fichasDeFiltro(ruta, 'tipo', 'Tipo de documento', o.tipo ?? [], lista, estado, unidad)}
+            <div class="filtros-fila">
+            ${desplegableDeFiltro(ruta, 'contraparte', rotulo, o.contraparte ?? [], lista, estado, unidad)}
+            ${desplegableDeFiltro(ruta, 'mes', 'Mes', o.mes ?? [], lista, estado, unidad)}
             ${quitarFiltros(ruta, columnas, lista)}
+            </div>
           </aside>`;
   const resumen = `${cuantos(lista.total, `documento ${verbo.slice(0, -1)}`, `documentos ${verbo}`)}${filtrada ? ' con estos filtros' : ''}, ${ordenEnPalabras(columnas, lista)}.`;
   return pagina(config, {
@@ -276,7 +287,7 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
     cuerpo: `${encabezadoDeLaLista(titulo, resumen, ruta, estado)}
         <div class="lista-con-filtros">${filtrosHtml}
           <section class="lista-cuerpo" aria-label="${escapar(titulo)}">
-${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: filtrada ? 'Ningún documento con estos filtros.' : vacia })}${paginacion(ruta, lista, estado, 'documentos')}
+${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: filtrada ? 'Ningún documento con estos filtros.' : vacia, documentos: true })}${paginacion(ruta, lista, estado, 'documentos')}
           </section>
         </div>`,
   });

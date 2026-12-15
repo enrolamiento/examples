@@ -1,5 +1,5 @@
-// Las listas completas y el buscador, por HTTP: paginadas de a 50, filtros como enlaces con
-// su conteo, orden por columna, el pie con la suma de lo filtrado, el CSV con los mismos filtros y /buscar
+// Las listas completas y el buscador, por HTTP: paginadas de a 50, filtros con su conteo (el tipo como
+// enlaces; la contraparte y el mes en un desplegable de enlaces), orden por columna, el pie con la suma de lo filtrado, el CSV con los mismos filtros y /buscar
 // como página y como JSON. Con el ERP de testing/site.mjs, en este mismo proceso.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,6 +43,19 @@ const filasDe = (html) => (/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1].match(/<
 const elegidas = (html, filtro) => {
   const grupo = new RegExp(`aria-labelledby="filtro-${filtro}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
   return etiquetas(grupo, 'a').filter((a) => a['aria-current'] === 'true');
+};
+
+// Los enlaces de un filtro (por el id de su título), con su texto y su conteo.
+const opcionesDe = (html, filtro) => {
+  const grupo = new RegExp(`aria-labelledby="filtro-${filtro}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
+  return [...grupo.matchAll(/<a class="filtro-opcion" href="([^"]*)"[^>]*><span class="filtro-texto">([^<]*)<\/span><span class="filtro-cuenta"><span class="solo-lectores">, <\/span>([\d.]+)/g)].map(
+    ([, href, texto, n]) => ({ href: sinEntidades(href), texto: sinEntidades(texto), cuantos: Number(n.replaceAll('.', '')) }),
+  );
+};
+// Lo que muestra cerrado el botón de un desplegable.
+const valorDe = (html, filtro) => {
+  const grupo = new RegExp(`aria-labelledby="filtro-${filtro}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
+  return sinEntidades(/<span class="desplegable-valor"[^>]*>([^<]*)</.exec(grupo)?.[1] ?? '');
 };
 
 // Un lector CSV mínimo (RFC 4180 con ';' y CRLF), lo justo para leer de vuelta lo que escribe csv.mjs.
@@ -100,12 +113,24 @@ test('una página inválida se corrige a la más cercana, nunca es un error', as
 
 // --- Filtros -----------------------------------------------------------------------------------------
 
-test('cada filtro es un enlace con su conteo; el elegido lleva aria-current y aparece «Quitar filtros»', async () => {
+test('el tipo de documento es una fila de enlaces; la contraparte y el mes, desplegables de enlaces; con su conteo y lo elegido marcado', async () => {
   const sitio = await ejemplo();
   const sinFiltros = (await pedir(sitio, '/ventas')).cuerpo;
   assert.ok(!sinFiltros.includes('Quitar filtros'));
-  // Sin filtros, en cada grupo el elegido es «Todos».
+  // Sin filtros, lo elegido es «Todos» en cada filtro.
   for (const filtro of ['tipo', 'contraparte', 'mes']) assert.deepEqual(elegidas(sinFiltros, filtro).map((a) => a.href), ['/ventas'], filtro);
+  // La contraparte y el mes van en un <details> (no un <select>: el de WebKit choca con la CSP), con su
+  // título, y cerrados muestran lo elegido. Cada opción dice cuántos documentos trae y suman el total.
+  assert.ok(!/<select\b/.test(sinFiltros), 'sin <select>');
+  for (const [filtro, rotulo] of [['contraparte', 'Cliente'], ['mes', 'Mes']]) {
+    assert.match(sinFiltros, new RegExp(`<h2 class="filtro-titulo" id="filtro-${filtro}">${rotulo}</h2>\\s*<details class="desplegable" data-desplegable>`));
+    assert.equal(valorDe(sinFiltros, filtro), 'Todos');
+    const opciones = opcionesDe(sinFiltros, filtro);
+    assert.equal(opciones[0].texto, 'Todos');
+    assert.equal(opciones[0].cuantos, 20, '«Todos» cuenta las 20 ventas');
+    assert.equal(opciones.slice(1).reduce((suma, o) => suma + o.cuantos, 0), 20);
+  }
+  assert.ok(opcionesDe(sinFiltros, 'contraparte').some((o) => o.href === '/ventas?contraparte=22222222-2' && o.texto === 'Constructora Los Robles SpA'));
 
   const nota = etiquetas(sinFiltros, 'a').find((a) => a.href === '/ventas?tipo=61');
   assert.ok(nota, 'hay un enlace para filtrar las notas de crédito');
@@ -115,18 +140,30 @@ test('cada filtro es un enlace con su conteo; el elegido lleva aria-current y ap
   assert.match(sinEntidades(filtrada), /Nota de Crédito Electrónica<\/span><span class="filtro-cuenta"><span class="solo-lectores">, <\/span>3</);
   const quitar = etiquetas(filtrada, 'a').find((a) => a.class?.includes('filtro-quitar'));
   assert.equal(quitar.href, '/ventas');
-  // Los otros filtros cuentan lo que queda con este: suman 3.
-  const cuentasDelMes = [...(/aria-labelledby="filtro-mes"[\s\S]*?<\/section>/.exec(filtrada)[0].matchAll(/<\/span>(\d+)<span class="solo-lectores"> documentos?<\/span>/g))].map((m) => Number(m[1]));
-  assert.equal(cuentasDelMes[0], 3, '«Todos» del mes cuenta las 3 notas');
-  assert.equal(cuentasDelMes.slice(1).reduce((s, n) => s + n, 0), 3);
+  // Los otros filtros cuentan lo que queda con este: suman 3, y sus enlaces conservan el tipo.
+  const meses = opcionesDe(filtrada, 'mes');
+  assert.equal(meses[0].cuantos, 3, '«Todos» del mes cuenta las 3 notas');
+  assert.equal(meses.slice(1).reduce((suma, o) => suma + o.cuantos, 0), 3);
+  assert.ok(meses.every((o) => o.href.startsWith('/ventas?tipo=61')));
+
+  // Con una contraparte elegida, su opción va marcada y el botón muestra su nombre y su conteo.
+  const delCliente = (await pedir(sitio, '/ventas?contraparte=22222222-2')).cuerpo;
+  assert.deepEqual(elegidas(delCliente, 'contraparte').map((a) => a.href), ['/ventas?contraparte=22222222-2']);
+  assert.equal(valorDe(delCliente, 'contraparte'), 'Constructora Los Robles SpA');
 });
 
 test('combinar filtros y ordenar: cada enlace conserva lo demás y vuelve a la primera página', async () => {
   const sitio = await ejemplo();
-  const html = (await pedir(sitio, '/ventas?contraparte=22222222-2&orden=total&sentido=asc')).cuerpo;
+  const html = (await pedir(sitio, '/ventas?contraparte=22222222-2&orden=total&sentido=asc&pagina=2')).cuerpo;
   const hrefs = etiquetas(html, 'a').map((a) => a.href);
-  // Filtrar por mes conserva el cliente y el orden.
+  // Elegir un mes conserva el cliente y el orden, sin la página.
   assert.ok(hrefs.includes('/ventas?contraparte=22222222-2&mes=2026-06&orden=total&sentido=asc'));
+  // «Todos» en la contraparte la quita, y conserva el orden.
+  assert.ok(opcionesDe(html, 'contraparte').some((o) => o.texto === 'Todos' && o.href === '/ventas?orden=total&sentido=asc'));
+  const deFiltros = ['tipo', 'contraparte', 'mes'].flatMap((f) => opcionesDe(html, f).map((o) => o.href));
+  assert.ok(deFiltros.length > 0 && deFiltros.every((d) => !d.includes('pagina=')), 'cambiar un filtro vuelve a la primera página');
+  // El tipo también conserva el cliente y el orden.
+  assert.ok(hrefs.includes('/ventas?tipo=33&contraparte=22222222-2&orden=total&sentido=asc'));
   // El encabezado de la columna que ordena da vuelta el sentido; el de omisión del campo no se escribe.
   const encabezados = etiquetas(html, 'th');
   assert.deepEqual(encabezados.filter((th) => th['aria-sort']).map((th) => th['aria-sort']), ['ascending']);
@@ -137,9 +174,23 @@ test('combinar filtros y ordenar: cada enlace conserva lo demás y vuelve a la p
   assert.ok(hrefs.includes('/ventas.csv?contraparte=22222222-2&orden=total&sentido=asc'));
   // «Quitar filtros» conserva el orden.
   assert.equal(etiquetas(html, 'a').find((a) => a.class?.includes('filtro-quitar')).href, '/ventas?orden=total&sentido=asc');
-  // Las filas van en ese orden: del total menor al mayor (la nota de crédito, negativa, primero).
+});
+
+test('las filas siguen el orden pedido: del total menor al mayor', async () => {
+  const sitio = await ejemplo();
+  const html = (await pedir(sitio, '/ventas?contraparte=22222222-2&orden=total&sentido=asc')).cuerpo;
+  // La nota de crédito, negativa, primero.
   const totales = [...html.matchAll(/<td class="num( monto-negativo)?">(-?)\$([\d.]+)</g)].map((m) => Number(`${m[2]}${m[3].replaceAll('.', '')}`));
   assert.deepEqual(totales.slice(0, -1), [...totales.slice(0, -1)].sort((a, b) => a - b));
+});
+
+test('un nombre largo de contraparte lleva su nombre entero en el title, escapado', async () => {
+  const sitio = await sitioCon('hostil', () => respaldoDe('hostil'));
+  const html = (await pedir(sitio, '/ventas')).cuerpo;
+  const nombres = etiquetas(html, 'a').filter((a) => a.class === 'nombre-largo');
+  assert.ok(nombres.length > 0);
+  for (const a of nombres) assert.ok(a.title && a.title.length > 0, 'cada nombre lleva su title');
+  for (const crudo of CRUDOS) assert.ok(!html.includes(crudo), `«${crudo}» no llega crudo`);
 });
 
 test('un filtro o un orden desconocido se ignora y la lista sale entera', async () => {
