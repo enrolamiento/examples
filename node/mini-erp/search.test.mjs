@@ -198,6 +198,14 @@ test('los enlaces van codificados: un código con / o .. no arma otra ruta', () 
   assert.equal(grupo(respuesta, 'clientes').resultados[0].href, '/clientes/1-9%2F..%2F..%2Fx');
 });
 
+test('con la regla de las fichas, lo que no tiene ficha se encuentra igual y va sin enlace', () => {
+  const enlace = (cual, clave) => (clave.includes('/') ? null : `/${cual}/${encodeURIComponent(clave)}`);
+  const indice = armarIndiceDeBusqueda({ productos: [{ codigo: 'A/B', nombre: 'Raro' }, { codigo: 'C', nombre: 'Raro dos' }], clientes: [{ rut: '1-9', razon_social: 'Raro' }] }, { enlace });
+  const respuesta = buscar(indice, 'raro');
+  assert.deepEqual(grupo(respuesta, 'productos').resultados.map((r) => r.href), [null, '/productos/C']);
+  assert.equal(grupo(respuesta, 'clientes').resultados[0].href, '/clientes/1-9');
+});
+
 test('datos incompletos o con otra forma no rompen el índice', () => {
   const indice = armarIndiceDeBusqueda({
     clientes: [null, 'texto', 7, { rut: '1-9' }, { razon_social: 'Sin RUT' }, { rut: null, razon_social: null }],

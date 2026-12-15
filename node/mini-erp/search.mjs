@@ -75,25 +75,30 @@ const fechaCorta = (valor) => {
 // 'alias' (un nombre que no se muestra hasta que coincide; entonces pasa al detalle).
 const campo = (donde, valor) => ({ donde, ...normalConMapa(valor) });
 
-function entradaDeContraparte(c, ruta) {
+// La dirección de la ficha de un cliente, un proveedor o un producto, o null si esa clave no tiene ficha.
+// Por omisión, la clave codificada; el ERP le pasa la regla de sus fichas (views/records.mjs, hrefDeFicha),
+// así el buscador no enlaza a una ficha que app.mjs respondería con 404 (un código con / o ..).
+const enlacePorOmision = (cual, clave) => `/${cual}/${encodeURIComponent(clave)}`;
+
+function entradaDeContraparte(c, cual, enlace) {
   const rut = texto(c.rut);
   const documentos = Number.isInteger(c.cantidad_documentos) ? ` · ${cuantos(c.cantidad_documentos, 'documento', 'documentos')}` : '';
   return {
     texto: texto(c.razon_social) || rut,
     detalle: `${rut}${documentos}`,
-    href: `${ruta}/${encodeURIComponent(rut)}`,
+    href: enlace(cual, rut),
     campos: [campo('texto', texto(c.razon_social) || rut), campo('detalle', `${rut}${documentos}`)],
   };
 }
 
-function entradaDeProducto(p) {
+function entradaDeProducto(p, enlace) {
   const nombre = texto(p.nombre);
   const codigo = texto(p.codigo);
   const alias = listaDe(p.alias).map(texto).filter((a) => a && a !== nombre);
   return {
     texto: nombre || codigo,
     detalle: codigo,
-    href: `/productos/${encodeURIComponent(codigo)}`,
+    href: enlace('productos', codigo),
     campos: [campo('texto', nombre || codigo), campo('detalle', codigo), ...alias.map((a) => ({ ...campo('alias', a), alias: a }))],
   };
 }
@@ -120,11 +125,13 @@ const conClave = (valor, clave) => listaDe(valor).filter((item) => item !== null
 
 // El índice: por grupo, cada cosa que se puede encontrar con su texto ya normalizado. Se arma una vez.
 // datos: { clientes, proveedores, productos, ventas, compras }, cada uno la lista de items o el JSON.
-export function armarIndiceDeBusqueda(datos = {}) {
+// enlace: (cual, clave) → la dirección de la ficha, o null si no tiene; sin ficha, el resultado se
+// encuentra igual y va sin enlace.
+export function armarIndiceDeBusqueda(datos = {}, { enlace = enlacePorOmision } = {}) {
   const entradas = {
-    clientes: conClave(datos.clientes, 'rut').map((c) => entradaDeContraparte(c, '/clientes')),
-    proveedores: conClave(datos.proveedores, 'rut').map((c) => entradaDeContraparte(c, '/proveedores')),
-    productos: conClave(datos.productos, 'codigo').map(entradaDeProducto),
+    clientes: conClave(datos.clientes, 'rut').map((c) => entradaDeContraparte(c, 'clientes', enlace)),
+    proveedores: conClave(datos.proveedores, 'rut').map((c) => entradaDeContraparte(c, 'proveedores', enlace)),
+    productos: conClave(datos.productos, 'codigo').map((p) => entradaDeProducto(p, enlace)),
     ventas: masNuevoPrimero(conClave(datos.ventas, 'id')).map((d) => entradaDeDocumento(d, '/ventas', 'receptor')),
     compras: masNuevoPrimero(conClave(datos.compras, 'id')).map((d) => entradaDeDocumento(d, '/compras', 'emisor')),
   };

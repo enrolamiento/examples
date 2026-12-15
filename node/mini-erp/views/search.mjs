@@ -18,11 +18,12 @@ export function conMarca(texto, tramo) {
 }
 
 function grupo(g) {
-  const items = g.resultados.map(
-    (r) => `<li><a class="busqueda-resultado" href="${escapar(r.href)}"><span class="busqueda-texto">${conMarca(r.texto, r.coincidencia)}</span>${
-      r.detalle ? `<span class="secundario">${conMarca(r.detalle, r.coincidenciaDetalle)}</span>` : ''
-    }</a></li>`,
-  );
+  // Un resultado sin ficha (un código con / o ..) se muestra igual, sin enlace: se encontró, pero no
+  // hay página adonde llevarlo.
+  const items = g.resultados.map((r) => {
+    const contenido = `<span class="busqueda-texto">${conMarca(r.texto, r.coincidencia)}</span>${r.detalle ? `<span class="secundario">${conMarca(r.detalle, r.coincidenciaDetalle)}</span>` : ''}`;
+    return r.href ? `<li><a class="busqueda-resultado" href="${escapar(r.href)}">${contenido}</a></li>` : `<li><span class="busqueda-resultado">${contenido}</span></li>`;
+  });
   const total = Number.isInteger(g.total) ? g.total : g.resultados.length;
   const mas =
     total > g.resultados.length

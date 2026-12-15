@@ -18,6 +18,7 @@ import {
   claveDeFicha,
   columnasCsv,
   hojaDeMarca,
+  hrefDeFicha,
   paginaBuscar,
   paginaContrapartes,
   paginaDocumento,
@@ -71,7 +72,8 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
   const CSP = cspDe(config);
   // La única puerta de las pantallas a los datos: el tablero, los conteos del menú, las listas (filtra,
   // ordena, pagina), las fichas, el documento y el buscador. Arma su índice una vez por juego de datos.
-  const consultas = crearConsultas(almacen);
+  // El buscador enlaza cada resultado con la misma regla de las fichas que se sirven abajo.
+  const consultas = crearConsultas(almacen, { enlaceDeFicha: hrefDeFicha });
 
   const html = (respuesta, status, contenido) =>
     respuesta

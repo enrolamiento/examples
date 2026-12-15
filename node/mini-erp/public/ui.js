@@ -165,7 +165,10 @@
         }
         if (alguna) lista.append(caja);
       });
-      if (opciones.length === 0) {
+      // Sin nada que abrir y sin nada que calzó. Si calzó algo sin ficha (no se enlaza), la página de
+      // resultados lo muestra: se ofrece «Ver todos».
+      const total = Number.isInteger(datos?.total) ? datos.total : opciones.length;
+      if (opciones.length === 0 && total === 0) {
         estado.textContent = `Nada con «${q}». Busca por nombre, RUT con o sin puntos, folio o producto.`;
         return;
       }
@@ -174,7 +177,6 @@
       opciones.push(todos);
       lista.append(todos);
       campo.setAttribute('aria-expanded', 'true');
-      const total = Number.isInteger(datos?.total) ? datos.total : opciones.length - 1;
       estado.textContent = `${total === 1 ? '1 resultado' : `${total} resultados`}. Flechas para elegir y Enter para abrir.`;
       activar(0);
     }

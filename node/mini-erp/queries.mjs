@@ -194,7 +194,9 @@ function armarIndice(leer, { catalogo: modoDelCatalogo }) {
 //   hoy       'AAAA-MM-DD', o una función que lo devuelve; por omisión, la fecha de esta máquina
 //   catalogo  'normalizado' o 'sin_normalizar', si quien llama lo sabe por el aviso (`respaldo.catalogo`);
 //             sin él, se decide mirando productos.json (analytics.catalogoDe)
-export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
+//   enlaceDeFicha  (cual, clave) → la dirección de una ficha o null, para los resultados del buscador;
+//             app.mjs pasa la de sus fichas (search.mjs tiene una por omisión)
+export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeFicha = undefined } = {}) {
   const hoyDe = () => (typeof hoy === 'function' ? hoy() : (hoy ?? hoyLocal()));
   let guardado = null;
 
@@ -386,7 +388,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
       productos: i.productos.filas,
       ventas: i.libros.ventas.documentos,
       compras: i.libros.compras.documentos,
-    });
+    }, { enlace: enlaceDeFicha });
     return buscarEnIndice(i.busqueda, q, { tope });
   }
 

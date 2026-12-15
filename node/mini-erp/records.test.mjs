@@ -282,6 +282,19 @@ test('un código de producto con comillas, HTML o espacios tiene su ficha y sale
   for (const codigo of codigos.slice(0, 3)) assert.ok(hrefs(inicio).includes(hrefDeFicha('productos', codigo)), codigo);
   assert.ok(!hrefs(inicio).some((h) => h.startsWith('/productos/A')));
   assert.ok(inicio.includes('Artículo 3'));
+
+  // El buscador también: encuentra el de /, sin enlace, y todo lo que enlaza abre (ningún 404).
+  const json = await (await fetch(`${sitio.url}/buscar?q=${encodeURIComponent('artículo')}&formato=json`)).json();
+  const productos = json.grupos.find((g) => g.grupo === 'productos').resultados;
+  assert.equal(productos.length, 4);
+  assert.equal(productos.find((r) => r.texto === 'Artículo 3').href, null);
+  for (const r of json.grupos.flatMap((g) => g.resultados).filter((r) => r.href !== null)) {
+    assert.equal((await fetch(`${sitio.url}${r.href}`)).status, 200, r.href);
+  }
+  const buscar = await pagina(`/buscar?q=${encodeURIComponent('artículo')}`, sitio);
+  assert.ok(buscar.replace(/<\/?mark>/g, '').includes('Artículo 3'));
+  assert.ok(!hrefs(buscar).some((h) => h.startsWith('/productos/A')));
+  for (const href of hrefs(buscar).filter((h) => h.startsWith('/productos/'))) assert.equal((await fetch(`${sitio.url}${href}`)).status, 200, href);
 });
 
 test('las listas enlazan cada contraparte y cada producto a su ficha', async () => {

@@ -356,6 +356,18 @@ test('con una búsqueda en camino, Enter envía el formulario en vez de abrir un
   assert.equal(formulario.getAttribute('method'), 'get');
 });
 
+test('si lo que calzó no tiene enlace, no dice «Nada»: ofrece la página con los resultados', async () => {
+  const { documento, tiempo, pedidos } = correr(conBuscador);
+  tecla(documento.body, '/');
+  escribir(documento, 'tubo');
+  tiempo.avanzar(120);
+  await vuelta();
+  pedidos[0].responder({ q: 'tubo', total: 1, grupos: [{ titulo: 'Productos', resultados: [{ texto: 'Tubo 1/2', detalle: 'TUB-1/2', href: null }] }] });
+  await vuelta();
+  assert.deepEqual(opcionesDe(documento).map((o) => o.getAttribute('href')), ['/buscar?q=tubo']);
+  assert.doesNotMatch(documento.querySelector('.buscador-dialogo-estado').textContent, /Nada/);
+});
+
 test('sin resultados, vacío, o con el servidor caído, lo dice y no lanza', async () => {
   const { documento, tiempo, pedidos } = correr(conBuscador);
   tecla(documento.body, '/');
