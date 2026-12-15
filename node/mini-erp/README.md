@@ -350,7 +350,7 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 
 | Ruta | Qué muestra |
 |---|---|
-| `/` | El inicio. Sin datos, la invitación a traer la empresa y «Cómo funciona». Mientras espera el aviso o importa, qué falta y dónde seguirlo; si la importación falló, el motivo y qué hacer. Con datos, el tablero: ventas, compras, IVA débito menos crédito y lo vendido a crédito; las ventas por mes, los mejores clientes, lo que más vende, el catálogo y lo que trajo el respaldo |
+| `/` | El inicio. Sin datos, la invitación a traer la empresa y «Cómo funciona». Mientras espera el aviso o importa, qué falta y dónde seguirlo; si la importación falló, el motivo y qué hacer. Con datos, el tablero de la empresa: su giro y comuna; ventas, compras, IVA débito menos crédito y lo vendido a crédito; las ventas por mes, los mejores clientes, lo que más vende y los mejores proveedores |
 | `/?anio=2025` | Las cifras de un año. El selector de año aparece solo con más de un año de historia, y un año sin documentos se ignora |
 | `/?llego=1` | El tablero con el cartel «Llegó tu empresa», que se cierra con un enlace. El recorrido va acá al llegar el aviso. Solo con `llego=1` exacto y el aviso en «listo»: otro valor, o un aviso que espera, importa o falló, muestra el inicio de siempre. Sin datos, el estado que corresponde |
 | `/ventas`, `/compras` | Los libros, de a 50 por página. Se filtran por tipo de documento, contraparte y mes, se ordenan por columna, y al pie va el total de lo filtrado, no solo de la página |
@@ -397,17 +397,20 @@ escritas y el formulario de borrar envía.
 
 ### Lo que las cifras dicen, y lo que no
 
-Las cifras salen solo del respaldo, y no afirman lo que el respaldo no sabe:
+Las cifras salen solo del respaldo, pero el tablero habla de la empresa, como lo haría su ERP: de dónde
+vinieron los datos no es del tablero. Y no afirman lo que los documentos no dicen:
 
 - **Son montos con IVA, solo en pesos.** Las notas de crédito (61 y 112) restan. Un documento en otra moneda,
-  una guía de despacho (52), una factura de compra (46) o un tipo que el ERP no conoce no entra en la suma: se
-  cuenta aparte, en «Fuera de las cifras», y en las listas y las fichas dice «No entra en el total».
-- **Cada cifra dice de qué período es.** Por omisión, los últimos 12 meses con datos.
+  una guía de despacho (52), una factura de compra (46) o un tipo que el ERP no conoce no entra en la suma; en
+  las listas y las fichas dice «No entra en el total».
+- **El período se dice una vez**, arriba de las cifras, con la regla de la suma. Por omisión, los últimos 12
+  meses con datos.
 - **No hay «pagado» ni «por cobrar».** El respaldo trae la forma de pago y el vencimiento, no los pagos: el
-  tablero dice «Vendido a crédito» y el documento, «el respaldo no dice si se pagó».
+  tablero dice «Vendido a crédito» (las facturas a crédito, menos las notas de crédito que las corrigen,
+  aunque la nota no traiga forma de pago) y el documento muestra su vencimiento, sin decir si se pagó.
 - **Si el respaldo trae `faltantes.json`**, el inicio dice cuántos documentos faltan y cuáles, y que las cifras
   no los incluyen.
-- **Si el catálogo llegó sin normalizar**, el bloque «Catálogo ordenado solo» no aparece.
+- **Los nombres de un mismo producto** que trae el catálogo se ven en su ficha, en «También aparece como».
 - **«Lo compras a… y lo vendes a…»** compara solo las líneas de una compra cuyo nombre calza exacto con un
   producto del catálogo, y en pesos de los dos lados.
 

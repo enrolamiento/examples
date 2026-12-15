@@ -10,8 +10,8 @@ import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from 
 import { hrefDeFicha } from './records.mjs';
 
 export const LIBROS = {
-  ventas: { titulo: 'Ventas', ruta: '/ventas', contraparte: 'receptor', rotulo: 'Cliente', verbo: 'emitidos', vacia: 'El respaldo no trae ventas.', fichas: '/clientes' },
-  compras: { titulo: 'Compras', ruta: '/compras', contraparte: 'emisor', rotulo: 'Proveedor', verbo: 'recibidos', vacia: 'El respaldo no trae compras.', fichas: '/proveedores' },
+  ventas: { titulo: 'Ventas', ruta: '/ventas', contraparte: 'receptor', rotulo: 'Cliente', verbo: 'emitidos', vacia: 'Todavía no hay ventas.', fichas: '/clientes' },
+  compras: { titulo: 'Compras', ruta: '/compras', contraparte: 'emisor', rotulo: 'Proveedor', verbo: 'recibidos', vacia: 'Todavía no hay compras.', fichas: '/proveedores' },
 };
 
 export const nombreDelTipo = (d) => d.tipo_dte_nombre || `Documento tipo ${d.tipo_dte}`;
@@ -296,8 +296,8 @@ ${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: filtr
 // --- Clientes y proveedores -------------------------------------------------------------------------
 
 const CONTRAPARTES = {
-  clientes: { titulo: 'Clientes', ruta: '/clientes', singular: 'cliente', plural: 'clientes', vacia: 'El respaldo no trae clientes.' },
-  proveedores: { titulo: 'Proveedores', ruta: '/proveedores', singular: 'proveedor', plural: 'proveedores', vacia: 'El respaldo no trae proveedores.' },
+  clientes: { titulo: 'Clientes', ruta: '/clientes', singular: 'cliente', plural: 'clientes', vacia: 'Todavía no hay clientes.' },
+  proveedores: { titulo: 'Proveedores', ruta: '/proveedores', singular: 'proveedor', plural: 'proveedores', vacia: 'Todavía no hay proveedores.' },
 };
 
 // Clientes o proveedores. El monto resta las notas de crédito y suma solo documentos en pesos.
@@ -386,7 +386,7 @@ export function paginaProductos(config, lista, { conteos = null } = {}) {
     conteos,
     cuerpo: `${encabezadoDeLaLista('Productos', resumen, ruta, estado)}${tiposHtml}
         <section class="lista-cuerpo" aria-label="Productos">
-${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: activo ? 'Ningún producto con este filtro.' : 'El respaldo no trae productos.' })}${paginacion(ruta, lista, estado, 'productos')}
+${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: activo ? 'Ningún producto con este filtro.' : 'Todavía no hay productos.' })}${paginacion(ruta, lista, estado, 'productos')}
         </section>`,
   });
 }

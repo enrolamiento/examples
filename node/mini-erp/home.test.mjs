@@ -1,6 +1,6 @@
 // El inicio en cada uno de sus estados, por HTTP y con el ERP entero (testing/site.mjs): vacío, esperando,
 // importando, error y con datos, fijando el estado del almacén. Y lo que va con él: el cartel de llegada,
-// el período con su selector de año, lo que no entra en las cifras, «Borrar los datos» sin JavaScript y
+// el período con su selector de año, que el tablero no habla de la importación, «Borrar los datos» sin JavaScript y
 // los conteos del menú en toda página con datos.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -109,8 +109,12 @@ test('con datos: la empresa, las cuatro cifras del ejemplo con su período y su 
   assert.equal(textoDe(pagina.html, 'h1'), 'Ferretería El Faro SpA');
   assert.equal(textoDe(pagina.html, 'title'), 'Inicio · Andes ERP');
   assert.match(pagina.texto, /RUT 11111111-1/);
-  // El período, dicho arriba y en cada cifra.
+  // Debajo del nombre, el giro y la comuna, como en cualquier ERP; nada de dónde vinieron los datos.
+  assert.equal(sinEntidades(/<p class="entrada">([^<]*)<\/p>/.exec(pagina.html)?.[1] ?? ''), 'Venta al por menor de artículos de ferretería · Valparaíso');
+  assert.doesNotMatch(pagina.texto, /respaldo/i);
+  // El período, dicho una vez arriba, con la regla de la suma.
   assert.match(pagina.texto, /Últimos 12 meses con datos: noviembre de 2025 a octubre de 2026 · 30 documentos · Montos con IVA, solo en pesos; las notas de crédito restan\./);
+  assert.equal((pagina.texto.match(/noviembre de 2025 a octubre de 2026/g) ?? []).length, 1, 'el período no se repite en cada tarjeta');
   const cifras = [...pagina.html.matchAll(/<li class="tarjeta inicio-cifra">([\s\S]*?)<\/li>/g)].map(([, c]) => ({
     titulo: textoDe(c, 'h2'),
     valor: /<p class="cifra">([^<]*)<\/p>/.exec(c)[1],
@@ -122,20 +126,17 @@ test('con datos: la empresa, las cuatro cifras del ejemplo con su período y su 
       ['Ventas', '$2.185.049'],
       ['Compras', '$3.770.944'],
       ['IVA débito menos crédito', '-$236.445'],
-      ['Vendido a crédito', '$1.757.029'],
+      ['Vendido a crédito', '$1.695.268'],
     ],
   );
-  for (const c of cifras) assert.match(c.regla, /^De noviembre de 2025 a octubre de 2026\. /, c.titulo);
   assert.match(cifras[2].regla, /Débito \$336\.899 · crédito \$573\.344/);
-  assert.match(cifras[3].regla, /El respaldo no dice si se pagó\./);
+  assert.equal(cifras[3].regla, 'Facturas con forma de pago crédito, menos sus notas de crédito.');
   // A la empresa se le habla de tú, también en la regla de las compras.
-  assert.match(cifras[1].regla, /Lo que te facturaron tus proveedores, menos las notas de crédito\./);
-  // Nada de lo que el respaldo no sabe.
+  assert.equal(cifras[1].regla, 'Lo que te facturaron tus proveedores, menos las notas de crédito.');
+  // Nada que los documentos no digan.
   assert.doesNotMatch(pagina.texto, /pagado|por cobrar|utilidad/i);
-  // Lo que trajo el respaldo sigue enlazando a cada lista.
-  for (const [ruta, n] of [['/productos', 12], ['/clientes', 5], ['/proveedores', 4], ['/ventas', 20], ['/compras', 10]]) {
-    assert.match(pagina.html, new RegExp(`<a class="cifra" href="${ruta}">\\s*<span class="cifra-numero">${n}</span>`), ruta);
-  }
+  // Ni los conteos de la importación: el menú ya dice cuántos hay de cada cosa.
+  assert.doesNotMatch(pagina.html, /inicio-respaldo|Lo que trajo/);
 });
 
 test('con datos: ventas por mes en un gráfico descrito, y los mismos números en una tabla', async () => {
@@ -157,18 +158,24 @@ test('con datos: los mejores clientes y lo más vendido, en orden y enlazados a 
   assert.deepEqual(filas(bloque('clientes-titulo'))[0], ['/clientes/22222222-2', 'Constructora Los Robles SpA', '$1.031.004']);
   assert.equal(filas(bloque('clientes-titulo')).length, 5);
   assert.deepEqual(filas(bloque('productos-titulo'))[0], ['/productos/PRD-008', 'Cemento 25 kg', '$740.600']);
-  assert.match(bloque('clientes-titulo'), /De noviembre de 2025 a octubre de 2026, por monto vendido, neto de notas de crédito\./);
+  assert.match(bloque('clientes-titulo'), /Por monto vendido, neto de notas de crédito\./);
+  // Los mejores proveedores, al lado de lo que más vende, cada uno a su ficha.
+  const proveedores = filas(bloque('proveedores-titulo'));
+  assert.equal(proveedores.length, 4);
+  assert.ok(proveedores.every(([href]) => href.startsWith('/proveedores/')));
+  const montos = proveedores.map(([, , m]) => Number(m.replace(/[$.]/g, '')));
+  assert.deepEqual(montos, [...montos].sort((a, b) => b - a), 'del que más se le compró al que menos');
+  assert.equal(montos.reduce((a, b) => a + b, 0), 3_770_944, 'suman las compras del período');
   // La barra de cada uno es decorativa: el monto está escrito.
   for (const svg of etiquetas(bloque('clientes-titulo'), 'svg')) assert.equal(svg['aria-hidden'], 'true');
 });
 
-test('el catálogo ordenado se muestra si llegó normalizado, y no si llegó sin normalizar', async () => {
-  const ejemplo = await pedir(await sitioCon({ zip: EJEMPLO }));
-  assert.match(ejemplo.texto, /Catálogo ordenado solo/);
-  assert.match(ejemplo.texto, /Quedaron 12 productos/);
-  const sinNormalizar = await pedir(await sitioCon({ zip: respaldoDe('catalogo_sin_normalizar') }));
-  comoPagina(sinNormalizar);
-  assert.doesNotMatch(sinNormalizar.texto, /Catálogo ordenado/);
+test('el tablero no habla de la importación: ni del catálogo unido ni de lo que no suma', async () => {
+  for (const caso of [EJEMPLO, respaldoDe('catalogo_sin_normalizar'), respaldoDe('con_guias'), respaldoDe('varias_monedas'), respaldoDe('tipo_desconocido')]) {
+    const pagina = await pedir(await sitioCon({ zip: caso }));
+    comoPagina(pagina);
+    assert.doesNotMatch(pagina.texto, /Catálogo ordenado|Fuera de las cifras|no suman?\b|no entran? en las cifras/);
+  }
 });
 
 test('los documentos que faltan se dicen arriba de las cifras, con el detalle a un clic', async () => {
@@ -186,21 +193,13 @@ test('los documentos que faltan se dicen arriba de las cifras, con el detalle a 
   assert.doesNotMatch((await pedir(await sitioCon({ zip: EJEMPLO }))).html, /inicio-faltantes/);
 });
 
-test('otras monedas, guías y tipos desconocidos no suman, y se cuentan aparte', async () => {
+test('otras monedas, guías y tipos desconocidos no entran en las cifras', async () => {
   const monedas = await pedir(await sitioCon({ zip: respaldoDe('varias_monedas') }));
   comoPagina(monedas);
-  assert.match(monedas.texto, /2 documentos en USD \(USD 1\.200\) no entran en las cifras: solo se suman pesos\./);
-  // La venta en pesos: 10 × 5.290 con IVA.
+  // La venta en pesos: 10 × 5.290 con IVA. Las de USD no suman.
   assert.match(monedas.html, /<h2 class="tarjeta-titulo">Ventas<\/h2>\s*<p class="cifra">\$62\.951<\/p>/);
-
-  const guias = await pedir(await sitioCon({ zip: respaldoDe('con_guias') }));
-  assert.match(guias.texto, /1 documento de tipo Guía de Despacho Electrónica no suma: no se cuenta como venta ni como compra\./);
-
   const desconocido = await pedir(await sitioCon({ zip: respaldoDe('tipo_desconocido') }));
-  assert.match(desconocido.texto, /1 documento de tipo 999, que no se conoce, no suma/);
   assert.match(desconocido.html, /<h2 class="tarjeta-titulo">Ventas<\/h2>\s*<p class="cifra">\$0<\/p>/);
-
-  assert.doesNotMatch((await pedir(await sitioCon({ zip: EJEMPLO }))).html, /inicio-fuera/);
 });
 
 test('un respaldo sin ventas ni compras: cifras en cero, un gráfico sin barras altas y sin primeros', async () => {

@@ -258,7 +258,7 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
               ? `<dl class="datos">
               ${contacto.map(([clave, valor]) => `<div><dt>${escapar(clave)}</dt><dd>${escapar(valor)}</dd></div>`).join('\n              ')}
             </dl>`
-              : '<p class="tenue">El respaldo no trae datos de contacto.</p>'}
+              : '<p class="tenue">Sin datos de contacto.</p>'}
           </section>
         </div>
         <section class="tarjeta seccion" id="documentos" aria-labelledby="ficha-documentos">
@@ -296,10 +296,9 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
   const alias = ficha.alias ?? [];
   const otrosNombresHtml = alias.length
     ? `<section class="tarjeta seccion" aria-labelledby="ficha-alias">
-            <h2 class="tarjeta-titulo" id="ficha-alias">Cómo aparece en los documentos</h2>
-            ${ficha.catalogo?.normalizado ? `<p class="tenue">El catálogo del respaldo unió estos nombres en un solo producto.</p>` : ''}
+            <h2 class="tarjeta-titulo" id="ficha-alias">También aparece como</h2>
             <ul class="ficha-alias">
-              ${[nombre, ...alias].map((a) => `<li>${escapar(a)}</li>`).join('\n              ')}
+              ${alias.map((a) => `<li>${escapar(a)}</li>`).join('\n              ')}
             </ul>
           </section>`
     : '';

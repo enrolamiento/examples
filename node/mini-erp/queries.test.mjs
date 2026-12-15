@@ -48,11 +48,12 @@ probarContrato('JSON', async (zip) => {
 test('el resumen del respaldo de ejemplo: las cifras, el período y lo que no entra', async () => {
   const consultas = crearConsultas(await almacenCon(EJEMPLO), { hoy: '2026-12-14' });
   const resumen = consultas.resumen();
-  assert.deepEqual(resumen.empresa, { rut: '11111111-1', razon_social: 'Ferretería El Faro SpA' });
+  // El giro y la comuna salen de la venta más nueva: el encabezado del inicio los muestra.
+  assert.deepEqual(resumen.empresa, { rut: '11111111-1', razon_social: 'Ferretería El Faro SpA', giro: 'Venta al por menor de artículos de ferretería', comuna: 'Valparaíso' });
   assert.equal(resumen.estado.fase, 'listo');
   assert.deepEqual(resumen.conteos, { ventas: 20, compras: 10, clientes: 5, proveedores: 4, productos: 12 });
   assert.deepEqual(resumen.periodo, { desde: '2025-11', hasta: '2026-10', anios: [2026], anio: null });
-  assert.deepEqual(resumen.cifras, { ventas: 2_185_049, compras: 3_770_944, ivaDebito: 336_899, ivaCredito: 573_344, aCredito: 1_757_029, documentos: 30 });
+  assert.deepEqual(resumen.cifras, { ventas: 2_185_049, compras: 3_770_944, ivaDebito: 336_899, ivaCredito: 573_344, aCredito: 1_695_268, documentos: 30 });
   assert.equal(resumen.porMes.length, 12);
   assert.deepEqual(resumen.mejoresClientes.map((c) => c.razon_social), [
     'Constructora Los Robles SpA',
@@ -257,7 +258,7 @@ test('con datos a medias: sin folio, sin tipo, sin fechas, sin detalle, sin maes
   const almacen = { leer: (nombre) => json[nombre] ?? null, estado: () => ({ fase: 'listo' }) };
   const consultas = crearConsultas(almacen, { hoy: '2026-12-14' });
   const resumen = consultas.resumen();
-  assert.deepEqual(resumen.empresa, { rut: null, razon_social: null });
+  assert.deepEqual(resumen.empresa, { rut: null, razon_social: null, giro: null, comuna: null });
   assert.equal(resumen.cifras.compras, 700);
   assert.deepEqual(resumen.conteos, { ventas: 0, compras: 5, clientes: 0, proveedores: 5, productos: 2 });
 
