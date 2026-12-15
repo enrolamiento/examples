@@ -21,16 +21,25 @@ export function hojaDeMarca(marca) {
   return `:root {\n  --marca: ${marca.color};\n  --marca-texto: ${marca.textoSobreColor};\n}\n`;
 }
 
+// El menú, en grupos como el prototipo. `conteo` es la clave de `conteos` que se muestra al lado, si viene.
 const SECCIONES = [
   { ruta: '/', nombre: 'Inicio' },
-  { grupo: 'Datos de la empresa' },
-  { ruta: '/productos', nombre: 'Productos' },
-  { ruta: '/clientes', nombre: 'Clientes' },
-  { ruta: '/proveedores', nombre: 'Proveedores' },
-  { ruta: '/ventas', nombre: 'Ventas' },
-  { ruta: '/compras', nombre: 'Compras' },
-  { grupo: 'Portabilidad' },
-  { ruta: '/recorrido', nombre: 'Traer empresa' },
+  {
+    grupo: 'Maestros',
+    secciones: [
+      { ruta: '/productos', nombre: 'Productos', conteo: 'productos' },
+      { ruta: '/clientes', nombre: 'Clientes', conteo: 'clientes' },
+      { ruta: '/proveedores', nombre: 'Proveedores', conteo: 'proveedores' },
+    ],
+  },
+  {
+    grupo: 'Libros',
+    secciones: [
+      { ruta: '/ventas', nombre: 'Ventas', conteo: 'ventas' },
+      { ruta: '/compras', nombre: 'Compras', conteo: 'compras' },
+    ],
+  },
+  { grupo: 'Portabilidad', secciones: [{ ruta: '/recorrido', nombre: 'Traer empresa' }] },
 ];
 
 // Montos y fechas como se leen en Chile. Devuelven texto: se escapan al interpolar, como todo.
@@ -57,13 +66,51 @@ export function fecha(valor) {
   if (partes) return `${partes[3]}-${partes[2]}-${partes[1]}`;
   return valor ? String(valor) : '—';
 }
-export function pagina(config, { titulo, actual, cuerpo, scripts = [] }) {
+
+// Un enlace del menú. Con `conteos`, al lado va cuántos hay; para un lector de pantalla se lee
+// «Ventas, 20».
+function enlaceDelMenu(seccion, actual, conteos) {
+  const cuenta = seccion.conteo && typeof conteos?.[seccion.conteo] === 'number'
+    ? `<span class="menu-cuenta"><span class="solo-lectores">, </span>${escapar(numero(conteos[seccion.conteo]))}</span>`
+    : '';
+  return `<li><a href="${escapar(seccion.ruta)}"${seccion.ruta === actual ? ' aria-current="page"' : ''}><span>${escapar(seccion.nombre)}</span>${cuenta}</a></li>`;
+}
+
+function menuDe(actual, conteos) {
+  return SECCIONES.map((s, i) => {
+    if (!s.grupo) return enlaceDelMenu(s, actual, conteos);
+    const id = `menu-grupo-${i}`;
+    return `<li class="menu-seccion">
+              <span class="menu-grupo" id="${escapar(id)}">${escapar(s.grupo)}</span>
+              <ul class="menu" aria-labelledby="${escapar(id)}">
+                ${s.secciones.map((sub) => enlaceDelMenu(sub, actual, conteos)).join('\n                ')}
+              </ul>
+            </li>`;
+  }).join('\n            ');
+}
+
+// Las migas: [{ texto, href? }]. La última, sin enlace, es la página en que se está.
+function migasDe(migas) {
+  if (!Array.isArray(migas) || migas.length === 0) return '';
+  const items = migas.map((m) =>
+    m.href ? `<li><a href="${escapar(m.href)}">${escapar(m.texto)}</a></li>` : `<li aria-current="page">${escapar(m.texto)}</li>`,
+  );
+  return `        <nav class="migas" aria-label="Ruta">
+          <ol>
+            ${items.join('\n            ')}
+          </ol>
+        </nav>
+`;
+}
+
+// El marco de toda página: el menú, el buscador del encabezado y el contenido.
+//   conteos: { ventas, compras, clientes, proveedores, productos } o null; el menú los muestra si vienen.
+//   migas: [{ texto, href? }] o null. scripts: rutas de /public/… u otro script permitido por la CSP.
+//
+// Sin JavaScript todo funciona: el buscador es un formulario GET a /buscar, y el menú del teléfono se
+// pliega con <details>. ui.js (con defer) solo los mejora.
+export function pagina(config, { titulo, actual, cuerpo, scripts = [], conteos = null, migas = null }) {
   const { marca } = config;
-  const menu = SECCIONES.map((s) =>
-    s.grupo
-      ? `<li class="menu-grupo">${escapar(s.grupo)}</li>`
-      : `<li><a href="${escapar(s.ruta)}"${s.ruta === actual ? ' aria-current="page"' : ''}>${escapar(s.nombre)}</a></li>`,
-  ).join('\n          ');
   return `<!doctype html>
 <html lang="es">
   <head>
@@ -72,24 +119,44 @@ export function pagina(config, { titulo, actual, cuerpo, scripts = [] }) {
     <title>${escapar(titulo)} · ${escapar(marca.nombre)}</title>
     <link rel="stylesheet" href="/public/app.css">
     <link rel="stylesheet" href="/marca.css">
+    <script src="/public/ui.js" defer></script>
   </head>
   <body data-marca-nombre="${escapar(marca.nombre)}" data-marca-color="${escapar(marca.color)}">
+    <a class="saltar" href="#contenido">Saltar al contenido</a>
     <div class="marco">
       <aside class="lateral">
-        <a class="marca" href="/">
-          <span class="marca-sello" aria-hidden="true">${escapar(Array.from(marca.nombre)[0].toUpperCase())}</span>
-          <span class="marca-nombre">${escapar(marca.nombre)}</span>
-        </a>
-        <nav aria-label="Secciones">
+        <div class="lateral-cabeza">
+          <a class="marca" href="/">
+            <span class="marca-sello" aria-hidden="true">${escapar(Array.from(marca.nombre)[0].toUpperCase())}</span>
+            <span class="marca-nombre">${escapar(marca.nombre)}</span>
+          </a>
+          <details class="menu-plegable">
+            <summary>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+              <span>Menú</span>
+            </summary>
+          </details>
+        </div>
+        <nav class="navegacion" aria-label="Secciones">
           <ul class="menu">
-          ${menu}
+            ${menuDe(actual, conteos)}
           </ul>
         </nav>
         <p class="lateral-pie"><span class="insignia">${config.modo === 'real' ? 'Modo real' : 'Modo prueba'}</span> Ejemplo de integración</p>
       </aside>
-      <main class="contenido">
-${cuerpo}
-      </main>
+      <div class="columna">
+        <header class="barra">
+          <form class="buscador" role="search" action="/buscar" method="get" data-buscador>
+            <label class="solo-lectores" for="q">Buscar</label>
+            <svg class="buscador-icono" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+            <input id="q" name="q" type="search" placeholder="Busca un cliente, un RUT, un folio o un producto" autocomplete="off" enterkeyhint="search">
+            <kbd aria-hidden="true">⌘K</kbd>
+          </form>
+        </header>
+        <main id="contenido" class="contenido" tabindex="-1">
+${migasDe(migas)}${cuerpo}
+        </main>
+      </div>
     </div>
 ${scripts.map((src) => `    <script src="${escapar(src)}"></script>`).join('\n')}
   </body>
@@ -97,13 +164,14 @@ ${scripts.map((src) => `    <script src="${escapar(src)}"></script>`).join('\n')
 `;
 }
 
-// La tabla de una lista. `columnas`: [{ titulo, numerica }]; `filas`: el HTML de cada <tr>.
+// La tabla de una lista. `columnas`: [{ titulo, numerica }]; `filas`: el HTML de cada <tr>. La caja
+// se desplaza sola (a lo ancho en un teléfono, a lo alto con el encabezado fijo): la página no se corre.
 export function tabla(columnas, filas, vacia) {
   if (filas.length === 0) return `        <p class="tarjeta tabla-vacia">${escapar(vacia)}</p>`;
   const encabezados = columnas
     .map((c) => `<th scope="col"${c.numerica ? ' class="num"' : ''}>${escapar(c.titulo)}</th>`)
     .join('');
-  return `        <div class="tarjeta tabla-marco">
+  return `        <div class="tarjeta tabla-caja">
           <table class="tabla">
             <thead><tr>${encabezados}</tr></thead>
             <tbody>

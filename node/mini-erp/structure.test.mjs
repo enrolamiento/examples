@@ -24,11 +24,66 @@ test('G1: ninguna vista escribe un estilo, un script sin src ni un manejador en 
   }
 });
 
-test('G2: la hoja de estilos no trae nada de otro sitio, y lo que se mueve respeta a quien pidió menos movimiento', async () => {
+// Los bloques `@layer movimiento { … }` de una hoja, y la hoja sin ellos. Cuenta llaves sobre el CSS sin
+// comentarios: un comentario puede nombrar una animación para explicarla.
+function capasDeMovimiento(css) {
+  const limpio = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const bloques = [];
+  let resto = '';
+  let desde = 0;
+  for (const encontrado of limpio.matchAll(/@layer\s+movimiento\s*\{/g)) {
+    if (encontrado.index < desde) continue;
+    let nivel = 1;
+    let i = encontrado.index + encontrado[0].length;
+    for (; i < limpio.length && nivel > 0; i++) nivel += limpio[i] === '{' ? 1 : limpio[i] === '}' ? -1 : 0;
+    resto += limpio.slice(desde, encontrado.index);
+    bloques.push(limpio.slice(encontrado.index, i));
+    desde = i;
+  }
+  return { bloques, resto: resto + limpio.slice(desde) };
+}
+
+// Lo que mueve algo: una propiedad animation o transition (no view-transition-name), un @keyframes o
+// el @view-transition del cambio de página.
+const MOVIMIENTO = /(?<![-\w])(?:animation|transition)(?:-[a-z-]+)?\s*:|@keyframes\b|@view-transition\b/i;
+const REDUCIDO = /@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)/;
+
+test('G2: la hoja de estilos no trae nada de otro sitio', async () => {
   const css = await leer('public/app.css');
   assert.doesNotMatch(css, /@import/i, 'un @import');
   assert.doesNotMatch(css, /url\(/i, 'un url(): la política de seguridad solo deja lo del propio origen');
-  if (/\banimation\s*:/.test(css)) assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/, 'hay animaciones y falta prefers-reduced-motion');
+});
+
+test('G2: las capas se declaran una vez, arriba, en el orden del plan', async () => {
+  const css = (await leer('public/app.css')).replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  assert.match(css, /^@layer base, layout, componentes, pantallas, movimiento;/);
+  assert.equal([...css.matchAll(/@layer\s+[\w-]+\s*(?:,\s*[\w-]+\s*)+;/g)].length, 1, 'el orden de las capas se declara una sola vez');
+  // Nada fuera de una capa: una regla suelta le ganaría a todas sin que se note.
+  let nivel = 0;
+  for (const trozo of css.split(/([{}])/)) {
+    if (trozo === '{') nivel++;
+    else if (trozo === '}') nivel--;
+    else if (nivel === 0) assert.match(trozo.trim(), /^(?:@layer\s+[\w-]+(?:\s*,\s*[\w-]+)*\s*;?)?\s*(?:@layer\s+[\w-]+)?$/, `una regla fuera de una capa: ${trozo.trim().slice(0, 60)}`);
+  }
+});
+
+test('G2: toda animación y transición vive en @layer movimiento, y cada bloque se apaga con prefers-reduced-motion', async () => {
+  const { bloques, resto } = capasDeMovimiento(await leer('public/app.css'));
+  assert.ok(bloques.length > 0, 'no hay @layer movimiento');
+  assert.doesNotMatch(resto, MOVIMIENTO, `algo se mueve fuera de @layer movimiento: ${MOVIMIENTO.exec(resto)?.[0]}`);
+  for (const bloque of bloques) {
+    if (MOVIMIENTO.test(bloque)) assert.match(bloque, REDUCIDO, `un @layer movimiento sin su prefers-reduced-motion: ${bloque.slice(0, 80)}`);
+  }
+});
+
+test('G2: la guarda del movimiento ve lo que está fuera de lugar', () => {
+  const malo = capasDeMovimiento('@layer pantallas { .a { transition: opacity 1s; } } @layer movimiento { .b { animation: x 1s; } }');
+  assert.match(malo.resto, MOVIMIENTO);
+  assert.doesNotMatch(malo.bloques[0], REDUCIDO);
+  const bueno = capasDeMovimiento('/* transition: no */ @layer layout { .m { view-transition-name: menu; } } @layer movimiento { .b { transition: transform 1s; } @media (prefers-reduced-motion: reduce) { * { transition: none; } } }');
+  assert.doesNotMatch(bueno.resto, MOVIMIENTO);
+  assert.match(bueno.bloques[0], REDUCIDO);
+  assert.match(capasDeMovimiento('@keyframes x { from { opacity: 0 } }').resto, MOVIMIENTO);
 });
 
 test('G3: lo que se sirve de public/ es una lista cerrada, y son los archivos que hay', async () => {

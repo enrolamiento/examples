@@ -106,12 +106,13 @@ export function enLinea(html) {
 // Parte de `desde` y sigue cada enlace, cada formulario GET y cada recurso (hoja de estilo, script, marco
 // e imagen) del mismo origen, sin ejecutar JavaScript: lo que ve un navegador con JavaScript apagado.
 // Devuelve un Map de ruta → { status, tipo, cabeceras, html (si es una página), desde (quién la enlaza) }.
-export async function rastrear(origen, { desde = ['/'], tope = 2000 } = {}) {
+// `omitir`: rutas (sin la query) que no se piden, porque todavía no existen; quien llama dice por qué.
+export async function rastrear(origen, { desde = ['/'], tope = 2000, omitir = [] } = {}) {
   const vistas = new Map();
   const cola = desde.map((ruta) => [ruta, null]);
   while (cola.length > 0) {
     const [ruta, quien] = cola.shift();
-    if (vistas.has(ruta)) continue;
+    if (vistas.has(ruta) || omitir.includes(ruta.split('?')[0])) continue;
     if (vistas.size >= tope) throw new Error(`El rastreo pasó de ${tope} páginas: hay enlaces que no terminan.`);
     const respuesta = await fetch(`${origen}${ruta}`, { redirect: 'manual' });
     const tipo = respuesta.headers.get('content-type') ?? '';

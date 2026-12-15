@@ -27,6 +27,7 @@ import {
 const PUBLICOS = {
   '/public/app.css': ['./public/app.css', 'text/css; charset=utf-8'],
   '/public/journey.js': ['./public/journey.js', 'text/javascript; charset=utf-8'],
+  '/public/ui.js': ['./public/ui.js', 'text/javascript; charset=utf-8'],
 };
 
 // Lo propio, más el script y el iframe del widget. 'self' en frame-src es para el PDF de los
@@ -60,6 +61,20 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
   const html = (respuesta, status, contenido) =>
     respuesta
       .writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', ...cabeceras })
+      .end(contenido);
+
+  // Una página con datos de la empresa: ni el navegador ni un proxy la guardan. Así, después de «Borrar
+  // los datos» o de cerrar la sesión en su sistema, la tecla Atrás no muestra lo que ya no debería verse.
+  // Va después de `cabeceras`: quien arma el ERP no la afloja sin querer.
+  const conDatos = (respuesta, status, contenido) =>
+    respuesta
+      .writeHead(status, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': CSP,
+        'X-Content-Type-Options': 'nosniff',
+        ...cabeceras,
+        'Cache-Control': 'no-store',
+      })
       .end(contenido);
 
   // POST /sesion. En su sistema esta ruta exige la sesión de su usuario: quien no inició sesión no pide
@@ -105,7 +120,7 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
   const lista = (nombre, vista) => (pedido, respuesta) => {
     const datos = almacen.leer(nombre);
     if (datos === null) redirigir(respuesta, '/');
-    else html(respuesta, 200, vista(datos));
+    else conDatos(respuesta, 200, vista(datos));
   };
 
   // Ventas y compras, y la carpeta del almacén donde están sus XML y PDF.
@@ -129,7 +144,7 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
           'Content-Disposition': `inline; filename="${id}.pdf"`,
           'X-Content-Type-Options': 'nosniff',
           'X-Frame-Options': 'SAMEORIGIN',
-          'Cache-Control': 'no-cache',
+          'Cache-Control': 'no-store',
         })
         .end(pdf);
     }
@@ -142,13 +157,13 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
           'Content-Type': 'application/xml',
           'Content-Disposition': `attachment; filename="${id}.xml"`,
           'X-Content-Type-Options': 'nosniff',
-          'Cache-Control': 'no-cache',
+          'Cache-Control': 'no-store',
         })
         .end(xml);
     }
     const xml = almacen.archivo(sentido, id, 'xml');
     const hayPdf = almacen.archivo(sentido, id, 'pdf') !== null;
-    html(respuesta, 200, paginaDocumento(config, libro, documento, { xml, hayPdf }));
+    conDatos(respuesta, 200, paginaDocumento(config, libro, documento, { xml, hayPdf }));
   }
 
   // Un formulario de otro sitio puede apuntar a este ERP. El navegador manda su Origin en un POST: se acepta
@@ -181,7 +196,8 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
   }
 
   const RUTAS = {
-    'GET /': (pedido, respuesta) => html(respuesta, 200, paginaInicio(config, almacen.resumen())),
+    // El inicio va sin guardar aunque esté vacío: muestra lo que hay en el almacén, que cambia.
+    'GET /': (pedido, respuesta) => conDatos(respuesta, 200, paginaInicio(config, almacen.resumen())),
     'GET /recorrido': (pedido, respuesta) => html(respuesta, 200, paginaRecorrido(config)),
     // El navegador pide un ícono por su cuenta. El ERP no tiene uno: 204 y sin un 404 en la consola.
     'GET /favicon.ico': (pedido, respuesta) => respuesta.writeHead(204, { 'Cache-Control': 'max-age=86400' }).end(),
