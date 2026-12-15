@@ -19,6 +19,7 @@ const CONTEOS = [
   { clave: 'proveedores', ruta: '/proveedores', rotulo: 'Proveedores' },
   { clave: 'ventas', ruta: '/ventas', rotulo: 'Ventas' },
   { clave: 'compras', ruta: '/compras', rotulo: 'Compras' },
+  { clave: 'guias', ruta: '/guias', rotulo: 'Guías de despacho' },
 ];
 
 // «Empezar de nuevo»: un POST a /reiniciar que funciona sin JavaScript. Con ui.js, pide confirmación en un
@@ -63,14 +64,15 @@ function faltantes(lista) {
 `;
 }
 
-// Lo que no entra en las cifras del inicio, en toda la historia: otras monedas y tipos que no suman.
+// Lo que no entra en las cifras del inicio, en toda la historia: otras monedas y tipos que no suman. Las
+// guías de despacho no: tienen su propio libro, que ya dice que no suman.
 function fueraDeLasCifras(importacion) {
   const lineas = [
     ...importacion.otrasMonedas.map(
       (m) =>
         `${cuantos(m.documentos, 'documento', 'documentos')} en ${m.moneda} (${monto(m.monto, m.moneda)}): solo se suman pesos.`,
     ),
-    ...importacion.fueraDeSuma.map(
+    ...importacion.fueraDeSuma.filter((t) => t.tipo !== 52).map(
       (t) => `${cuantos(t.documentos, 'documento', 'documentos')} de tipo ${t.nombre ?? `${t.tipo}, que no se conoce`}: no ${t.documentos === 1 ? 'es' : 'son'} venta ni compra.`,
     ),
   ];
@@ -101,9 +103,8 @@ function estadoDelAviso(estado, hayDatos) {
   const fase = estado?.fase;
   if (fase === 'esperando') {
     return `          <div class="aviso" role="status">
-            <p>Hay un recorrido en curso. Falta que la empresa termine los pasos del widget y que llegue el aviso de
-              Enrolamiento${hayDatos ? '; entonces estos datos se reemplazan por los nuevos' : ''}.</p>
-            <a class="boton boton-chico" href="/recorrido">Seguirlo</a>
+            <p>${hayDatos ? 'Hay una actualización pendiente desde el SII. Cuando termine, estos datos se reemplazan por los nuevos.' : 'La empresa todavía no termina de traer sus datos desde el SII.'}</p>
+            <a class="boton boton-chico" href="/recorrido">Seguirla</a>
           </div>
 `;
   }

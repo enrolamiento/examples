@@ -51,7 +51,7 @@ test('el resumen del respaldo de ejemplo: las cifras, el período y lo que no en
   // El giro y la comuna salen de la venta más nueva: el encabezado del inicio los muestra.
   assert.deepEqual(resumen.empresa, { rut: '11111111-1', razon_social: 'Ferretería El Faro SpA', giro: 'Venta al por menor de artículos de ferretería', comuna: 'Valparaíso' });
   assert.equal(resumen.estado.fase, 'listo');
-  assert.deepEqual(resumen.conteos, { ventas: 20, compras: 10, clientes: 5, proveedores: 4, productos: 12 });
+  assert.deepEqual(resumen.conteos, { ventas: 20, compras: 10, guias: 0, clientes: 5, proveedores: 4, productos: 12 });
   assert.deepEqual(resumen.periodo, { desde: '2025-11', hasta: '2026-10', anios: [2026], anio: null });
   assert.deepEqual(resumen.cifras, { ventas: 2_185_049, compras: 3_770_944, ivaDebito: 336_899, ivaCredito: 573_344, aCredito: 1_695_268, documentos: 30 });
   assert.equal(resumen.porMes.length, 12);
@@ -105,7 +105,7 @@ test('sin datos importados el resumen es null, y las listas están vacías', asy
   const consultas = crearConsultas(almacen);
   assert.equal(consultas.resumen(), null);
   assert.equal(consultas.estado().fase, 'vacio');
-  assert.deepEqual(consultas.conteos(), { ventas: 0, compras: 0, clientes: 0, proveedores: 0, productos: 0 });
+  assert.deepEqual(consultas.conteos(), { ventas: 0, compras: 0, guias: 0, clientes: 0, proveedores: 0, productos: 0 });
   for (const libro of ['ventas', 'compras', 'clientes', 'proveedores', 'productos']) {
     const lista = consultas.listar(libro, { pagina: '7' });
     assert.deepEqual([lista.filas, lista.pagina, lista.paginas, lista.total, lista.pie.monto], [[], 1, 1, 0, 0], libro);
@@ -260,7 +260,7 @@ test('con datos a medias: sin folio, sin tipo, sin fechas, sin detalle, sin maes
   const resumen = consultas.resumen();
   assert.deepEqual(resumen.empresa, { rut: null, razon_social: null, giro: null, comuna: null });
   assert.equal(resumen.cifras.compras, 700);
-  assert.deepEqual(resumen.conteos, { ventas: 0, compras: 5, clientes: 0, proveedores: 5, productos: 2 });
+  assert.deepEqual(resumen.conteos, { ventas: 0, compras: 5, guias: 0, clientes: 0, proveedores: 5, productos: 2 });
 
   for (const orden of ['folio', 'tipo', 'contraparte', 'total']) {
     const lista = consultas.listar('compras', { orden });

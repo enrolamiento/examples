@@ -27,6 +27,7 @@ import {
   catalogoDe,
   cifrasDe,
   entraEnLaSuma,
+  esGuia,
   fueraDeLasCifras,
   masVendidosDe,
   mejoresClientesDe,
@@ -34,6 +35,7 @@ import {
   mesDe,
   monedaDe,
   nombreDelMes,
+  periodoAnteriorDe,
   periodoDe,
   porContraparte,
   porMesDe,
@@ -42,6 +44,7 @@ import {
   textoComparable,
   tipoDe,
   totalConSigno,
+  variacion,
   vencimientosDe,
 } from './analytics.mjs';
 import { armarIndiceDeBusqueda, buscar as buscarEnIndice } from './search.mjs';
@@ -59,6 +62,13 @@ const DOCUMENTOS = {
   ventas: { lado: 'receptor', maestro: 'clientes' },
   compras: { lado: 'emisor', maestro: 'proveedores' },
 };
+// Las listas de documentos: ventas y compras sin las guías de despacho, y las guías, emitidas y recibidas.
+// Las fichas, el detalle de un documento y el buscador siguen viendo todos los documentos de cada libro.
+const LISTAS_DE_DOCUMENTOS = ['ventas', 'compras', 'guias'];
+// Una guía, por dónde se emitió: las de ventas son emitidas; las de compras, recibidas.
+const LADO_DE_GUIA = { ventas: 'emitidas', compras: 'recibidas' };
+const TEXTO_DEL_LADO = { emitidas: 'Emitidas', recibidas: 'Recibidas' };
+
 // Cada ficha de contraparte: su maestro y el libro de sus documentos.
 const CONTRAPARTES = {
   clientes: { libro: 'ventas', lado: 'receptor' },
@@ -230,8 +240,11 @@ function armarIndice(leer, { catalogo: modoDelCatalogo, topeDeFichas }) {
       const rut = d[lado]?.rut ?? null;
       return { ...d, contraparte: { rut, razon_social: maestros[maestro].porRut.get(rut)?.razon_social ?? d[lado]?.razon_social ?? null } };
     });
-    libros[libro] = { documentos, porId: new Map(documentos.map((d) => [d.id, d])), ...referencias(documentos) };
+    libros[libro] = { documentos, lista: documentos.filter((d) => !esGuia(d)), porId: new Map(documentos.map((d) => [d.id, d])), ...referencias(documentos) };
   }
+  // Las guías de las dos, cada una con el libro donde está su detalle (libro) y si se emitió o se recibió.
+  const guias = Object.keys(DOCUMENTOS).flatMap((libro) => libros[libro].documentos.filter(esGuia).map((d) => ({ ...d, libro, lado: LADO_DE_GUIA[libro] })));
+  libros.guias = { documentos: guias, lista: guias };
 
   const productos = itemsDe('productos');
   const vendidos = porProducto(itemsDe('ventas'));
@@ -250,6 +263,7 @@ function armarIndice(leer, { catalogo: modoDelCatalogo, topeDeFichas }) {
   // congelar no entra en ellos.
   indice.delIndice = new WeakSet([
     ...Object.values(libros).flatMap((l) => l.documentos.flatMap((d) => [d, d.contraparte])),
+    ...Object.values(libros).map((l) => l.lista),
     ...Object.values(maestros).flatMap((m) => m.filas),
     ...filasDeProductos,
     indice.faltantes,
@@ -299,8 +313,9 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
   function conteos() {
     const i = indice();
     return {
-      ventas: i.libros.ventas.documentos.length,
-      compras: i.libros.compras.documentos.length,
+      ventas: i.libros.ventas.lista.length,
+      compras: i.libros.compras.lista.length,
+      guias: i.libros.guias.lista.length,
       clientes: i.maestros.clientes.filas.length,
       proveedores: i.maestros.proveedores.filas.length,
       productos: i.productos.filas.length,
@@ -333,13 +348,20 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     const nombresDeProveedores = new Map(i.maestros.proveedores.filas.map((c) => [c.rut, c.razon_social]));
     const nombresDeProductos = new Map(i.productos.filas.map((p) => [p.codigo, p.nombre]));
     const fuera = fueraDeLasCifras([...ventas, ...compras], periodo);
+    const cifras = cifrasDe({ ventas, compras }, periodo);
+    // El mismo período un año antes, si los datos lo cubren: cuánto cambiaron ventas y compras.
+    const anterior = periodoAnteriorDe([...ventas, ...compras], periodo);
+    const cifrasAnteriores = anterior === null ? null : cifrasDe({ ventas, compras }, anterior);
     return {
       empresa: i.empresa,
       // Lo pone resumen en cada pedido; acá solo guarda su lugar entre las claves.
       estado: null,
       conteos: conteos(),
       periodo,
-      cifras: cifrasDe({ ventas, compras }, periodo),
+      cifras,
+      comparacion: cifrasAnteriores === null
+        ? null
+        : { periodo: anterior, ventas: variacion(cifras.ventas, cifrasAnteriores.ventas), compras: variacion(cifras.compras, cifrasAnteriores.compras) },
       porMes: porMesDe({ ventas, compras }, periodo),
       mejoresClientes: mejoresClientesDe(ventas, periodo, { nombres: nombresDeClientes }),
       mejoresProveedores: mejoresProveedoresDe(compras, periodo, { nombres: nombresDeProveedores }),
@@ -368,18 +390,23 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
   // documentos que quedan con los OTROS filtros aplicados: con ese filtro sin elegir, sus conteos suman el
   // total. Un valor que la lista no tiene se ignora.
   function filtrarDocumentos(libro, params) {
-    const { documentos } = indice().libros[libro];
+    const documentos = indice().libros[libro].lista;
+    // En ventas y compras se filtra por tipo; en las guías, que son de un solo tipo, por emitidas o recibidas.
+    const primera = libro === 'guias'
+      ? { lado: { de: (d) => d.lado, pedido: (v) => (Object.hasOwn(TEXTO_DEL_LADO, v.trim()) ? v.trim() : null) } }
+      : { tipo: { de: (d) => String(d.tipo_dte), pedido: (v) => (/^\d+$/.test(v.trim()) ? String(Number(v)) : null) } };
     const dimensiones = {
-      tipo: { de: (d) => String(d.tipo_dte), pedido: (v) => (/^\d+$/.test(v.trim()) ? String(Number(v)) : null) },
+      ...primera,
       contraparte: { de: (d) => d.contraparte.rut, pedido: rutComparable },
       mes: { de: (d) => mesDe(d.fecha_emision), pedido: (v) => mesDe(v.trim()) },
     };
     const nombres = Object.keys(dimensiones);
-    const textos = { tipo: new Map(), contraparte: new Map(), mes: new Map() };
-    const existentes = { tipo: new Set(), contraparte: new Set(), mes: new Set() };
+    const textos = Object.fromEntries(nombres.map((n) => [n, new Map()]));
+    const existentes = Object.fromEntries(nombres.map((n) => [n, new Set()]));
     for (const d of documentos) {
       for (const n of nombres) existentes[n].add(dimensiones[n].de(d));
-      if (!textos.tipo.has(String(d.tipo_dte))) textos.tipo.set(String(d.tipo_dte), tipoDe(d.tipo_dte).nombre ?? d.tipo_dte_nombre ?? `Documento tipo ${d.tipo_dte}`);
+      if (textos.tipo && !textos.tipo.has(String(d.tipo_dte))) textos.tipo.set(String(d.tipo_dte), tipoDe(d.tipo_dte).nombre ?? d.tipo_dte_nombre ?? `Documento tipo ${d.tipo_dte}`);
+      if (textos.lado && !textos.lado.has(d.lado)) textos.lado.set(d.lado, TEXTO_DEL_LADO[d.lado]);
       if (d.contraparte.rut !== null && !textos.contraparte.has(d.contraparte.rut)) textos.contraparte.set(d.contraparte.rut, d.contraparte.razon_social ?? d.contraparte.rut);
     }
     const activos = {};
@@ -389,7 +416,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
       if (valor !== null && existentes[n].has(valor)) activos[n] = valor;
     }
 
-    const conteos = { tipo: new Map(), contraparte: new Map(), mes: new Map() };
+    const conteos = Object.fromEntries(nombres.map((n) => [n, new Map()]));
     const filtrados = [];
     for (const d of documentos) {
       const claves = Object.fromEntries(nombres.map((n) => [n, dimensiones[n].de(d)]));
@@ -403,7 +430,8 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     for (const n of nombres) if (Object.hasOwn(activos, n) && !conteos[n].has(activos[n])) conteos[n].set(activos[n], 0);
 
     const opciones = {
-      tipo: [...conteos.tipo].sort(([a], [b]) => Number(a) - Number(b)).map(([valor, cuantos]) => ({ valor, texto: textos.tipo.get(valor), cuantos })),
+      ...(conteos.tipo ? { tipo: [...conteos.tipo].sort(([a], [b]) => Number(a) - Number(b)).map(([valor, cuantos]) => ({ valor, texto: textos.tipo.get(valor), cuantos })) } : {}),
+      ...(conteos.lado ? { lado: Object.keys(TEXTO_DEL_LADO).filter((v) => conteos.lado.has(v)).map((valor) => ({ valor, texto: TEXTO_DEL_LADO[valor], cuantos: conteos.lado.get(valor) })) } : {}),
       contraparte: [...conteos.contraparte]
         .map(([valor, cuantos]) => ({ valor, texto: textos.contraparte.get(valor), cuantos }))
         .sort((a, b) => b.cuantos - a.cuantos || comparar(textoComparable(a.texto), textoComparable(b.texto)) || comparar(a.valor, b.valor)),
@@ -468,7 +496,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
   // libro: ventas, compras, clientes, proveedores o productos (otro, null). params: URLSearchParams u objeto,
   // con pagina, orden, sentido y, en ventas y compras, tipo, contraparte y mes; en productos, tipo.
   function listar(libro, params = {}) {
-    if (Object.hasOwn(DOCUMENTOS, libro)) return listarDocumentos(libro, params);
+    if (LISTAS_DE_DOCUMENTOS.includes(libro)) return listarDocumentos(libro, params);
     if (Object.hasOwn(CONTRAPARTES, libro)) return listarSinFiltros(indice().maestros[libro].filas, 'contrapartes', params, indice().libros[CONTRAPARTES[libro].libro].documentos);
     if (libro === 'productos') return listarProductos(params);
     return null;
@@ -477,7 +505,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
   // Todas las filas de una lista con los mismos filtros y el mismo orden que listar, sin paginar: lo que
   // se exporta a CSV. Las filas son las mismas que trae listar. null si el libro no es una lista.
   function todas(libro, params = {}) {
-    if (Object.hasOwn(DOCUMENTOS, libro)) return filtrarDocumentos(libro, params).filas.map(filaDeDocumento);
+    if (LISTAS_DE_DOCUMENTOS.includes(libro)) return filtrarDocumentos(libro, params).filas.map(filaDeDocumento);
     if (Object.hasOwn(CONTRAPARTES, libro)) return ordenar(indice().maestros[libro].filas, 'contrapartes', params).filas;
     if (libro === 'productos') return filtrarProductos(params).filas;
     return null;

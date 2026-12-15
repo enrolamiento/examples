@@ -36,6 +36,9 @@ export const TIPOS_DE_DTE = {
 
 // Lo que dice la tabla de un tipo; uno desconocido suma en el respaldo y no entra en las cifras.
 export const tipoDe = (tipo) => TIPOS_DE_DTE[tipo] ?? { nombre: null, signo: 1, suma: false };
+// Las guías de despacho trasladan mercadería: no son venta ni compra. El ERP las lleva en su propio libro.
+export const TIPOS_DE_GUIA = [52];
+export const esGuia = (d) => TIPOS_DE_GUIA.includes(d?.tipo_dte);
 
 // La moneda de un documento. Sin moneda, el DTE es en pesos (el SII solo la pide en otra moneda). El
 // respaldo copia TpoMoneda del XML, y en una factura de exportación en pesos ese texto es «PESO CL», de la
@@ -96,6 +99,25 @@ export function periodoDe(documentos, { anio = null, hoy } = {}) {
   if (anio !== null && anio !== '' && anios.includes(pedido)) return { desde: `${pedido}-01`, hasta: `${pedido}-12`, anios, anio: pedido };
   const hasta = meses.size > 0 ? [...meses].sort().at(-1) : (mesDe(hoy) ?? '1970-01');
   return { desde: sumarMeses(hasta, -11), hasta, anios, anio: null };
+}
+
+// El mismo período un año antes, para comparar, solo si los documentos lo cubren entero: si la historia
+// empieza a mitad de ese período, la comparación sería contra meses sin datos y exageraría el cambio.
+export function periodoAnteriorDe(documentos, periodo) {
+  const anterior = { desde: sumarMeses(periodo.desde, -12), hasta: sumarMeses(periodo.hasta, -12) };
+  let primero = null;
+  for (const d of documentos) {
+    const mes = mesDe(d.fecha_emision);
+    if (mes !== null && (primero === null || mes < primero)) primero = mes;
+  }
+  return primero !== null && primero <= anterior.desde ? anterior : null;
+}
+
+// Cuánto cambió una cifra respecto de la anterior, como fracción (0,12 es +12 %). null si la anterior es
+// cero o negativa: un porcentaje sobre eso no se puede leer.
+export function variacion(actual, anterior) {
+  if (!Number.isFinite(actual) || !Number.isFinite(anterior) || anterior <= 0) return null;
+  return (actual - anterior) / anterior;
 }
 
 const enElPeriodo = (periodo) => (d) => {

@@ -38,6 +38,7 @@ const SECCIONES = [
     secciones: [
       { ruta: '/ventas', nombre: 'Ventas', conteo: 'ventas' },
       { ruta: '/compras', nombre: 'Compras', conteo: 'compras' },
+      { ruta: '/guias', nombre: 'Guías de despacho', conteo: 'guias' },
     ],
   },
   // Configuración, al final y aparte: no es la operación. Traer la empresa vive ahí, y su página también

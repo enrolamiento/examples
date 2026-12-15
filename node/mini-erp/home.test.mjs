@@ -113,8 +113,12 @@ test('con datos: la empresa, las cuatro cifras del ejemplo con su período y su 
   assert.equal(sinEntidades(/<p class="entrada">([^<]*)<\/p>/.exec(pagina.html)?.[1] ?? ''), 'Venta al por menor de artículos de ferretería · Valparaíso');
   assert.doesNotMatch(pagina.texto, /respaldo/i);
   // El período, dicho una vez arriba, con la regla de la suma.
-  assert.match(pagina.texto, /Últimos 12 meses con datos: noviembre de 2025 a octubre de 2026 · 30 documentos · Montos con IVA, solo en pesos; las notas de crédito restan\./);
-  assert.equal((pagina.texto.match(/noviembre de 2025 a octubre de 2026/g) ?? []).length, 1, 'el período no se repite en cada tarjeta');
+  assert.match(pagina.texto, /Últimos 12 meses: nov 2025 – oct 2026 · 30 documentos · Con IVA, en pesos; las notas de crédito restan\./);
+  // Lo vendido a crédito, también como parte de las ventas: 1.695.268 / 2.185.049 = 77,6 %.
+  assert.match(pagina.texto, /Vendido a crédito \$1\.695\.268 78 % de las ventas/);
+  // El ejemplo empieza en mayo de 2026: no hay un año antes entero con qué comparar, y no se compara.
+  assert.doesNotMatch(pagina.html, /cifra-cambio-(sube|baja)|% vs\./);
+  assert.equal((pagina.texto.match(/nov 2025 – oct 2026/g) ?? []).length, 1, 'el período no se repite en cada tarjeta');
   const cifras = [...pagina.html.matchAll(/<li class="tarjeta inicio-cifra">([\s\S]*?)<\/li>/g)].map(([, c]) => ({
     titulo: textoDe(c, 'h2'),
     valor: /<p class="cifra">([^<]*)<\/p>/.exec(c)[1],
@@ -396,4 +400,19 @@ test('«Cerrar» en el cartel deja el inicio como estaba: con el año elegido, s
   assert.equal(cerrar((await pedir(sitio, '/?anio=2024&llego=1')).html), '/?anio=2024');
   // Un año sin documentos se ignora, como en el selector: cerrar lleva al inicio a secas.
   assert.equal(cerrar((await pedir(sitio, '/?anio=1999&llego=1')).html), '/');
+});
+
+test('con un año antes entero, ventas y compras dicen cuánto cambiaron; sin él, no', async () => {
+  const sitio = await sitioCon({ zip: respaldoDe('varios_anios') });
+  const pagina = await pedir(sitio);
+  comoPagina(pagina);
+  const cambios = [...pagina.html.matchAll(/<p class="cifra-cambio cifra-cambio-(sube|baja|igual)">([^<]*)<\/p>/g)].map((m) => sinEntidades(m[2]));
+  // Ventas, compras y la parte a crédito de las ventas; el IVA no se compara.
+  assert.equal(cambios.length, 3, cambios.join(' | '));
+  assert.match(cambios[0], /^[+−]?\d+ % vs\. [a-z]{3}(–[a-z]{3} \d{4}| \d{4} – [a-z]{3} \d{4})$/);
+  assert.match(cambios[1], /% vs\./);
+  assert.match(cambios[2], /^\d+ % de las ventas$/);
+  // El año más antiguo no tiene uno antes: sin comparación.
+  const primero = await pedir(sitio, '/?anio=2022');
+  assert.doesNotMatch(primero.html, /% vs\./);
 });

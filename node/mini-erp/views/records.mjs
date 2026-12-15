@@ -152,6 +152,11 @@ function paginacion(base, { pagina: actual, paginas }, ancla, que) {
 // Contado, crédito o sin costo (forma_pago del DTE), con el vencimiento si hay. Nunca «pagado»: el
 // respaldo no lo sabe.
 function condicion(d) {
+  // Una nota de crédito no tiene forma de pago propia: dice qué documento corrige.
+  if (d.tipo_dte === 61 || d.tipo_dte === 112) {
+    const folios = (Array.isArray(d.referencias) ? d.referencias : []).map((r) => r?.folio).filter((f) => (typeof f === 'string' && f.trim() !== '') || Number.isFinite(f));
+    if (folios.length > 0) return `Corrige ${folios.length === 1 ? 'el' : 'los'} N° ${folios.join(', ')}`;
+  }
   const forma = d.forma_pago === 1 ? 'Contado' : d.forma_pago === 2 ? 'Crédito' : d.forma_pago === 3 ? 'Sin costo' : '';
   const vence = d.fecha_vencimiento ? `vence el ${fecha(d.fecha_vencimiento)}` : '';
   return [forma, vence].filter(Boolean).join(' · ') || '—';
@@ -162,9 +167,11 @@ const nombreCorto = (d) => `${d.tipo_dte_nombre || `Documento tipo ${d.tipo_dte}
 // Una tabla de la ficha, con su caja de desplazamiento. En un teléfono la caja se corre de lado, y una caja
 // que se desplaza tiene que poder recibir el foco: sin enlaces adentro (un proveedor cuyas líneas no traen
 // código), con el teclado no se podría leer lo que queda fuera. `rotulo` la nombra para el lector de pantalla.
-function tablaDeFicha(columnas, filasHtml, vacia, rotulo) {
+// Con `pagina`, la tabla de los documentos: no se desplaza adentro sino con la página, como una lista
+// (tiene sus páginas de 50); una caja con su propia barra dentro de la página atrapaba la rueda del mouse.
+function tablaDeFicha(columnas, filasHtml, vacia, rotulo, { pagina: conLaPagina = false } = {}) {
   if (filasHtml.length === 0) return `<p class="tenue">${escapar(vacia)}</p>`;
-  return `<div class="tabla-caja" tabindex="0" role="region" aria-label="${escapar(rotulo)}">
+  return `<div class="tabla-caja${conLaPagina ? ' tabla-caja-lista' : ''}" tabindex="0" role="region" aria-label="${escapar(rotulo)}">
             <table class="tabla">
               <thead><tr>${columnas.map(([titulo, numerica]) => `<th scope="col"${numerica ? ' class="num"' : ''}>${escapar(titulo)}</th>`).join('')}</tr></thead>
               <tbody>
@@ -263,7 +270,7 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
         </div>
         <section class="tarjeta seccion" id="documentos" aria-labelledby="ficha-documentos">
           <h2 class="tarjeta-titulo" id="ficha-documentos">Documentos <span class="tenue">${escapar(numero(docs.total))}</span></h2>
-          ${tablaDeFicha([['Documento'], ['Fecha'], ['Condición'], ['Total', true]], filasDocsHtml, 'No hay documentos.', 'Documentos')}
+          ${tablaDeFicha([['Documento'], ['Fecha'], ['Condición'], ['Total', true]], filasDocsHtml, 'No hay documentos.', 'Documentos', { pagina: true })}
           ${paginacion(base, docs, 'documentos', 'documentos')}
         </section>
         <section class="tarjeta seccion" aria-labelledby="ficha-productos">
@@ -356,7 +363,7 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
         </section>
         <section class="tarjeta seccion" id="movimientos" aria-labelledby="ficha-movimientos">
           <h2 class="tarjeta-titulo" id="ficha-movimientos">Movimientos <span class="tenue">${escapar(numero(movs.total))}</span></h2>
-          ${tablaDeFicha([['Documento'], ['Cliente'], ['Cantidad', true], ['Precio', true]], filasMovsHtml, 'No aparece en ninguna venta.', 'Movimientos')}
+          ${tablaDeFicha([['Documento'], ['Cliente'], ['Cantidad', true], ['Precio', true]], filasMovsHtml, 'No aparece en ninguna venta.', 'Movimientos', { pagina: true })}
           ${paginacion(base, movs, 'movimientos', 'movimientos')}
         </section>`,
   });

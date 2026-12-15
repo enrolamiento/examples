@@ -1,4 +1,4 @@
-// Las listas: productos, clientes, proveedores, ventas y compras. Cada una es una página de
+// Las listas: productos, clientes, proveedores, ventas, compras y guías de despacho. Cada una es una página de
 // queries.listar: 50 filas, con sus filtros, su orden y la suma de lo filtrado en el pie.
 //
 // Filtros, orden y páginas son enlaces GET, no JavaScript: funcionan sin él, se pueden compartir y
@@ -12,16 +12,21 @@ import { hrefDeFicha } from './records.mjs';
 export const LIBROS = {
   ventas: { titulo: 'Ventas', ruta: '/ventas', contraparte: 'receptor', rotulo: 'Cliente', verbo: 'emitidos', vacia: 'Todavía no hay ventas.', fichas: '/clientes' },
   compras: { titulo: 'Compras', ruta: '/compras', contraparte: 'emisor', rotulo: 'Proveedor', verbo: 'recibidos', vacia: 'Todavía no hay compras.', fichas: '/proveedores' },
+  // Las guías de despacho, emitidas y recibidas: el detalle de cada una sigue en su libro (d.libro).
+  guias: { titulo: 'Guías de despacho', ruta: '/guias', rotulo: 'Cliente o proveedor', verbo: 'emitidas y recibidas', vacia: 'Todavía no hay guías de despacho.' },
 };
 
 export const nombreDelTipo = (d) => d.tipo_dte_nombre || `Documento tipo ${d.tipo_dte}`;
+
+// Una guía de despacho (tipo 52): la misma regla que analytics.esGuia, que las vistas no importan.
+export const esGuia = (d) => d?.tipo_dte === 52;
 
 // Las notas de crédito: su total se muestra negativo, como resta en las sumas.
 const NOTAS_DE_CREDITO = [61, 112];
 const signoDe = (d) => (NOTAS_DE_CREDITO.includes(d.tipo_dte) ? -1 : 1);
 
 // El orden de los parámetros en una dirección: los filtros primero, después el orden y la página.
-const PARAMETROS = ['tipo', 'contraparte', 'mes', 'orden', 'sentido', 'pagina'];
+const PARAMETROS = ['tipo', 'lado', 'contraparte', 'mes', 'orden', 'sentido', 'pagina'];
 
 // Las columnas de cada tipo de lista. `orden` es el campo de queries.mjs por el que ordena (sin él, la
 // columna no ordena) y `sentido`, el de omisión de ese campo, el mismo que en queries.mjs. La columna con
@@ -238,7 +243,15 @@ const fila = (href) => (href === null ? '<tr>' : '<tr class="fila-enlace">');
 // Ventas o compras. `lista`: la de queries.listar(libro, …). conteos: los del menú.
 export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) {
   const { titulo, ruta, rotulo, verbo, vacia } = LIBROS[libro];
-  const columnas = COLUMNAS.documentos.map((c) => (c.orden === 'contraparte' ? { ...c, titulo: rotulo } : c));
+  const guias = libro === 'guias';
+  // En las guías, la primera columna dice si se emitió o se recibió: todas son del mismo tipo.
+  // Y su orden por fecha se dice en femenino: «de la más nueva a la más antigua».
+  const columnas = COLUMNAS.documentos.map((c) => {
+    if (c.orden === 'contraparte') return { ...c, titulo: rotulo };
+    if (guias && c.orden === 'tipo') return { titulo: 'Guía' };
+    if (guias && c.orden === 'fecha') return { ...c, asc: 'de la más antigua a la más nueva', desc: 'de la más nueva a la más antigua' };
+    return c;
+  });
   const estado = estadoDe(lista, columnas);
   const filtrada = Object.keys(lista.filtros.activos).length > 0;
   const unidad = ['documento', 'documentos'];
@@ -247,21 +260,30 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
     const parte = d.contraparte ?? {};
     const nombre = parte.razon_social ?? parte.rut ?? '—';
     // La ficha, con la misma dirección que sirve app.mjs (hrefDeFicha); un RUT sin su forma no tiene.
-    const ficha = hrefDeFicha(libro === 'ventas' ? 'clientes' : 'proveedores', parte.rut);
+    const delLibro = guias ? d.libro : libro;
+    const ficha = hrefDeFicha(delLibro === 'ventas' ? 'clientes' : 'proveedores', parte.rut);
     const contraparteHtml = ficha !== null
       ? `<a class="nombre-largo" href="${escapar(ficha)}" title="${escapar(nombre)}">${escapar(nombre)}</a><span class="secundario mono">${escapar(parte.rut)}</span>`
       : `<span class="nombre-largo" title="${escapar(nombre)}">${escapar(nombre)}</span>${typeof parte.rut === 'string' && parte.rut !== '' ? `<span class="secundario mono">${escapar(parte.rut)}</span>` : ''}`;
     const total = typeof d.total === 'number' ? signoDe(d) * d.total : null;
-    const fueraHtml = d.enSuma ? '' : '<span class="secundario">No entra en el total</span>';
+    const fueraHtml = d.enSuma || guias ? '' : '<span class="secundario">No entra en el total</span>';
+    const tipoHtml = guias
+      ? `<span class="nombre-tipo">${d.lado === 'emitidas' ? 'Emitida' : 'Recibida'}</span>`
+      : `<span class="codigo-tipo">${escapar(d.tipo_dte)}</span> <span class="nombre-tipo">${escapar(nombreDelTipo(d))}</span>`;
     return `<tr class="fila-enlace">
-                <td><span class="codigo-tipo">${escapar(d.tipo_dte)}</span> <span class="nombre-tipo">${escapar(nombreDelTipo(d))}</span></td>
-                <td class="num"><a class="estirar" href="${escapar(hrefDeDocumento(ruta, d.id))}">${escapar(d.folio)}</a></td>
+                <td>${tipoHtml}</td>
+                <td class="num"><a class="estirar" href="${escapar(hrefDeDocumento(LIBROS[delLibro]?.ruta ?? ruta, d.id))}">${escapar(d.folio)}</a></td>
                 <td class="sin-corte">${escapar(fecha(d.fecha_emision))}</td>
                 <td>${contraparteHtml}</td>
                 <td class="num${total < 0 ? ' monto-negativo' : ''}">${escapar(monto(total, d.moneda ?? 'CLP'))}${fueraHtml}</td>
               </tr>`;
   });
-  const pieHtml = `<tr>
+  // Las guías no suman: trasladan mercadería, no la venden ni la compran. Su pie solo dice cuántas son.
+  const pieHtml = guias
+    ? `<tr>
+                <td colspan="5">${escapar(`${cuantos(lista.pie.documentos ?? lista.total, 'guía', 'guías')}. No son venta ni compra: no se suman.`)}</td>
+              </tr>`
+    : `<tr>
                 <td colspan="4">${escapar(`Total de lo filtrado (${cuantos(lista.pie.documentos ?? lista.total, 'documento', 'documentos')}, notas de crédito restadas)`)}</td>
                 <td class="num">${escapar(monto(lista.pie.monto))}</td>
               </tr>${notaDelPie(lista.pie, 5)}`;
@@ -272,14 +294,14 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
       ? ''
       : `
           <aside class="filtros filtros-arriba" aria-label="Filtros">
-            ${fichasDeFiltro(ruta, 'tipo', 'Tipo de documento', o.tipo ?? [], lista, estado, unidad)}
+            ${guias ? fichasDeFiltro(ruta, 'lado', 'Guías', o.lado ?? [], lista, estado, ['guía', 'guías']) : fichasDeFiltro(ruta, 'tipo', 'Tipo de documento', o.tipo ?? [], lista, estado, unidad)}
             <div class="filtros-fila">
             ${desplegableDeFiltro(ruta, 'contraparte', rotulo, o.contraparte ?? [], lista, estado, unidad)}
             ${desplegableDeFiltro(ruta, 'mes', 'Mes', o.mes ?? [], lista, estado, unidad)}
             ${quitarFiltros(ruta, columnas, lista)}
             </div>
           </aside>`;
-  const resumen = `${cuantos(lista.total, `documento ${verbo.slice(0, -1)}`, `documentos ${verbo}`)}${filtrada ? ' con estos filtros' : ''}, ${ordenEnPalabras(columnas, lista)}.`;
+  const resumen = `${guias ? cuantos(lista.total, 'guía de despacho', `guías de despacho ${verbo}`) : cuantos(lista.total, `documento ${verbo.slice(0, -1)}`, `documentos ${verbo}`)}${filtrada ? ' con estos filtros' : ''}, ${ordenEnPalabras(columnas, lista)}.`;
   return pagina(config, {
     titulo: tituloConEstado(titulo, columnas, lista),
     actual: ruta,
@@ -401,7 +423,8 @@ const COLUMNAS_CSV = {
     { titulo: 'Nombre del tipo', valor: nombreDelTipo },
     { titulo: 'Folio', valor: 'folio' },
     { titulo: 'Fecha de emisión', valor: 'fecha_emision' },
-    { titulo: `RUT del ${LIBROS[libro].rotulo.toLowerCase()}`, valor: (d) => d.contraparte?.rut },
+    ...(libro === 'guias' ? [{ titulo: 'Emitida o recibida', valor: (d) => (d.lado === 'emitidas' ? 'Emitida' : 'Recibida') }] : []),
+    { titulo: libro === 'guias' ? 'RUT del cliente o proveedor' : `RUT del ${LIBROS[libro].rotulo.toLowerCase()}`, valor: (d) => d.contraparte?.rut },
     { titulo: LIBROS[libro].rotulo, valor: (d) => d.contraparte?.razon_social },
     { titulo: 'Moneda', valor: (d) => d.moneda ?? 'CLP' },
     { titulo: 'Neto', valor: (d) => d.totales?.neto },

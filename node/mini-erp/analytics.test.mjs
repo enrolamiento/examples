@@ -18,6 +18,7 @@ import {
   mesesEntre,
   monedaDe,
   nombreDelMes,
+  periodoAnteriorDe,
   periodoDe,
   plazoDe,
   porContraparte,
@@ -27,6 +28,7 @@ import {
   textoComparable,
   tipoDe,
   totalConSigno,
+  variacion,
   vencimientosDe,
 } from './analytics.mjs';
 import { CASOS, CLIENTES, NOTAS_DE_CREDITO, archivosDelRespaldo, descripcionAlAzar, netoComoElRespaldo } from './testing/backups.mjs';
@@ -410,4 +412,23 @@ test('el caso de un documento: un cliente, un producto, un mes', () => {
   // Lo fuera del período no entra.
   assert.equal(cifrasDe(json, { desde: '2020-01', hasta: '2020-12' }).ventas, 0);
   assert.deepEqual(mejoresClientesDe(json.ventas, { desde: '2020-01', hasta: '2020-12' }), []);
+});
+
+test('periodoAnteriorDe: el mismo período un año antes, solo si los documentos lo cubren entero', () => {
+  const periodo = { desde: '2026-01', hasta: '2026-12' };
+  const desde = (fecha) => [{ fecha_emision: fecha }, { fecha_emision: '2026-06-01' }];
+  assert.deepEqual(periodoAnteriorDe(desde('2025-01-15'), periodo), { desde: '2025-01', hasta: '2025-12' });
+  assert.deepEqual(periodoAnteriorDe(desde('2023-07-01'), periodo), { desde: '2025-01', hasta: '2025-12' });
+  // La historia empieza en febrero de 2025: comparar contra un enero sin datos exageraría el cambio.
+  assert.equal(periodoAnteriorDe(desde('2025-02-01'), periodo), null);
+  assert.equal(periodoAnteriorDe([], periodo), null);
+  // Cruzando el año.
+  assert.deepEqual(periodoAnteriorDe(desde('2020-01-01'), { desde: '2025-06', hasta: '2026-05' }), { desde: '2024-06', hasta: '2025-05' });
+});
+
+test('variacion: la fracción del cambio, o null si la anterior es cero o negativa', () => {
+  assert.equal(variacion(112, 100), 0.12);
+  assert.equal(variacion(50, 100), -0.5);
+  assert.equal(variacion(100, 100), 0);
+  for (const [a, b] of [[10, 0], [10, -5], [NaN, 1], [1, Infinity]]) assert.equal(variacion(a, b), null, `${a} vs ${b}`);
 });

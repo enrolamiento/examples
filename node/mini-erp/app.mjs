@@ -146,15 +146,17 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
   // Una lista del respaldo, una página de 50 con los filtros, el orden y la página de la query. Lo que
   // llega en la query solo se compara con los valores de la lista (queries.mjs); lo desconocido se ignora.
   // Sin nada importado, lleva al inicio, que invita a traer la empresa.
+  // Las guías no tienen JSON propio: salen de ventas y compras.
+  const sinDatos = (nombre) => (nombre === 'guias' ? !consultas.indice().hayDatos : almacen.leer(nombre) === null);
   const lista = (nombre, vista) => (pedido, respuesta, url) => {
-    if (almacen.leer(nombre) === null) return redirigir(respuesta, '/');
+    if (sinDatos(nombre)) return redirigir(respuesta, '/');
     conDatos(respuesta, 200, vista(consultas.listar(nombre, url.searchParams), { conteos: consultas.conteos() }));
   };
 
   // /ventas.csv y las demás: la misma lista, con los mismos filtros y el mismo orden, entera. Se escribe
   // por partes (csv.mjs): una empresa con 20.000 documentos no arma el archivo entero en memoria.
   const csv = (nombre) => async (pedido, respuesta, url) => {
-    if (almacen.leer(nombre) === null) return redirigir(respuesta, '/');
+    if (sinDatos(nombre)) return redirigir(respuesta, '/');
     const filas = consultas.todas(nombre, url.searchParams);
     respuesta.writeHead(200, {
       'Content-Type': 'text/csv; charset=utf-8',
@@ -322,11 +324,13 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
     'GET /proveedores': lista('proveedores', (datos, extras) => paginaContrapartes(config, 'proveedores', datos, extras)),
     'GET /ventas': lista('ventas', (datos, extras) => paginaDocumentos(config, 'ventas', datos, extras)),
     'GET /compras': lista('compras', (datos, extras) => paginaDocumentos(config, 'compras', datos, extras)),
+    'GET /guias': lista('guias', (datos, extras) => paginaDocumentos(config, 'guias', datos, extras)),
     'GET /productos.csv': csv('productos'),
     'GET /clientes.csv': csv('clientes'),
     'GET /proveedores.csv': csv('proveedores'),
     'GET /ventas.csv': csv('ventas'),
     'GET /compras.csv': csv('compras'),
+    'GET /guias.csv': csv('guias'),
     'GET /buscar': buscar,
     'POST /reiniciar': reiniciar,
     // Borrar no va por GET: un enlace o una precarga del navegador no deben poder hacerlo.
