@@ -98,6 +98,21 @@ test('con el catálogo sin normalizar, la ficha no dice que unió nombres', asyn
   assert.ok(!html.includes('unió estos nombres'));
 });
 
+test('la ficha muestra los otros contactos y correos como los trae el respaldo: objetos con nombre y email', async () => {
+  // El generador del respaldo (extract.py, _historial) arma cada uno como { nombre | email, ultimo_documento }.
+  const archivos = archivosDelRespaldo({ ventas: [{ folio: 1, contraparte: CLIENTES[0], lineas: [linea('Cemento 25 kg', 1, 5290)] }] });
+  const ruta = Object.keys(archivos).find((nombre) => nombre.endsWith('/clientes.json'));
+  const clientes = JSON.parse(strFromU8(archivos[ruta]));
+  clientes.items[0].otros_contactos = [{ nombre: 'Luis Rojas', ultimo_documento: '2026-05-02' }, { nombre: HOSTILES.etiqueta, ultimo_documento: '2026-04-01' }];
+  clientes.items[0].otros_emails = [{ email: 'luis@robles.example', ultimo_documento: '2026-05-02' }, 'suelto@robles.example', 7, null];
+  archivos[ruta] = strToU8(JSON.stringify(clientes));
+  const html = await pagina(hrefDeFicha('clientes', CLIENTES[0].rut), await sitioCon({ zip: Buffer.from(zipSync(archivos)) }));
+  assert.match(html, /<dt>Otros contactos<\/dt><dd>Luis Rojas · /);
+  assert.match(html, /<dt>Otros correos<\/dt><dd>luis@robles\.example · suelto@robles\.example<\/dd>/);
+  for (const crudo of CRUDOS) assert.ok(!html.includes(crudo), crudo);
+  assert.doesNotMatch(html, /\[object Object\]/);
+});
+
 test('la ficha de un producto vendido en pesos y en dólares dice cada precio en su moneda', async () => {
   // El generador anota en productos.json las monedas ordenadas (['CAD', 'CLP'] si se vendió en las dos):
   // la primera no es la de cada venta. Un movimiento en dólares no se lee en pesos, y la línea de precios

@@ -176,6 +176,17 @@ function tablaDeFicha(columnas, filas, vacia, rotulo) {
 
 // ---- Ficha de un cliente o un proveedor ---------------------------------------------------------------
 
+// Los otros contactos o correos del maestro, en una línea. El respaldo los trae como objetos, del más
+// reciente al más antiguo ({ nombre, ultimo_documento } y { email, ultimo_documento }); un texto suelto
+// también se acepta. Lo que no es ninguna de las dos cosas se omite.
+function otrosDe(lista, campo) {
+  if (!Array.isArray(lista)) return '';
+  return lista
+    .map((v) => (typeof v === 'string' ? v : typeof v?.[campo] === 'string' ? v[campo] : ''))
+    .filter((v) => v.trim() !== '')
+    .join(' · ');
+}
+
 // cual: clientes o proveedores. ficha: la de queries.ficha. opciones: { conteos } para el menú.
 export function paginaFichaContraparte(config, cual, ficha, { conteos = null } = {}) {
   const { lista, ruta, singular, libro, total, desde, ultimo, porMes, productos: rotuloProductos } = FICHAS[cual];
@@ -195,8 +206,8 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
     ['Correo', c.email],
     ['Teléfono', c.telefono],
     ['Dirección', [c.direccion, c.comuna, c.ciudad !== c.comuna ? c.ciudad : null].filter(Boolean).join(', ')],
-    ['Otros contactos', Array.isArray(c.otros_contactos) ? c.otros_contactos.filter((v) => typeof v === 'string').join(' · ') : ''],
-    ['Otros correos', Array.isArray(c.otros_emails) ? c.otros_emails.filter((v) => typeof v === 'string').join(' · ') : ''],
+    ['Otros contactos', otrosDe(c.otros_contactos, 'nombre')],
+    ['Otros correos', otrosDe(c.otros_emails, 'email')],
   ].filter(([, valor]) => typeof valor === 'string' && valor !== '');
 
   const filasDocs = docs.filas.map(
