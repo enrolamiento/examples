@@ -1,7 +1,8 @@
 // Lo que el navegador le suma a las páginas del Mini ERP: el buscador ⌘K, las cifras que cuentan hasta
-// su valor, el cartel de llegada que no se repite, los botones de copiar y la confirmación antes de borrar. Es mejora progresiva: sin este
-// script todo funciona igual (el buscador es un formulario que lleva a /buscar, las cifras ya están
-// escritas en el HTML, el formulario de borrar envía). Si al navegador le falta algo (fetch, <dialog>,
+// su valor, el cartel de llegada que no se repite, los botones de copiar, la confirmación antes de borrar
+// y los filtros de las listas que se aplican al elegir. Es mejora progresiva: sin este script todo
+// funciona igual (el buscador es un formulario que lleva a /buscar, las cifras ya están escritas en el
+// HTML, el formulario de borrar envía, los filtros se aplican con su botón). Si al navegador le falta algo (fetch, <dialog>,
 // el portapapeles), la mejora que lo necesita no se aplica, y las demás sí.
 //
 // Es un script clásico con defer, envuelto en una función: así no deja nombres globales que choquen
@@ -441,8 +442,52 @@
     }
   }
 
+  // ---- Los filtros desplegables de las listas. Sin JavaScript se aplican con «Aplicar»; acá, al elegir.
+  // La dirección se arma sin los campos vacíos, en el orden del formulario (el mismo de lists.mjs), así
+  // que es la misma que daría un enlace. Al volver, el foco queda en la lista que se usó: quien navega
+  // con teclado no tiene que volver a buscarla.
+  const CLAVE_DEL_FOCO = 'mini-erp:filtro-enfocado';
+
+  function iniciarFiltros() {
+    const formularios = [...document.querySelectorAll('form[data-filtros]')];
+    if (formularios.length === 0 || typeof URLSearchParams !== 'function') return;
+    let guardado = null;
+    try {
+      guardado = sessionStorage.getItem(CLAVE_DEL_FOCO);
+      sessionStorage.removeItem(CLAVE_DEL_FOCO);
+    } catch {
+      guardado = null;
+    }
+    for (const formulario of formularios) {
+      const boton = formulario.querySelector('[data-aplicar]');
+      if (boton) boton.hidden = true;
+      const ayuda = formulario.querySelector('[data-ayuda]');
+      // La primera frase (qué dice el número entre paréntesis) se conserva; la de «Aplicar», no.
+      if (ayuda) ayuda.textContent = `${String(ayuda.textContent ?? '').replace(/\s*Elija y pulse Aplicar[^.]*\.\s*$/, '')} La lista se actualiza al elegir una opción.`.trim();
+      for (const campo of formulario.querySelectorAll('select[data-filtro]')) {
+        if (guardado !== null && campo.name === guardado) devolverFoco(campo);
+        campo.addEventListener('change', () => {
+          const params = new URLSearchParams();
+          for (const elemento of formulario.elements) {
+            if (!elemento.name || elemento.value === '' || elemento.disabled) continue;
+            params.append(elemento.name, elemento.value);
+          }
+          try {
+            sessionStorage.setItem(CLAVE_DEL_FOCO, campo.name);
+          } catch {
+            // Sin almacenamiento, el foco vuelve al principio de la página, como con cualquier enlace.
+          }
+          const consulta = params.toString();
+          const accion = new URL(formulario.getAttribute('action') || location.pathname, location.href);
+          location.assign(`${accion.pathname}${consulta ? `?${consulta}` : ''}`);
+        });
+      }
+    }
+  }
+
   iniciarBuscador();
   iniciarLlegada();
+  iniciarFiltros();
   iniciarContadores();
   iniciarCopiar();
   iniciarConfirmar();

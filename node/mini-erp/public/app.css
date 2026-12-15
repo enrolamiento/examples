@@ -2378,28 +2378,234 @@
   }
 
   /* ==== Listas completas y buscar ==== */
-  /* Las listas: los filtros a un lado y la tabla al otro; en un teléfono, uno debajo del otro. */
+  /* Las listas: los filtros en una barra arriba y la tabla debajo, con todo el ancho. Una columna de
+     filtros al lado dejaba la tabla angosta (los nombres en tres o cuatro líneas) y, con cientos de
+     clientes o proveedores, una columna más alta que la página. */
   .lista-con-filtros {
     display: flex;
-    flex-wrap: wrap;
-    gap: 18px;
-    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--espacio-4);
+  }
+
+  /* Una lista usa el ancho de la pantalla: en una pantalla grande, más espacio para el nombre del
+     cliente o del proveedor, en una línea. El resto de las páginas conserva su ancho de lectura. */
+  .contenido:has(.lista-con-filtros) {
+    max-width: 1480px;
   }
 
   .filtros {
     display: flex;
-    flex: 1 1 220px;
     flex-direction: column;
-    gap: var(--espacio-4);
-    max-width: 100%;
+    gap: var(--espacio-3);
+    min-width: 0;
   }
 
   .lista-cuerpo {
     display: flex;
-    flex: 999 1 520px;
     flex-direction: column;
     gap: var(--espacio-3);
     min-width: 0;
+  }
+
+  /* La contraparte y el mes, con «Aplicar» (sin JavaScript) y «Quitar filtros», en una fila que baja
+     de línea cuando no cabe. */
+  .filtros-fila {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espacio-3);
+    align-items: flex-end;
+  }
+
+  .filtros-selectores {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: var(--espacio-3);
+    align-items: flex-end;
+    min-width: 0;
+  }
+
+  .filtro-selector {
+    flex: 1 1 260px;
+    min-width: 0;
+    max-width: 440px;
+  }
+
+  .filtro-selector:last-of-type {
+    flex: 0 1 240px;
+  }
+
+  /* La lista desplegable del navegador, con el aspecto de los campos del ERP. Cerrada, un nombre largo
+     se corta con puntos suspensivos; abierta, el navegador muestra cada opción entera. */
+  .filtro-selector select {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 36px 0 12px;
+    overflow: hidden;
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--radio-chico);
+    background: var(--superficie);
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.93rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .filtro-selector select:hover {
+    border-color: var(--marca);
+  }
+
+  /* Con ui.js la lista se actualiza al elegir: el botón sobra. */
+  [data-aplicar][hidden] {
+    display: none;
+  }
+
+  /* El tipo de documento: fichas en una fila, como el filtro de productos. */
+  .filtro-fichas .filtro-opciones {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--espacio-2);
+  }
+
+  .filtro-fichas .filtro-opcion {
+    min-height: 34px;
+    border-color: var(--borde);
+    border-radius: 999px;
+    background: var(--superficie);
+  }
+
+  .filtro-fichas .filtro-opcion[aria-current='true'] {
+    border-color: var(--marca);
+    background: var(--marca-suave);
+  }
+
+  /* La tabla de una lista no se desplaza adentro: se desplaza la página, con el encabezado de la tabla
+     fijo arriba de la ventana. Dos barras de desplazamiento, una dentro de la otra, eran incómodas. En
+     un teléfono la caja se desplaza solo de lado (la tabla conserva un ancho legible). */
+  .tabla-caja-lista {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .tabla-caja-lista thead th:first-child {
+    border-top-left-radius: var(--radio);
+  }
+
+  .tabla-caja-lista thead th:last-child {
+    border-top-right-radius: var(--radio);
+  }
+
+  @media (max-width: 760px) {
+    .tabla-caja-lista {
+      overflow-x: auto;
+    }
+
+    /* En un teléfono, ventas y compras van como tarjetas de dos líneas, sin correrse de lado: arriba el
+       cliente o proveedor y el total; abajo el tipo (su código; el nombre sigue en el texto para el lector
+       de pantalla), el folio y la fecha. El HTML sigue siendo la misma tabla. Los encabezados quedan
+       arriba como una fila de enlaces para ordenar. */
+    .tabla-documentos {
+      min-width: 0;
+    }
+
+    .tabla-documentos thead tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 14px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--borde);
+    }
+
+    .tabla-documentos thead th {
+      position: static;
+      padding: 0;
+      border: 0;
+    }
+
+    .tabla-documentos tbody tr,
+    .tabla-documentos tfoot tr {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      column-gap: 10px;
+      align-items: baseline;
+      padding: 10px 12px;
+      border-bottom: 1px solid #eef0f3;
+    }
+
+    .tabla-documentos tbody td,
+    .tabla-documentos tfoot td {
+      padding: 0;
+      border: 0;
+    }
+
+    .tabla-documentos tbody td:nth-child(4) {
+      grid-row: 1;
+      grid-column: 1 / 4;
+      margin-bottom: 4px;
+    }
+
+    .tabla-documentos tbody td:nth-child(5) {
+      grid-row: 1;
+      grid-column: 4;
+      text-align: right;
+    }
+
+    .tabla-documentos tbody td:nth-child(1) {
+      grid-row: 2;
+      grid-column: 1;
+    }
+
+    .tabla-documentos tbody td:nth-child(2) {
+      grid-row: 2;
+      grid-column: 2;
+      text-align: left;
+    }
+
+    .tabla-documentos tbody td:nth-child(3) {
+      grid-row: 2;
+      grid-column: 3;
+      color: var(--texto-tenue);
+      font-size: 0.85rem;
+    }
+
+    .tabla-documentos tfoot td[colspan] {
+      grid-column: 1 / 4;
+    }
+
+    .tabla-documentos tfoot td.num {
+      grid-column: 4;
+    }
+
+    .tabla-documentos tfoot td.pie-nota {
+      grid-column: 1 / -1;
+    }
+
+    .tabla-documentos .nombre-tipo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .filtro-selector,
+    .filtro-selector:last-of-type {
+      flex: 1 1 100%;
+      max-width: none;
+    }
+  }
+
+  /* Un nombre largo de cliente o proveedor ocupa a lo más dos líneas; el nombre entero está en el
+     title y en el texto (el lector de pantalla lo lee completo). */
+  .nombre-largo {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .filtro {
@@ -2464,17 +2670,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .filtro-mas summary {
-    min-height: 32px;
-    padding: 6px 10px;
-    color: var(--marca);
-    font-size: 0.87rem;
-    font-weight: 560;
-    cursor: pointer;
-  }
-
   .filtro-quitar {
-    align-self: flex-start;
+    align-self: flex-end;
+    min-height: 40px;
   }
 
   /* El filtro de productos: una fila de enlaces arriba de la tabla. */

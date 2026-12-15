@@ -209,6 +209,16 @@ const listas = {
     t.igual(await filas().count(), 50, 'la página 2 trae otras 50');
     t.ok((await page.title()).includes('página 2 de 3'), 'el título dice la página');
 
+    // La tabla no se desplaza adentro de su caja: se desplaza la página. En un escritorio, el encabezado
+    // de la tabla queda arriba de la ventana al bajar.
+    const caja = await page.locator('.tabla-caja-lista').evaluate((c) => ({ alto: c.scrollHeight, visible: c.clientHeight, ancho: innerWidth }));
+    t.ok(caja.alto <= caja.visible + 1, `la tabla no tiene su propio desplazamiento vertical ${JSON.stringify(caja)}`);
+    if (caja.ancho > 760) {
+      await page.locator('table.tabla-lista tbody tr').nth(30).scrollIntoViewIfNeeded();
+      const arriba = await page.locator('table.tabla-lista thead th').first().boundingBox();
+      t.ok(arriba && arriba.y >= -1 && arriba.y < 4, `al bajar por la página, el encabezado de la tabla queda arriba (y=${arriba?.y})`);
+    }
+
     // Filtrar por tipo: vuelve a la primera página y la opción queda marcada. (En los otros grupos, «Todos»
     // también lleva a /ventas?tipo=61 y también es el elegido: por eso se busca en su grupo.)
     const tipos = () => page.locator('section.filtro', { has: page.locator('h2', { hasText: /^Tipo de documento$/ }) });
@@ -249,6 +259,17 @@ const listas = {
     await page.goBack();
     await t.esperarRuta('/ventas?tipo=61&orden=total');
     t.igual(await page.locator('th[aria-sort]').getAttribute('aria-sort'), 'descending', 'y al orden anterior');
+
+    // Elegir un cliente en la lista desplegable filtra al elegir, conserva el tipo y el orden en la
+    // dirección de siempre, y deja el foco en la lista que se usó.
+    t.ok(await page.locator('form[data-filtros] [data-aplicar]').isHidden(), 'con JavaScript no hace falta «Aplicar»');
+    const cliente = page.locator('select#filtro-contraparte');
+    const valor = await cliente.locator('option').nth(1).getAttribute('value');
+    await cliente.selectOption(valor);
+    await t.esperarRuta(`/ventas?tipo=61&contraparte=${valor}&orden=total`);
+    t.igual(await page.locator('select#filtro-contraparte').inputValue(), valor, 'la lista muestra el cliente elegido');
+    t.igual(await page.evaluate(() => document.activeElement?.id), 'filtro-contraparte', 'el foco vuelve a la lista que se usó');
+    t.igual([...new Set(await page.locator('table.tabla-lista tbody .codigo-tipo').allTextContents())], ['61'], 'el tipo elegido se conserva');
   },
 };
 
@@ -435,6 +456,15 @@ const sinJavascript = {
     await page.locator('section.filtro', { has: page.locator('h2', { hasText: /^Tipo de documento$/ }) }).locator('a.filtro-opcion[href="/ventas?tipo=61"]').click();
     await t.esperarRuta('/ventas?tipo=61');
     t.igual(await page.locator('table.tabla-lista tbody tr.fila-enlace').count(), 3, 'el filtro funciona por enlace');
+    // La lista desplegable, sin JavaScript: se elige y se pulsa «Aplicar». El campo vacío del mes viaja
+    // en la dirección (mes=) y no filtra.
+    await page.locator('select#filtro-contraparte').selectOption('22222222-2');
+    await page.locator('form[data-filtros] [data-aplicar]').click();
+    await t.esperarRuta('/ventas?tipo=61&contraparte=22222222-2&mes=');
+    const delCliente = await page.locator('table.tabla-lista tbody tr.fila-enlace').count();
+    t.ok(delCliente >= 1 && delCliente <= 3, `«Aplicar» filtra por el cliente y conserva el tipo (${delCliente} filas)`);
+    await page.goBack();
+    await t.esperarRuta('/ventas?tipo=61');
     await page.locator(`a[href="${NOTA_DE_CREDITO}"]`).click();
     await t.esperarRuta(NOTA_DE_CREDITO);
     t.ok((await h1(t)).startsWith('Folio 51'), 'el documento');

@@ -212,6 +212,7 @@ export async function rastrear(origen, { desde = ['/'], tope = 2000, omitir = []
       ...etiquetas(pagina.html, 'iframe').map((f) => f.src),
       ...etiquetas(pagina.html, 'img').map((i) => i.src),
       ...etiquetas(pagina.html, 'form').filter((f) => (f.method ?? 'get').toLowerCase() === 'get').map((f) => f.action),
+      ...destinosDeFormularios(pagina.html),
     ];
     for (const destino of destinos) {
       const siguiente = interna(destino, ruta, origen);
@@ -219,6 +220,41 @@ export async function rastrear(origen, { desde = ['/'], tope = 2000, omitir = []
     }
   }
   return vistas;
+}
+
+// Lo que se alcanza eligiendo en las listas desplegables de un formulario GET: una dirección por cada
+// opción de cada <select>, con los demás campos como vienen (los ocultos y lo elegido en los otros). Los
+// campos vacíos no van, como los quita ui.js al enviar: así el rastreo llega a las mismas direcciones que
+// un enlace. Sin esto, un filtro que es una lista desplegable quedaría sin revisar.
+export function destinosDeFormularios(html) {
+  const destinos = [];
+  for (const [, atributosDelFormulario, cuerpo] of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
+    const formulario = etiquetas(`<form${atributosDelFormulario}>`, 'form')[0];
+    if ((formulario.method ?? 'get').toLowerCase() !== 'get') continue;
+    const campos = [];
+    for (const [campo] of cuerpo.matchAll(/<input\b[^>]*>|<select\b[^>]*>[\s\S]*?<\/select>/gi)) {
+      if (/^<input/i.test(campo)) {
+        const input = etiquetas(campo, 'input')[0];
+        if (input.name && (input.type ?? 'text').toLowerCase() === 'hidden') campos.push({ nombre: input.name, valor: input.value ?? '', opciones: null });
+        continue;
+      }
+      const select = etiquetas(campo, 'select')[0];
+      const opciones = etiquetas(campo, 'option');
+      if (!select.name || opciones.length === 0) continue;
+      const elegida = opciones.find((o) => Object.hasOwn(o, 'selected')) ?? opciones[0];
+      campos.push({ nombre: select.name, valor: elegida.value ?? '', opciones: opciones.map((o) => o.value ?? '') });
+    }
+    const armar = (valores) => {
+      const params = new URLSearchParams();
+      campos.forEach((c, i) => valores[i] !== '' && params.append(c.nombre, valores[i]));
+      const consulta = params.toString();
+      return `${formulario.action ?? ''}${consulta ? `?${consulta}` : ''}`;
+    };
+    campos.forEach((campo, i) => {
+      for (const valor of campo.opciones ?? []) destinos.push(armar(campos.map((c, j) => (j === i ? valor : c.valor))));
+    });
+  }
+  return destinos;
 }
 
 const enLaLista = (omitir, camino) => omitir.some((o) => (o instanceof RegExp ? o.test(camino) : o === camino));
