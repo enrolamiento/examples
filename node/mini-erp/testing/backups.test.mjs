@@ -18,7 +18,7 @@ async function importar(zip) {
   return { almacen, resumen, borrar: () => rm(carpeta, { recursive: true, force: true }) };
 }
 
-// La regla C2 del respaldo: cantidad_documentos y monto_total de cada contraparte salen de sus documentos,
+// La regla del generador del respaldo: cantidad_documentos y monto_total de cada contraparte salen de sus documentos,
 // y en el monto las notas de crédito (61 y 112) restan.
 function contrapartesCoherentes(almacen) {
   for (const [maestro, libro, lado] of [['clientes', 'ventas', 'receptor'], ['proveedores', 'compras', 'emisor']]) {

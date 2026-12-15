@@ -110,7 +110,7 @@ test('con el respaldo de ejemplo: los cinco mejores clientes y los cinco más ve
   assert.equal(mejoresClientesDe(ejemplo.ventas, periodo)[0].razon_social, 'Constructora Los Robles SpA');
 });
 
-// La regla C2 del respaldo, desde los documentos: lo que entra en las cifras más lo que queda fuera es el
+// La regla del generador del respaldo, desde los documentos: lo que entra en las cifras más lo que queda fuera es el
 // monto_total de cada contraparte; la cantidad y las fechas, las suyas.
 function consistente(json, donde) {
   for (const [maestro, libro, lado] of [['clientes', 'ventas', 'receptor'], ['proveedores', 'compras', 'emisor']]) {
@@ -154,7 +154,7 @@ test('la tabla de tipos: las notas de crédito restan, las de débito suman, la 
     assert.equal(typeof suma, 'boolean');
     assert.ok(nombre, `tipo ${tipo}: sin nombre`);
   }
-  // Los tipos del respaldo (PRD §2) están todos en la tabla.
+  // Los tipos del respaldo están todos en la tabla.
   for (const tipo of [33, 34, 43, 46, 52, 56, 61, 110, 111, 112]) assert.ok(TIPOS_DE_DTE[tipo], `falta el tipo ${tipo}`);
   assert.equal(tipoDe(56).signo, 1);
   assert.equal(tipoDe(111).signo, 1);

@@ -255,7 +255,7 @@ test('con datos y un recorrido nuevo, una importación o un error, los datos sig
   assert.doesNotMatch((await pedir(await sitioCon({ zip: EJEMPLO }))).html, /inicio-aviso/);
 });
 
-// --- El cartel de llegada (M4) ---------------------------------------------------------------------------
+// --- El cartel de llegada ---------------------------------------------------------------------------
 
 test('el cartel «Llegó tu empresa» sale solo con ?llego=1 y datos, con los números del respaldo', async () => {
   const sitio = await sitioCon({ zip: EJEMPLO });
@@ -345,7 +345,7 @@ test('con un respaldo hostil, el cartel y el tablero escapan todo', async () => 
   assert.equal(form['data-confirmar'], `¿Borrar los datos de ${HOSTILES.etiqueta}? Andes ERP queda como recién instalado.`);
 });
 
-// --- «Borrar los datos» (M12) ----------------------------------------------------------------------------
+// --- «Borrar los datos» ----------------------------------------------------------------------------
 
 test('«Borrar los datos» pide confirmación con el nombre de la empresa, y sin JavaScript sigue siendo un POST que exige el Origin', async () => {
   const sitio = await sitioCon({ zip: EJEMPLO });

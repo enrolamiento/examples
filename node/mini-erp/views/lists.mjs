@@ -1,7 +1,7 @@
 // Las listas: productos, clientes, proveedores, ventas y compras. Cada una es una página de
 // queries.listar: 50 filas, con sus filtros, su orden y la suma de lo filtrado en el pie.
 //
-// Filtros, orden y páginas son enlaces GET, no JavaScript (M9): funcionan sin él, se pueden compartir y
+// Filtros, orden y páginas son enlaces GET, no JavaScript: funcionan sin él, se pueden compartir y
 // la tecla Atrás hace lo esperado. Cada enlace lleva solo los parámetros que no valen lo de omisión, en
 // un orden fijo: la misma lista tiene una sola dirección.
 
@@ -221,7 +221,7 @@ function encabezadoDeLaLista(titulo, entrada, ruta, estado) {
         </header>`;
 }
 
-// La fila de una lista: con enlace, la fila entera lo es (M2); sin él, una fila común.
+// La fila de una lista: con enlace, la fila entera lo es; sin él, una fila común.
 const fila = (href) => (href === null ? '<tr>' : '<tr class="fila-enlace">');
 
 // --- Ventas y compras -------------------------------------------------------------------------------

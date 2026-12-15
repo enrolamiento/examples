@@ -63,7 +63,7 @@
   // Mientras se escribe en un campo, «/» es una barra, no el atajo del buscador.
   const escribiendo = (elemento) => Boolean(elemento) && (elemento.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(String(elemento.tagName ?? '').toUpperCase()));
 
-  // ---- El buscador (M8): el formulario del encabezado, mejorado a un <dialog> con resultados al teclear.
+  // ---- El buscador: el formulario del encabezado, mejorado a un <dialog> con resultados al teclear.
   function iniciarBuscador() {
     const formulario = document.querySelector('[data-buscador]');
     if (!formulario || typeof fetch !== 'function') return;
@@ -277,7 +277,7 @@
     });
   }
 
-  // ---- Las cifras que cuentan (M4). El valor real está en un .solo-lectores; el que cuenta es un
+  // ---- Las cifras que cuentan. El valor real está en un .solo-lectores; el que cuenta es un
   // gemelo aria-hidden con data-contar. Cuenta una vez, y no cuenta con movimiento reducido.
   const conMiles = (numero) => String(numero).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
@@ -323,7 +323,7 @@
     }
   }
 
-  // ---- Copiar (M6). Los botones vienen ocultos del servidor (sin JS no hacen nada) y se muestran si
+  // ---- Copiar. Los botones vienen ocultos del servidor (sin JS no hacen nada) y se muestran si
   // hay portapapeles. Al copiar dicen «Copiado» un momento y lo anuncian.
   function iniciarCopiar() {
     if (typeof document.querySelectorAll !== 'function') return;
@@ -356,7 +356,7 @@
     }
   }
 
-  // ---- Confirmar antes de enviar (M12): form[data-confirmar="¿…?"] pregunta en un <dialog>. Sin
+  // ---- Confirmar antes de enviar: form[data-confirmar="¿…?"] pregunta en un <dialog>. Sin
   // <dialog>, o sin este script, el formulario envía como siempre.
   function iniciarConfirmar() {
     if (typeof document.querySelectorAll !== 'function') return;
@@ -405,7 +405,7 @@
     }
   }
 
-  // ---- El cartel de llegada (M4). Sale solo con ?llego=1, la dirección a la que va el recorrido al llegar.
+  // ---- El cartel de llegada. Sale solo con ?llego=1, la dirección a la que va el recorrido al llegar.
   // Ya en pantalla, la dirección pierde el llego=1 sin recargar: recargar, o volver atrás desde otra página,
   // pide el inicio sin cartel. El cartel visto sigue en pantalla hasta que se cierra o se sale.
   // Sin history.replaceState la dirección queda como está, y el cartel igual se cierra con su enlace.

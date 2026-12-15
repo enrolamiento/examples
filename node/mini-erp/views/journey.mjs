@@ -32,7 +32,7 @@ const ICONO_DE_ERROR =
 // bloques son decorativos y lo que oye un lector de pantalla es «Preparando la sesión…».
 //
 // Al final queda un contenedor vacío, [data-tarjeta-alojada]: el lugar de la tarjeta que la demo alojada
-// pone bajo el widget durante la espera (Task 4.3 del plan del trial). Su contenido es de ese plan.
+// pone bajo el widget durante la espera. Este ejemplo lo deja vacío.
 export function paginaRecorrido(config) {
   const nombreHtml = escapar(config.marca.nombre);
   const encabezadoHtml = `        <header class="encabezado">
@@ -98,7 +98,6 @@ export function paginaRecorrido(config) {
             <div id="esperando-acciones" class="panel-acciones"></div>
           </div>
         </section>
-        <!-- La tarjeta del modo alojado (Task 4.3 del plan del trial) va aquí. -->
         <div class="recorrido-alojada" data-tarjeta-alojada></div>`,
     scripts: [`${config.widget}/v1/enrolamiento.js`, '/public/journey.js'],
   });

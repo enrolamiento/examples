@@ -432,7 +432,7 @@ test('cerrar el diálogo cancela la búsqueda en camino', async () => {
   assert.equal(pedidos.length, 0);
 });
 
-// ---- Contadores (M4)
+// ---- Contadores
 
 const conCifras = (documento) => {
   for (const [contar, texto] of [['2185049', '$2.185.049'], ['20', '20'], ['-1500', '-$1.500'], ['no', '$9']]) {
@@ -480,7 +480,7 @@ test('con movimiento reducido, sin matchMedia o sin requestAnimationFrame, no cu
   }
 });
 
-// ---- El cartel de llegada (M4): no se repite
+// ---- El cartel de llegada: no se repite
 
 // El cartel como lo deja views/home.mjs, con una cifra que cuenta.
 const conCartel = (documento) => {
@@ -539,7 +539,7 @@ test('sin history.replaceState, si falla, o sin URLSearchParams: no lanza, y lo 
   assert.deepEqual(correr(conCartel, { direccion: { search: '?llego=1' } }).reemplazos.map((r) => r.url), ['/']);
 });
 
-// ---- Copiar (M6)
+// ---- Copiar
 
 const conCopiar = (documento) => {
   documento.body.append(documento.crear('button', { type: 'button', 'data-copiar': '22.222.222-2', hidden: '' }, 'Copiar'));
@@ -595,7 +595,7 @@ test('sin portapapeles el botón sigue oculto; si copiar falla, lo anuncia; sin 
   assert.equal(region.textContent, 'Copiado: 1205');
 });
 
-// ---- Confirmar (M12)
+// ---- Confirmar
 
 const conBorrar = (documento) => {
   const enviar = documento.crear('button', { type: 'submit', class: 'boton' }, 'Borrar los datos');

@@ -1,6 +1,6 @@
-// La integración, intacta (plan §9.3): /estado, /simular, /sesion, los webhooks y /reiniciar responden hoy
-// exactamente lo que respondían en erp-phase-0, antes del rediseño de las pantallas. Status, las cabeceras
-// del contrato (CABECERAS de testing/integracion.mjs), el cuerpo y lo que el ERP le pide a la API, pedido por
+// La integración, intacta: /estado, /simular, /sesion, los webhooks y /reiniciar responden hoy exactamente
+// lo que respondían antes del rediseño de las pantallas (la «fase 0» de integracion-fase-0.json). Status,
+// las cabeceras del contrato (CABECERAS de testing/integracion.mjs), el cuerpo y lo que el ERP le pide a la API, pedido por
 // pedido. Lo único que se normaliza es lo que cambia en cada corrida: los puertos y, en el mensaje de una
 // firma vencida, los segundos que la separan del reloj. De una página HTML (un 404) se compara su status y
 // sus cabeceras, no su contenido: ese es de las pantallas, que cambian a propósito.
@@ -10,8 +10,8 @@
 // esos status, y un cambio ahí es un cambio de contrato con ellos. Lea la diferencia: o es una regresión, y se
 // arregla el código, o es un cambio que se decidió a propósito (con su nota en el README y su prueba propia),
 // y recién entonces se regenera, revisando en el diff del JSON que cambió eso y nada más. Cómo regenerarlo
-// está al principio de testing/integracion.mjs: siempre desde erp-phase-0 o desde la versión que se apruebe
-// como nueva referencia, nunca desde el código que se está probando.
+// está al principio de testing/integracion.mjs: siempre desde la versión de antes del rediseño o desde la
+// que se apruebe como nueva referencia, nunca desde el código que se está probando.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -20,7 +20,7 @@ import { GUARDADAS, normalizar, registrarIntegracion } from './testing/integraci
 const guardadas = JSON.parse(await readFile(GUARDADAS, 'utf8'));
 const hoy = await registrarIntegracion(new URL('./', import.meta.url));
 
-test('se hicieron los mismos pedidos, en el mismo orden, que en erp-phase-0', () => {
+test('se hicieron los mismos pedidos, en el mismo orden, que antes del rediseño', () => {
   assert.deepEqual(
     hoy.map((r) => r.caso),
     guardadas.map((r) => r.caso),
@@ -28,13 +28,13 @@ test('se hicieron los mismos pedidos, en el mismo orden, que en erp-phase-0', ()
 });
 
 for (const [i, guardada] of guardadas.entries()) {
-  test(`igual que en erp-phase-0: ${guardada.caso}`, () => {
+  test(`igual que antes del rediseño: ${guardada.caso}`, () => {
     assert.deepEqual(hoy[i], guardada);
   });
 }
 
-// Lo que se guardó cubre lo que pide el plan, y no se puede vaciar sin que se note.
-test('lo guardado cubre cada ruta de la integración y cada caso que pide el plan', () => {
+// Lo que se guardó cubre cada ruta y cada caso que importa a quien integra, y no se puede vaciar sin que se note.
+test('lo guardado cubre cada ruta de la integración y cada caso que importa', () => {
   const casos = new Set(guardadas.map((r) => r.caso));
   for (const caso of [
     'estado: vacío',

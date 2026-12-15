@@ -502,7 +502,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     const periodo = periodoDe(suyos, { hoy: hoyDelPedido });
     const enPesos = suyos.filter(entraEnLaSuma);
     // Lo que compró o vendió: en ventas, por código de producto; las líneas de compra no traen código
-    // (regla P4 del respaldo), así que se agrupan por nombre.
+    // (el respaldo trae el código solo en las de venta), así que se agrupan por nombre.
     const productos = new Map();
     for (const d of enPesos) {
       const signo = tipoDe(d.tipo_dte).signo;

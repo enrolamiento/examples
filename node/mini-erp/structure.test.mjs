@@ -55,7 +55,7 @@ test('G2: la hoja de estilos no trae nada de otro sitio', async () => {
   assert.doesNotMatch(css, /url\(/i, 'un url(): la política de seguridad solo deja lo del propio origen');
 });
 
-test('G2: las capas se declaran una vez, arriba, en el orden del plan', async () => {
+test('G2: las capas se declaran una vez, arriba, en el orden de la cascada', async () => {
   const css = (await leer('public/app.css')).replace(/\/\*[\s\S]*?\*\//g, '').trim();
   assert.match(css, /^@layer base, layout, componentes, pantallas, movimiento;/);
   assert.equal([...css.matchAll(/@layer\s+[\w-]+\s*(?:,\s*[\w-]+\s*)+;/g)].length, 1, 'el orden de las capas se declara una sola vez');
@@ -119,7 +119,7 @@ test('G6: ninguna ruta arma una expresión regular con un valor que llega del pe
   for (const archivo of ['app.mjs', 'store.mjs', 'queries.mjs', 'analytics.mjs', 'search.mjs', 'csv.mjs', ...VISTAS]) assert.doesNotMatch(await leer(archivo), /new RegExp\(/, archivo);
 });
 
-test('la cobertura mide los cuatro módulos puros del plan: analytics, queries, search y csv', async () => {
+test('la cobertura mide los cuatro módulos puros: analytics, queries, search y csv', async () => {
   const { scripts } = JSON.parse(await leer('../package.json'));
   for (const modulo of ['analytics', 'queries', 'search', 'csv']) assert.ok(scripts['test:cobertura'].split(' ').includes(`--test-coverage-include=mini-erp/${modulo}.mjs`), modulo);
   // Y CI lo corre: un umbral que nadie mide no protege nada.
@@ -178,4 +178,38 @@ test('lo de testing/ es de las pruebas: nada del ERP lo importa', async () => {
 test('views.mjs solo reúne las pantallas: reexporta, sin código propio', async () => {
   const sinComentarios = (await leer('views.mjs')).replace(/^\/\/.*$/gm, '').trim();
   for (const renglon of sinComentarios.split('\n').filter(Boolean)) assert.match(renglon, /^export \{[^}]+\} from '\.\/views\/[a-z]+\.mjs';$/);
+});
+
+// Lo que se publica con el ejemplo: todo archivo de texto de mini-erp/ (y el README de node/), menos lo que no
+// se versiona (node_modules, los datos importados, las capturas). Esta misma prueba queda fuera: nombra lo
+// que busca.
+async function publicados(carpeta = new URL('./', AQUI)) {
+  const archivos = [];
+  for (const entrada of await readdir(carpeta, { withFileTypes: true })) {
+    if (['node_modules', 'datos', 'capturas'].includes(entrada.name)) continue;
+    const url = new URL(entrada.name + (entrada.isDirectory() ? '/' : ''), carpeta);
+    if (entrada.isDirectory()) archivos.push(...(await publicados(url)));
+    else if (/\.(?:mjs|js|css|html|md|json)$/.test(entrada.name)) archivos.push(url);
+  }
+  return archivos;
+}
+
+test('el ejemplo no nombra lo que el lector no tiene: rutas de una máquina, ramas locales ni documentos de planificación', async () => {
+  const archivos = [...(await publicados()), new URL('../README.md', AQUI)].filter((url) => url.href !== import.meta.url);
+  assert.ok(archivos.length > 50, `solo ${archivos.length} archivos: ¿cambió la carpeta?`);
+  // Lo que en cualquier parte delata la máquina de quien lo escribió.
+  const NUNCA = /\/home\/|\/Users\/|[A-Z]:\\Users\\/;
+  // Referencias a un plan, a sus fases o tareas, o a ramas de trabajo: quien lee el ejemplo no las tiene.
+  const INTERNAS = /\berp-(?:phase-\d|refactor|w\d)|\bplan\s*(?:,\s*)?§|§\s*\d[\d.]*\s+del plan|\bdel plan\b|\bel plan\b|\bTask \d|\bFases? \d|\boleada\b|\(M\d{1,2}\)|\bM\d{1,2}:/;
+  // Un /tmp/ en un comentario es una carpeta de quien lo escribió; como valor de una prueba, es un texto más.
+  const COMENTARIO_CON_TMP = /^\s*(?:\/\/|\/?\*|<!--|#).*\/tmp\//;
+  const hallados = [];
+  for (const url of archivos) {
+    const nombre = url.pathname.slice(new URL('../', AQUI).pathname.length);
+    const lineas = (await readFile(url, 'utf8')).split('\n');
+    lineas.forEach((linea, i) => {
+      if (NUNCA.test(linea) || INTERNAS.test(linea) || COMENTARIO_CON_TMP.test(linea) || (nombre.endsWith('.md') && /\/tmp\//.test(linea))) hallados.push(`${nombre}:${i + 1} ${linea.trim().slice(0, 100)}`);
+    });
+  }
+  assert.deepEqual(hallados, []);
 });

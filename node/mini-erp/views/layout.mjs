@@ -22,7 +22,7 @@ export function hojaDeMarca(marca) {
   return `:root {\n  --marca: ${marca.color};\n  --marca-texto: ${marca.textoSobreColor};\n}\n`;
 }
 
-// El menú, en grupos como el prototipo. `conteo` es la clave de `conteos` que se muestra al lado, si viene.
+// El menú, en grupos. `conteo` es la clave de `conteos` que se muestra al lado, si viene.
 const SECCIONES = [
   { ruta: '/', nombre: 'Inicio' },
   {

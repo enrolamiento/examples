@@ -49,7 +49,7 @@ export function rutConPuntos(rut) {
   return partes ? `${partes[1].replace(/\B(?=(\d{3})+(?!\d))/g, '.')}-${partes[2].toUpperCase()}` : String(rut ?? '');
 }
 
-// El botón de copiar (M6): ui.js lo muestra si hay portapapeles y anuncia «Copiado» en la región
+// El botón de copiar: ui.js lo muestra si hay portapapeles y anuncia «Copiado» en la región
 // data-anuncio. Sin JavaScript queda oculto (hidden): el valor ya está a la vista para seleccionarlo. Su
 // texto es solo texto: ui.js lo cambia por «Copiado» y lo restaura.
 export const botonCopiar = (valor, que) => `<button type="button" data-copiar="${escapar(valor)}" hidden>Copiar ${escapar(que)}</button>`;

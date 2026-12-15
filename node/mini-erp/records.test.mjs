@@ -62,7 +62,7 @@ test('la ficha de un cliente: cifras, ventas por mes, contacto, sus documentos y
   assert.ok(html.includes('-$61.761'));
   // Lo que le vendes, con enlace a la ficha de cada producto.
   assert.ok(hrefs(html).includes('/productos/PRD-008'));
-  // Copiar el RUT (M6): un botón oculto sin JavaScript y la región que anuncia.
+  // Copiar el RUT: un botón oculto sin JavaScript y la región que anuncia.
   assert.ok(etiquetas(html, 'button').some((b) => b['data-copiar'] === '22222222-2' && Object.hasOwn(b, 'hidden')));
   assert.equal(etiquetas(html, 'p').filter((p) => Object.hasOwn(p, 'data-anuncio') && p['aria-live'] === 'polite').length, 1);
 });
@@ -319,7 +319,7 @@ test('las listas enlazan cada contraparte y cada producto a su ficha', async () 
   assert.ok(hrefs(await pagina('/productos')).includes('/productos/SRV-001'));
   assert.ok(hrefs(await pagina('/ventas')).includes('/clientes/22222222-2'));
   assert.ok(hrefs(await pagina('/compras')).includes('/proveedores/77777777-7'));
-  // La fila entera es el enlace (M2), con el enlace de verdad adentro.
+  // La fila entera es el enlace, con el enlace de verdad adentro.
   assert.match(clientes, /<tr class="fila-enlace">[\s\S]*?<a class="estirar" href="\/clientes\//);
 });
 
@@ -351,7 +351,7 @@ test('el documento: el PDF primero, la línea de tiempo y las referencias en los
   assert.ok(desdeLaNota.includes('Devolución de 10 sacos'));
 });
 
-test('el XML va plegado y cerrado (M7); copiar el folio y el RUT (M6) con su región que anuncia', async () => {
+test('el XML va plegado y cerrado; copiar el folio y el RUT con su región que anuncia', async () => {
   const html = await pagina('/ventas/11111111-1_33_1201');
   const plegado = etiquetas(html, 'details').find((d) => d.class === 'xml-plegado');
   assert.ok(plegado, 'sin el <details> del XML');

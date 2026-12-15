@@ -1,4 +1,4 @@
-// Los recorridos del Mini ERP en un navegador de verdad (plan, §9.4): Chromium y WebKit, en escritorio y en un
+// Los recorridos del Mini ERP en un navegador de verdad: Chromium y WebKit, en escritorio y en un
 // teléfono de 390 px. Cada recorrido levanta su propio ERP en este proceso (testing/site.mjs, con el almacén en
 // una carpeta temporal) y carga el widget desde un widget falso de esta misma máquina (testing/widget-falso.mjs):
 // nada sale a la red.
@@ -144,7 +144,7 @@ async function recorrer(nombreNav, browser, pantalla, rec) {
     errores.push(`${texto} (${url})`);
   });
   page.on('pageerror', (e) => {
-    // Chromium rechaza por su cuenta la transición automática entre páginas (M1, @view-transition) cuando la
+    // Chromium rechaza por su cuenta la transición automática entre páginas (@view-transition) cuando la
     // salta: otra navegación encima, la página ya se mostró o la ventana cambió de tamaño. Ningún script de la
     // página puede atender esa promesa (se probó con un oyente de pageswap y pagereveal inyectado antes que todo),
     // y la navegación termina bien: no es un error del ERP. Se cuenta aparte.

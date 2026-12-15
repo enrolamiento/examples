@@ -1,4 +1,4 @@
-// Los diez recorridos de §9.4 del plan. Cada uno es { nombre, sitio, correr, … }:
+// Los diez recorridos. Cada uno es { nombre, sitio, correr, … }:
 //   sitio(): las opciones de levantarSitio (testing/site.mjs) para el ERP del recorrido; el widget lo pone correr.mjs.
 //   correr(t): el recorrido. `t` trae la página, el sitio y las ayudas (correr.mjs): ok, igual, ir, esperarRuta,
 //     marco, tabular, axe, capturar, levantar (otro ERP, para otro estado).

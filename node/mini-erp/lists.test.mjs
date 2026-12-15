@@ -1,4 +1,4 @@
-// Las listas completas y el buscador, por HTTP (Fases 4 y 5): paginadas de a 50, filtros como enlaces con
+// Las listas completas y el buscador, por HTTP: paginadas de a 50, filtros como enlaces con
 // su conteo, orden por columna, el pie con la suma de lo filtrado, el CSV con los mismos filtros y /buscar
 // como página y como JSON. Con el ERP de testing/site.mjs, en este mismo proceso.
 import { after, test } from 'node:test';

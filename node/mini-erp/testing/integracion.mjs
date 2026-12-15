@@ -1,7 +1,7 @@
 // Lo que la integración le responde al navegador y a la API, pedido por pedido, para compararlo entre dos
-// versiones del Mini ERP (plan §9.3, «La integración, intacta»). integracion.test.mjs corre estos pedidos
-// contra el ERP de hoy y los compara con los que se guardaron de erp-phase-0, antes del rediseño, en
-// integracion-fase-0.json.
+// versiones del Mini ERP. integracion.test.mjs corre estos pedidos contra el ERP de hoy y los compara con
+// los que se guardaron en integracion-fase-0.json de la versión de antes del rediseño de las pantallas (la
+// «fase 0»: las vistas ya separadas en views/, con las mismas rutas de integración que antes).
 //
 // El ERP se arma como lo arma server.mjs: leerConfig con un entorno, el almacén de verdad en una carpeta
 // temporal, el receptor de notices.mjs y el cliente del SDK para las sesiones. Lo único de mentira es lo que
@@ -14,9 +14,10 @@
 //
 // Para regenerar el archivo guardado (solo después de leer la nota de integracion.test.mjs):
 //
-//   git worktree add --detach /tmp/erp-fase-0 erp-phase-0 && (cd /tmp/erp-fase-0/node && npm ci --ignore-scripts)
-//   node mini-erp/testing/integracion.mjs /tmp/erp-fase-0/node/mini-erp      (desde node/ de la versión de hoy)
-//   git worktree remove --force /tmp/erp-fase-0
+//   (desde node/ de la versión de hoy; <referencia> es el commit de la versión que se toma como referencia)
+//   git worktree add --detach ../../erp-referencia <referencia> && (cd ../../erp-referencia/node && npm ci --ignore-scripts)
+//   node mini-erp/testing/integracion.mjs ../../erp-referencia/node/mini-erp
+//   git worktree remove --force ../../erp-referencia
 
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
@@ -445,7 +446,7 @@ async function cerrar(servidor) {
   await new Promise((listo) => servidor.close(listo));
 }
 
-// node mini-erp/testing/integracion.mjs <carpeta mini-erp/ de erp-phase-0>: guarda sus respuestas.
+// node mini-erp/testing/integracion.mjs <carpeta mini-erp/ de la versión de referencia>: guarda sus respuestas.
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const carpeta = process.argv[2];
   if (!carpeta) {

@@ -9,7 +9,7 @@
 // El signo y el alcance de cada tipo de DTE, en una tabla y no en un if.
 //
 //   signo  cómo cuenta el documento en el `monto_total` de clientes.json y proveedores.json. Es la regla del
-//          generador del respaldo (regla C2): las notas de crédito (61 y 112) restan; todo lo demás suma,
+//          generador del respaldo: las notas de crédito (61 y 112) restan; todo lo demás suma,
 //          las notas de débito (56 y 111) incluidas. La prueba de consistencia compara contra ese monto.
 //   suma   si el documento entra en las cifras del negocio (ventas, compras, IVA, mejores clientes). Lo que
 //          no entra se cuenta aparte, con su tipo, para que la cifra nunca afirme más de lo que es.
@@ -46,7 +46,7 @@ export const monedaDe = (d) => {
   return PESOS.has(d.moneda.trim().toUpperCase()) ? 'CLP' : d.moneda;
 };
 
-// Un total que no es número cuenta 0, como en la regla C2 (un total null cuenta 0).
+// Un total que no es número cuenta 0, como en el generador del respaldo (un total null cuenta 0).
 const numeroO0 = (valor) => (typeof valor === 'number' && Number.isFinite(valor) ? valor : 0);
 const totalDe = (d) => numeroO0(d.totales?.total);
 const ivaDe = (d) => numeroO0(d.totales?.iva);

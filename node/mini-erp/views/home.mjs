@@ -170,12 +170,12 @@ function avisoDelEstado(estado) {
   return '';
 }
 
-// Un número que cuenta (M4): el valor real, para el lector de pantalla, y su gemelo aria-hidden que ui.js
+// Un número que cuenta: el valor real, para el lector de pantalla, y su gemelo aria-hidden que ui.js
 // anima hasta data-contar. Sin JavaScript, el gemelo ya trae el valor final escrito.
 const queCuenta = (valor) =>
   `<span class="solo-lectores">${escapar(numero(valor))}</span><span aria-hidden="true" data-contar="${escapar(String(valor))}">${escapar(numero(valor))}</span>`;
 
-// El cartel «Llegó tu empresa» (M4): solo al volver del recorrido y con datos. Se cierra con un enlace al
+// El cartel «Llegó tu empresa»: solo al volver del recorrido y con datos. Se cierra con un enlace al
 // inicio sin ?llego=1: funciona sin JavaScript. data-llegada le dice a ui.js que la dirección trae el cartel,
 // para quitarle el ?llego=1 y que recargar o volver atrás no lo repita.
 function cartelDeLlegada(config, resumen, razon) {
@@ -297,7 +297,7 @@ function faltantes(resumen) {
 `;
 }
 
-// Ventas por mes: el gráfico (M5) y, para quien no lo ve, los números en una tabla plegada.
+// Ventas por mes: el gráfico y, para quien no lo ve, los números en una tabla plegada.
 function ventasPorMes(resumen, enElPeriodo) {
   const barras = resumen.porMes.map((m) => ({ etiqueta: mesCorto(m.mes), titulo: mesLargo(m.mes), valor: m.ventas }));
   const filasHtml = resumen.porMes.map(
@@ -371,7 +371,7 @@ function catalogo(resumen) {
 }
 
 // «Empezar de nuevo»: un POST a /reiniciar que funciona sin JavaScript. Con ui.js, pide confirmación en un
-// <dialog> con el nombre de la empresa (M12). La ruta sigue exigiendo el Origin del propio ERP.
+// <dialog> con el nombre de la empresa. La ruta sigue exigiendo el Origin del propio ERP.
 function zonaDeReinicio(config, razon) {
   const marca = config.marca.nombre;
   const pregunta = razon
