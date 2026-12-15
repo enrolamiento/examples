@@ -19,7 +19,9 @@
 // se ignora; una página fuera de rango se corrige a la más cercana. Nada de eso es un error.
 //
 // Las cuentas son de analytics.mjs. Acá se arma, una vez por juego de datos, el índice sobre el que se
-// responde todo; se descarta cuando el almacén cambia (un reemplazo o un borrado).
+// responde todo; se descarta cuando el almacén cambia (un reemplazo o un borrado). Sobre ese índice, el
+// tablero y cada ficha se calculan una sola vez por lo que los cambia (el año del tablero, la ficha pedida,
+// el día de hoy) y se guardan con el índice, así que se descartan con él; lo paginado se corta por pedido.
 
 import {
   catalogoDe,
@@ -45,6 +47,11 @@ import { armarIndiceDeBusqueda, buscar as buscarEnIndice } from './search.mjs';
 import { JSON_DEL_RESPALDO } from './store.mjs';
 
 export const POR_PAGINA = 50;
+// Cuántas fichas calculadas se guardan por juego de datos. En la demo alojada cada visitante puede abrir
+// fichas sin fin: pasado el tope, se descarta la usada hace más tiempo (y se recalcula si vuelve).
+export const TOPE_DE_FICHAS = 200;
+// Cuántos tableros calculados se guardan: uno por año del selector y por día; con este tope alcanza.
+const TOPE_DE_RESUMENES = 32;
 
 // Cada libro de documentos: de dónde salen, qué lado es la contraparte y cuál es su ficha.
 const DOCUMENTOS = {
@@ -128,6 +135,42 @@ function ordenar(lista, tipo, params) {
   return { filas: ordenada.map(([, item]) => item), orden: { campo, sentido } };
 }
 
+// Una caché con tope que descarta la entrada usada hace más tiempo. Un Map recuerda el orden en que se
+// guardó cada clave: usar una la vuelve a poner al final, así la primera es siempre la más vieja. Si
+// calcular falla, no se guarda nada. Con tope 0 no guarda: calcula cada vez.
+function cacheConTope(tope) {
+  const entradas = new Map();
+  return {
+    obtener(clave, calcular) {
+      if (entradas.has(clave)) {
+        const valor = entradas.get(clave);
+        entradas.delete(clave);
+        entradas.set(clave, valor);
+        return valor;
+      }
+      const valor = calcular();
+      if (tope > 0) {
+        entradas.set(clave, valor);
+        while (entradas.size > tope) entradas.delete(entradas.keys().next().value);
+      }
+      return valor;
+    },
+    get tamano() {
+      return entradas.size;
+    },
+  };
+}
+
+// Lo calculado se comparte entre pedidos: se congela para que una pantalla que lo modificara por error
+// falle en las pruebas en vez de cambiar lo que ve el pedido siguiente. Solo lo que se calculó acá; los
+// objetos del índice (documentos, contrapartes, productos) se recorren pero no se tocan.
+function congelar(valor, delIndice) {
+  if (valor === null || typeof valor !== 'object' || delIndice.has(valor) || Object.isFrozen(valor)) return valor;
+  Object.freeze(valor);
+  for (const hijo of Object.values(valor)) congelar(hijo, delIndice);
+  return valor;
+}
+
 // El día de hoy en la hora de esta máquina, AAAA-MM-DD. Solo si quien crea las consultas no lo da.
 function hoyLocal() {
   const ahora = new Date();
@@ -136,7 +179,7 @@ function hoyLocal() {
 
 // El índice de un juego de datos: los documentos con su contraparte, los mapas por id, RUT y código, las
 // referencias en los dos sentidos y los agregados que no dependen del pedido. Se arma de una vez.
-function armarIndice(leer, { catalogo: modoDelCatalogo }) {
+function armarIndice(leer, { catalogo: modoDelCatalogo, topeDeFichas }) {
   const json = Object.fromEntries(JSON_DEL_RESPALDO.map((nombre) => [nombre, leer(nombre)]));
   const itemsDe = (nombre) => (Array.isArray(json[nombre]?.items) ? json[nombre].items : []);
   const empresaDe = json.ventas?.empresa ?? json.compras?.empresa ?? null;
@@ -179,7 +222,7 @@ function armarIndice(leer, { catalogo: modoDelCatalogo }) {
   const vendidos = porProducto(itemsDe('ventas'));
   const filasDeProductos = productos.map((p) => ({ ...p, monto: vendidos.get(p.codigo)?.monto ?? 0, cantidad: vendidos.get(p.codigo)?.cantidad ?? 0 }));
 
-  return {
+  const indice = {
     hayDatos,
     empresa: empresaDe ? { rut: empresaDe.rut ?? null, razon_social: empresaDe.razon_social ?? null } : null,
     libros,
@@ -188,6 +231,21 @@ function armarIndice(leer, { catalogo: modoDelCatalogo }) {
     faltantes: itemsDe('faltantes'),
     catalogo: catalogoDe(productos, { modo: modoDelCatalogo }),
   };
+  // Los objetos del índice (y los que vienen tal cual del almacén), que lo calculado solo referencia:
+  // congelar no entra en ellos.
+  indice.delIndice = new WeakSet([
+    ...Object.values(libros).flatMap((l) => l.documentos.flatMap((d) => [d, d.contraparte])),
+    ...Object.values(maestros).flatMap((m) => m.filas),
+    ...filasDeProductos,
+    indice.faltantes,
+    ...indice.faltantes.filter((f) => f !== null && typeof f === 'object'),
+    indice.catalogo,
+    ...(indice.empresa ? [indice.empresa] : []),
+  ]);
+  // Lo calculado sobre este índice: el tablero por año y día, y las fichas, con tope.
+  indice.resumenes = cacheConTope(TOPE_DE_RESUMENES);
+  indice.fichas = cacheConTope(topeDeFichas);
+  return indice;
 }
 
 // almacen: el de store.mjs (o cualquiera con leer y estado). Opciones:
@@ -196,8 +254,14 @@ function armarIndice(leer, { catalogo: modoDelCatalogo }) {
 //             sin él, se decide mirando productos.json (analytics.catalogoDe)
 //   enlaceDeFicha  (cual, clave) → la dirección de una ficha o null, para los resultados del buscador;
 //             app.mjs pasa la de sus fichas (search.mjs tiene una por omisión)
-export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeFicha = undefined } = {}) {
+//   topeDeFichas  cuántas fichas calculadas se guardan (TOPE_DE_FICHAS); 0 no guarda ninguna
+//   alCalcular  (que, clave) → nada; se llama cada vez que el tablero ('resumen') o una ficha ('ficha') se
+//             calcula de verdad y no sale de lo guardado. Es para las pruebas que cuentan trabajo.
+export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeFicha = undefined, topeDeFichas = TOPE_DE_FICHAS, alCalcular = null } = {}) {
+  if (!Number.isInteger(topeDeFichas) || topeDeFichas < 0) throw new TypeError('crearConsultas: topeDeFichas debe ser un entero mayor o igual a 0.');
+  if (alCalcular !== null && typeof alCalcular !== 'function') throw new TypeError('crearConsultas: alCalcular debe ser una función.');
   const hoyDe = () => (typeof hoy === 'function' ? hoy() : (hoy ?? hoyLocal()));
+  const calculado = (que, clave) => alCalcular?.(que, clave);
   let guardado = null;
 
   // El índice del juego de datos actual. Con un almacén que dice su versión, se compara la versión; si no,
@@ -205,13 +269,13 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
   function indice() {
     if (typeof almacen.version === 'function') {
       const version = almacen.version();
-      if (guardado?.version !== version) guardado = { version, indice: armarIndice(almacen.leer, { catalogo }) };
+      if (guardado?.version !== version) guardado = { version, indice: armarIndice(almacen.leer, { catalogo, topeDeFichas }) };
       return guardado.indice;
     }
     const leidos = JSON_DEL_RESPALDO.map((nombre) => almacen.leer(nombre));
     if (!guardado?.leidos?.every((json, i) => json === leidos[i])) {
       const cache = new Map(JSON_DEL_RESPALDO.map((nombre, i) => [nombre, leidos[i]]));
-      guardado = { leidos, indice: armarIndice((nombre) => cache.get(nombre), { catalogo }) };
+      guardado = { leidos, indice: armarIndice((nombre) => cache.get(nombre), { catalogo, topeDeFichas }) };
     }
     return guardado.indice;
   }
@@ -229,19 +293,34 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
   }
 
   // El tablero. anio: el del selector (un año sin documentos se ignora). null si no hay datos importados.
+  // Se calcula una vez por año efectivo y por día (los vencimientos dependen de hoy); el estado del aviso
+  // no es de los datos y se lee en cada pedido.
   function resumen({ anio = null } = {}) {
     const i = indice();
     if (!i.hayDatos) return null;
+    const hoyDelPedido = hoyDe();
+    // El año que de verdad usa el período: el pedido si tiene documentos, si no ninguno. Es la misma regla
+    // de analytics.periodoDe, así un año inválido no ocupa lugar en lo guardado.
+    i.anios ??= periodoDe([...i.libros.ventas.documentos, ...i.libros.compras.documentos], { hoy: hoyDelPedido }).anios;
+    const efectivo = anio !== null && anio !== '' && i.anios.includes(Number(anio)) ? Number(anio) : null;
+    const tablero = i.resumenes.obtener(JSON.stringify([efectivo, hoyDelPedido]), () => {
+      calculado('resumen', efectivo);
+      return congelar(calcularResumen(i, efectivo, hoyDelPedido), i.delIndice);
+    });
+    return { ...tablero, estado: almacen.estado() };
+  }
+
+  function calcularResumen(i, anio, hoyDelPedido) {
     const ventas = i.libros.ventas.documentos;
     const compras = i.libros.compras.documentos;
-    const hoyDelPedido = hoyDe();
     const periodo = periodoDe([...ventas, ...compras], { anio, hoy: hoyDelPedido });
     const nombresDeClientes = new Map(i.maestros.clientes.filas.map((c) => [c.rut, c.razon_social]));
     const nombresDeProductos = new Map(i.productos.filas.map((p) => [p.codigo, p.nombre]));
     const fuera = fueraDeLasCifras([...ventas, ...compras], periodo);
     return {
       empresa: i.empresa,
-      estado: almacen.estado(),
+      // Lo pone resumen en cada pedido; acá solo guarda su lugar entre las claves.
+      estado: null,
       conteos: conteos(),
       periodo,
       cifras: cifrasDe({ ventas, compras }, periodo),
@@ -401,13 +480,26 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     return null;
   }
 
+  // Las fichas se calculan una vez por ficha (y, las de contrapartes, por día: su período sin documentos
+  // termina hoy) y se guardan con tope; cada pedido corta solo su página de documentos o movimientos.
+  // Una clave que no está no se guarda: no hay nada que calcular.
   function fichaDeContraparte(cual, rut, params) {
     const i = indice();
     const contraparte = i.maestros[cual].porRut.get(rut);
     if (!contraparte) return null;
+    const hoyDelPedido = hoyDe();
+    const { documentos, ...resto } = i.fichas.obtener(JSON.stringify([cual, rut, hoyDelPedido]), () => {
+      calculado('ficha', `${cual}/${rut}`);
+      return congelar(calcularFichaDeContraparte(i, cual, contraparte, hoyDelPedido), i.delIndice);
+    });
+    return { contraparte: resto.contraparte, cifras: resto.cifras, periodo: resto.periodo, porMes: resto.porMes, documentos: filasPaginadas(documentos, params), productos: resto.productos };
+  }
+
+  function calcularFichaDeContraparte(i, cual, contraparte, hoyDelPedido) {
+    const { rut } = contraparte;
     const { libro } = CONTRAPARTES[cual];
     const suyos = i.libros[libro].documentos.filter((d) => d.contraparte.rut === rut);
-    const periodo = periodoDe(suyos, { hoy: hoyDe() });
+    const periodo = periodoDe(suyos, { hoy: hoyDelPedido });
     const enPesos = suyos.filter(entraEnLaSuma);
     // Lo que compró o vendió: en ventas, por código de producto; las líneas de compra no traen código
     // (regla P4 del respaldo), así que se agrupan por nombre.
@@ -430,8 +522,8 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
       cifras: { monto: contraparte.monto, fuera: contraparte.fuera, documentosFuera: suyos.length - enPesos.length, documentos: contraparte.documentos, primero: contraparte.primero, ultimo: contraparte.ultimo },
       periodo,
       porMes: porMesDe({ [libro]: suyos }, periodo).map((m) => ({ mes: m.mes, monto: m[libro] })),
-      // Del más nuevo al más antiguo, paginados como una lista.
-      documentos: filasPaginadas(ordenar(suyos, 'documentos', {}).filas, params),
+      // Del más nuevo al más antiguo; fichaDeContraparte los pagina como una lista.
+      documentos: ordenar(suyos, 'documentos', {}).filas,
       productos: [...productos.values()].sort((a, b) => b.monto - a.monto || comparar(texto(a.codigo ?? a.nombre), texto(b.codigo ?? b.nombre))),
     };
   }
@@ -440,6 +532,14 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     const i = indice();
     const producto = i.productos.porCodigo.get(codigo);
     if (!producto) return null;
+    const { movimientos, ...resto } = i.fichas.obtener(JSON.stringify(['productos', codigo]), () => {
+      calculado('ficha', `productos/${codigo}`);
+      return congelar(calcularFichaDeProducto(i, codigo, producto), i.delIndice);
+    });
+    return { producto: resto.producto, cifras: resto.cifras, precios: resto.precios, alias: resto.alias, movimientos: paginar(movimientos, params), clientes: resto.clientes, catalogo: resto.catalogo };
+  }
+
+  function calcularFichaDeProducto(i, codigo, producto) {
     const movimientos = [];
     const precios = [];
     const clientes = new Map();
@@ -468,7 +568,8 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
       cifras: { monto: producto.monto, cantidad: producto.cantidad, documentos: new Set(movimientos.map((m) => m.id)).size, primero: fechas[0] ?? null, ultimo: fechas.at(-1) ?? null },
       precios,
       alias: (Array.isArray(producto.alias) ? producto.alias : []).filter((a) => a !== producto.nombre),
-      movimientos: paginar(movimientos, params),
+      // Todos, del más nuevo al más antiguo; fichaDeProducto los pagina.
+      movimientos,
       clientes: [...clientes.values()].sort((a, b) => b.monto - a.monto || comparar(a.rut, b.rut)),
       // Si el catálogo reunió nombres (la ficha dice «se unieron» solo entonces).
       catalogo: i.catalogo,

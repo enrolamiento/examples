@@ -434,7 +434,7 @@ Lo que se copia está en la primera tabla. Lo demás arranca el ejemplo, dibuja 
 
 | Archivo | Qué hace | ¿Lo copia a su sistema? |
 |---|---|---|
-| [`queries.mjs`](queries.mjs) | La única puerta de las pantallas a los datos: resumen, listas, fichas, documentos y búsqueda, ya filtrados, ordenados y paginados. Arma su índice una vez por importación | No: su sistema ya consulta su base de datos |
+| [`queries.mjs`](queries.mjs) | La única puerta de las pantallas a los datos: resumen, listas, fichas, documentos y búsqueda, ya filtrados, ordenados y paginados. Arma su índice una vez por importación, y el tablero y cada ficha una vez por índice (las fichas, hasta `TOPE_DE_FICHAS`; pasado el tope, descarta la usada hace más tiempo) | No: su sistema ya consulta su base de datos |
 | [`analytics.mjs`](analytics.mjs) | Las cuentas, puras: cifras, por mes, mejores clientes, lo más vendido, referencias entre documentos y lo que no suma | No |
 | [`search.mjs`](search.mjs) | El buscador, puro: normaliza el texto y busca sin armar expresiones regulares | No |
 | [`csv.mjs`](csv.mjs) | Una lista a CSV, con la guarda contra fórmulas | No |
@@ -485,7 +485,9 @@ npm run test:cobertura                    # con la cobertura de analytics, queri
   sumado por contraparte calce con el respaldo. `queries.test.mjs` corre la suite de contrato de
   [`testing/contrato.mjs`](testing/contrato.mjs), con propiedades al azar con semilla: las páginas juntas dan la
   lista entera, el pie suma lo filtrado y los conteos de un filtro suman el total. Un fallo imprime la semilla y
-  se repite igual.
+  se repite igual. `queries-cache.test.mjs` cuenta cálculos, no milisegundos: veinte pedidos del inicio o de una
+  ficha calculan una sola vez, reemplazar o borrar obliga a recalcular, la caché de fichas no pasa su tope, y lo
+  guardado es idéntico a lo calculado sin guardar en todos los casos de la fábrica.
 - **Cada pantalla.** `home.test.mjs`, `lists.test.mjs`, `records.test.mjs`, `search.test.mjs`, `csv.test.mjs`,
   `charts.test.mjs`, `layout.test.mjs` y `views.test.mjs`, por HTTP contra el ERP de
   [`testing/site.mjs`](testing/site.mjs).
