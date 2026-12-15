@@ -168,14 +168,18 @@ const PDF = strToU8('%PDF-1.4\n% respaldo de prueba, sin contenido\n%%EOF\n');
 //
 // ventas, compras: [{ tipo, folio, fecha, vencimiento, formaPago, moneda, contraparte, lineas, referencias, totales, tipoNombre }]
 // faltantes: [{ id, sentido, tipo_dte, folio, motivo }]
-// catalogo: 'normalizado' (un producto por nombre, con sus alias) o 'sin_normalizar'
+// catalogo: 'normalizado' (un producto por `producto` de la línea, o su nombre, con sus alias) o 'sin_normalizar'
+//   (un producto por nombre, sin reunir nada)
 // sinPdf, xmlLatin1: cómo van los archivos de los documentos
-export function archivosDelRespaldo({ rut = RUT, razonSocial = 'Ferretería El Faro SpA', ventas = [], compras = [], faltantes = [], sinPdf = false, xmlLatin1 = false } = {}) {
+export function archivosDelRespaldo({ rut = RUT, razonSocial = 'Ferretería El Faro SpA', ventas = [], compras = [], faltantes = [], sinPdf = false, xmlLatin1 = false, catalogo = 'normalizado' } = {}) {
   const empresa = { rut, razon_social: razonSocial, giro: 'Venta al por menor de artículos de ferretería' };
+  // Sin normalizar, como el catálogo sin IA del generador: un producto por nombre tal como vino, sin
+  // reunir los nombres distintos de un mismo producto, con códigos PRD-0001… y todos como servicio.
+  const sinNormalizar = catalogo === 'sin_normalizar';
   const codigos = new Map();
   const codigoDe = (l) => {
-    const clave = l.producto ?? l.nombre;
-    if (!codigos.has(clave)) codigos.set(clave, { codigo: l.codigo ?? `PRD-${String(codigos.size + 1).padStart(3, '0')}`, nombres: new Set(), precios: [], unidad: l.unidad ?? null });
+    const clave = sinNormalizar ? l.nombre : (l.producto ?? l.nombre);
+    if (!codigos.has(clave)) codigos.set(clave, { codigo: sinNormalizar ? `PRD-${String(codigos.size + 1).padStart(4, '0')}` : (l.codigo ?? `PRD-${String(codigos.size + 1).padStart(3, '0')}`), nombres: new Set(), precios: [], unidad: l.unidad ?? null });
     const producto = codigos.get(clave);
     producto.nombres.add(l.nombre);
     producto.precios.push(l.precio);
@@ -186,7 +190,7 @@ export function archivosDelRespaldo({ rut = RUT, razonSocial = 'Ferretería El F
   const productos = [...codigos.entries()].map(([nombre, p]) => ({
     codigo: p.codigo,
     nombre,
-    tipo: 'producto',
+    tipo: sinNormalizar ? 'servicio' : 'producto',
     unidad: p.unidad,
     exento: false,
     precio: { ultimo: p.precios.at(-1), minimo: Math.min(...p.precios), maximo: Math.max(...p.precios) },
@@ -306,6 +310,14 @@ export const CASOS = {
     ventas: [
       { folio: 1, contraparte: contraparte(12345678, 'Comercial Sur Ltda.'), lineas: [linea('CEMENTO SACO 25KG', 1, 5190, { producto: 'Cemento 25 kg' })] },
       { folio: 2, contraparte: contraparte(23456789, 'Comercial Sur Ltda.'), lineas: [linea('Cemento 25 kg', 1, 5290)] },
+    ],
+  }),
+  // El catálogo llegó sin normalizar: los dos nombres del cemento quedan como dos productos.
+  catalogo_sin_normalizar: () => ({
+    catalogo: 'sin_normalizar',
+    ventas: [
+      { folio: 1, fecha: '2026-05-04', contraparte: CLIENTES[0], lineas: [linea('CEMENTO SACO 25KG', 4, 5190, { producto: 'Cemento 25 kg' }), linea('Despacho a domicilio', 1, 5000)] },
+      { folio: 2, fecha: '2026-06-11', contraparte: CLIENTES[1], lineas: [linea('Cemento 25 kg', 2, 5290)] },
     ],
   }),
   // Texto hostil en cada campo que se muestra: empresa, contrapartes, giro, tipo, productos, líneas y referencias.

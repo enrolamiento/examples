@@ -114,7 +114,15 @@ test('G5: las vistas no leen el almacén ni el disco: reciben los datos de quien
 });
 
 test('G6: ninguna ruta arma una expresión regular con un valor que llega del pedido', async () => {
-  for (const archivo of ['app.mjs', 'store.mjs', ...VISTAS]) assert.doesNotMatch(await leer(archivo), /new RegExp\(/, archivo);
+  for (const archivo of ['app.mjs', 'store.mjs', 'queries.mjs', 'analytics.mjs', ...VISTAS]) assert.doesNotMatch(await leer(archivo), /new RegExp\(/, archivo);
+});
+
+test('las cuentas son puras y las consultas son la única puerta: analytics no importa nada ni mira el reloj', async () => {
+  // Sin los comentarios: pueden nombrar el reloj para decir que no se usa.
+  const analytics = (await leer('analytics.mjs')).replace(/^\s*\/\/.*$/gm, '');
+  assert.deepEqual(importa(analytics), [], 'analytics.mjs importa algo');
+  assert.doesNotMatch(analytics, /\bDate\b|process\.|node:/, 'analytics.mjs mira el reloj, el proceso o el disco');
+  for (const modulo of importa(await leer('queries.mjs'))) assert.ok(['./analytics.mjs', './store.mjs'].includes(modulo), `queries.mjs importa ${modulo}`);
 });
 
 test('G7: el ejemplo no ganó dependencias: el SDK y fflate, nada más', async () => {
