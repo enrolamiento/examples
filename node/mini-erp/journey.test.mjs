@@ -596,7 +596,9 @@ test('en modo real sin RUT, el motivo con su título y sin widget', async () => 
     assert.ok(html.includes('<strong>Falta el RUT de la empresa</strong>'));
     assert.ok(!html.includes('id="portabilidad"'));
     assert.ok(!html.includes('data-tarjeta-alojada'));
-    assert.equal(etiquetas(html, 'script').length, 0);
+    // El único script es ui.js, que el marco pone en toda página: ni el widget ni journey.js.
+    assert.equal(etiquetas(html, 'script').filter((s) => s.src !== '/public/ui.js').length, 0);
+    assert.deepEqual(etiquetas(html, 'script'), [{ src: '/public/ui.js', defer: '' }]);
   } finally {
     await sitio.cerrar();
   }

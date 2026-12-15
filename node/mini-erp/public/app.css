@@ -12,7 +12,8 @@
 
    Una tarea que suma estilos no reordena lo de arriba: agrega su bloque al final, con un comentario
    «==== <su tarea> ====», dentro de la capa que le toca. Lo que se mueve va en su propio
-   @layer movimiento con su @media (prefers-reduced-motion: reduce). La guarda G2 lo revisa. */
+   @layer movimiento con su @media (prefers-reduced-motion: reduce). La guarda G2 lo revisa. Al
+   integrar la tarea, su bloque pasa adentro de la capa del mismo nombre, con el mismo comentario. */
 
 @layer base, layout, componentes, pantallas, movimiento;
 
@@ -1456,133 +1457,10 @@
       text-decoration: none;
     }
   }
-}
 
-/* ==== Movimiento ==== */
-
-/* Toda animación y transición del sitio está en esta capa (la guarda G2 lo exige). Reglas: de 120 a
-   200 ms, solo opacity y transform, y nada es necesario para leer o usar la página. Con
-   prefers-reduced-motion: reduce, todo se apaga al final de la capa. */
-@layer movimiento {
-  /* M1: el cambio de página se funde y el menú queda quieto. Solo CSS: sin soporte, navegación normal. */
-  @media (prefers-reduced-motion: no-preference) {
-    @view-transition {
-      navigation: auto;
-    }
-  }
-
-  .lateral {
-    view-transition-name: menu;
-  }
-
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: var(--duracion);
-    animation-timing-function: var(--curva);
-  }
-
-  /* M2: al pulsar, un botón o una tarjeta se hunde apenas. */
-  .boton,
-  a.tarjeta,
-  .cifras .cifra,
-  .saltar {
-    transition: transform var(--duracion) var(--curva);
-  }
-
-  .boton:active:not(:disabled),
-  a.tarjeta:active,
-  .cifras .cifra:active {
-    transform: scale(0.98);
-  }
-
-  /* El latido de «Esperando el aviso». */
-  .pulso::after {
-    animation: pulso 1.6s ease-out infinite;
-  }
-
-  @keyframes pulso {
-    from {
-      transform: scale(1);
-      opacity: 0.6;
-    }
-    to {
-      transform: scale(2.6);
-      opacity: 0;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after,
-    ::view-transition-group(*),
-    ::view-transition-old(*),
-    ::view-transition-new(*) {
-      animation: none !important;
-      transition: none !important;
-    }
-
-    .boton:active:not(:disabled),
-    a.tarjeta:active,
-    .cifras .cifra:active {
-      transform: none;
-    }
-  }
-
-  /* ==== Buscador ⌘K, copiar y confirmar: movimiento ==== */
-  /* El diálogo entra con un fundido y un leve acercamiento; el fondo, con un fundido. */
-  .buscador-dialogo[open],
-  .confirmacion[open] {
-    animation: dialogo-entra var(--duracion, 160ms) var(--curva, cubic-bezier(0.2, 0.7, 0.3, 1));
-  }
-
-  .buscador-dialogo[open]::backdrop,
-  .confirmacion[open]::backdrop {
-    animation: fondo-entra var(--duracion, 160ms) ease-out;
-  }
-
-  @keyframes dialogo-entra {
-    from {
-      opacity: 0;
-      transform: scale(0.98);
-    }
-  }
-
-  @keyframes fondo-entra {
-    from {
-      opacity: 0;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .buscador-dialogo[open],
-    .confirmacion[open],
-    .buscador-dialogo[open]::backdrop,
-    .confirmacion[open]::backdrop {
-      animation: none;
-    }
-  }
-}
-
-/* ==== Fase 6: Traer empresa ==== */
-/* El recorrido alrededor del widget y la página no encontrada. El widget se dibuja solo, en su iframe:
-   acá va lo que el ERP pone alrededor. Los tokens nuevos llevan su valor de respaldo por si esta hoja
-   se lee antes que la base. */
-
-@layer pantallas {
-  /* Lo que solo oye un lector de pantalla. Es la misma regla de componentes: repetida, no cambia nada. */
-  .solo-lectores {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
+  /* ==== Fase 6: Traer empresa ====
+     El recorrido alrededor del widget y la página no encontrada. El widget se dibuja solo, en su
+     iframe: acá va lo que el ERP pone alrededor. */
   /* Los avisos de error: el ícono, el texto que ocupa el ancho y «Reintentar» a la derecha. */
   .recorrido-aviso {
     align-items: center;
@@ -1932,7 +1810,112 @@
   }
 }
 
+/* ==== Movimiento ==== */
+
+/* Toda animación y transición del sitio está en esta capa (la guarda G2 lo exige). Reglas: de 120 a
+   200 ms, solo opacity y transform, y nada es necesario para leer o usar la página. Con
+   prefers-reduced-motion: reduce, todo se apaga al final de la capa. */
 @layer movimiento {
+  /* M1: el cambio de página se funde y el menú queda quieto. Solo CSS: sin soporte, navegación normal. */
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+      navigation: auto;
+    }
+  }
+
+  .lateral {
+    view-transition-name: menu;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--duracion);
+    animation-timing-function: var(--curva);
+  }
+
+  /* M2: al pulsar, un botón o una tarjeta se hunde apenas. */
+  .boton,
+  a.tarjeta,
+  .cifras .cifra,
+  .saltar {
+    transition: transform var(--duracion) var(--curva);
+  }
+
+  .boton:active:not(:disabled),
+  a.tarjeta:active,
+  .cifras .cifra:active {
+    transform: scale(0.98);
+  }
+
+  /* El latido de «Esperando el aviso». */
+  .pulso::after {
+    animation: pulso 1.6s ease-out infinite;
+  }
+
+  @keyframes pulso {
+    from {
+      transform: scale(1);
+      opacity: 0.6;
+    }
+    to {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after,
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    .boton:active:not(:disabled),
+    a.tarjeta:active,
+    .cifras .cifra:active {
+      transform: none;
+    }
+  }
+
+  /* ==== Buscador ⌘K, copiar y confirmar: movimiento ==== */
+  /* El diálogo entra con un fundido y un leve acercamiento; el fondo, con un fundido. */
+  .buscador-dialogo[open],
+  .confirmacion[open] {
+    animation: dialogo-entra var(--duracion, 160ms) var(--curva, cubic-bezier(0.2, 0.7, 0.3, 1));
+  }
+
+  .buscador-dialogo[open]::backdrop,
+  .confirmacion[open]::backdrop {
+    animation: fondo-entra var(--duracion, 160ms) ease-out;
+  }
+
+  @keyframes dialogo-entra {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+
+  @keyframes fondo-entra {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .buscador-dialogo[open],
+    .confirmacion[open],
+    .buscador-dialogo[open]::backdrop,
+    .confirmacion[open]::backdrop {
+      animation: none;
+    }
+  }
+
+  /* ==== Fase 6: Traer empresa (movimiento) ==== */
   /* El esqueleto late mientras carga, para que no parezca colgado. */
   .recorrido-hueso {
     animation: recorrido-latido 1.1s ease-in-out infinite alternate;
