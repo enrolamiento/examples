@@ -495,6 +495,14 @@ npm run test:cobertura                    # con la cobertura de analytics, queri
   toda animación del CSS se apaga con movimiento reducido, las pantallas no importan la integración ni la
   integración las pantallas, las vistas no leen del almacén, nada arma una expresión regular con texto del
   usuario y `package.json` no gana dependencias.
+- **Todo pasa por `escapar`.** `escape.test.mjs` (la guarda G8) lee cada `${…}` de cada plantilla de HTML de
+  `views/`: tiene que ser una llamada a `escapar` (o a `numero`, que solo devuelve cifras), un literal, una
+  cuenta, una constante del módulo hecha de literales, o HTML que armó una vista: una función de `views/` cuyos
+  `return` son todos seguros, o un nombre que termina en `Html` (`filasHtml`, `cuerpoHtml`), que la guarda
+  revisa donde nace. Quitar cualquier `escapar` de un dato la hace fallar, y también un `innerHTML` (o
+  parecido) en `public/`. Cómo lee el fuente, y lo que exige, está en
+  [`testing/plantillas.mjs`](testing/plantillas.mjs); sus propias pruebas, con vistas buenas y malas, en
+  `testing/plantillas.test.mjs`.
 
 `npm run test:cobertura` falla si `analytics.mjs`, `queries.mjs`, `search.mjs` o `csv.mjs` bajan de 90 % de líneas o de ramas.
 

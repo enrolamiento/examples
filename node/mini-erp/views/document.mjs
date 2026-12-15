@@ -32,13 +32,13 @@ function parteDelDocumento(titulo, parte = {}) {
 
 function lineaDelDetalle(linea, moneda) {
   const codigo = linea.codigo_producto ?? linea.codigos?.[0]?.valor ?? '';
-  const descuento = typeof linea.descuento_monto === 'number' && linea.descuento_monto !== 0
+  const descuentoHtml = typeof linea.descuento_monto === 'number' && linea.descuento_monto !== 0
     ? `<span class="secundario">Descuento ${escapar(monto(linea.descuento_monto, moneda))}${typeof linea.descuento_pct === 'number' ? ` (${escapar(numero(linea.descuento_pct))} %)` : ''}</span>`
     : '';
   return `<tr>
                 <td class="num tenue">${escapar(linea.linea)}</td>
                 <td class="mono">${escapar(codigo)}</td>
-                <td>${escapar(linea.nombre)}${linea.descripcion ? `<span class="secundario">${escapar(linea.descripcion)}</span>` : ''}${descuento}</td>
+                <td>${escapar(linea.nombre)}${linea.descripcion ? `<span class="secundario">${escapar(linea.descripcion)}</span>` : ''}${descuentoHtml}</td>
                 <td class="num sin-corte">${escapar(numero(linea.cantidad))}${linea.unidad ? ` ${escapar(linea.unidad)}` : ''}</td>
                 <td class="num">${escapar(monto(linea.precio_unitario, moneda))}</td>
                 <td class="num">${escapar(monto(linea.monto, moneda))}</td>
@@ -85,18 +85,18 @@ function documentoReferido(r, rutaDelLibro) {
 // nota de crédito que lo corrige, por ejemplo).
 function referenciasDelDocumento(refiereA, referidoPor, rutaDelLibro) {
   if (refiereA.length === 0 && referidoPor.length === 0) return '';
-  const ida = refiereA.map(
+  const idaHtml = refiereA.map(
     (r) => `<li>${documentoReferido(r, rutaDelLibro)}${r.fecha ? `, del ${escapar(fecha(r.fecha))}` : ''}${r.razon ? `: ${escapar(r.razon)}` : ''}</li>`,
   );
-  const vuelta = referidoPor.map(
+  const vueltaHtml = referidoPor.map(
     (r) => `<li>${documentoReferido(r, rutaDelLibro)}${r.fecha ? `, del ${escapar(fecha(r.fecha))}` : ''}</li>`,
   );
   return `
         <section class="tarjeta seccion" aria-labelledby="doc-referencias">
           <h2 class="tarjeta-titulo" id="doc-referencias">Referencias</h2>
           <div class="referencias-dos">
-            ${ida.length ? `<div><h3 class="referencias-titulo">Se refiere a</h3><ul class="referencias">${ida.join('')}</ul></div>` : ''}
-            ${vuelta.length ? `<div><h3 class="referencias-titulo">Se refieren a este</h3><ul class="referencias">${vuelta.join('')}</ul></div>` : ''}
+            ${idaHtml.length ? `<div><h3 class="referencias-titulo">Se refiere a</h3><ul class="referencias">${idaHtml.join('')}</ul></div>` : ''}
+            ${vueltaHtml.length ? `<div><h3 class="referencias-titulo">Se refieren a este</h3><ul class="referencias">${vueltaHtml.join('')}</ul></div>` : ''}
           </div>
         </section>`;
 }
@@ -110,24 +110,28 @@ function lineaDeTiempo(libro, documento, refiereA, referidoPor, contraparte) {
   const { ruta } = LIBROS[libro];
   const quien = contraparte?.razon_social ?? documento.contraparte?.razon_social ?? null;
   const forma = FORMAS_DE_PAGO[documento.forma_pago];
+  // Cada hito guarda texto, no HTML: el HTML se arma al final, al interpolar, y ahí se escapa. Un hito que
+  // nombra otro documento guarda la referencia (`referido`), y su enlace lo arma documentoReferido.
   const hitos = [
     {
       fecha: documento.fecha_emision,
-      titulo: escapar(libro === 'ventas' ? `Emitida${quien ? ` a ${quien}` : ''}` : `Recibida${quien ? ` de ${quien}` : ''}`),
-      detalle: escapar([fecha(documento.fecha_emision), `${monto(documento.totales?.total, documento.moneda)}${forma ? ` ${forma}` : ''}`].join(' · ')),
+      titulo: libro === 'ventas' ? `Emitida${quien ? ` a ${quien}` : ''}` : `Recibida${quien ? ` de ${quien}` : ''}`,
+      detalle: [fecha(documento.fecha_emision), `${monto(documento.totales?.total, documento.moneda)}${forma ? ` ${forma}` : ''}`].join(' · '),
     },
     ...refiereA.map((r) => ({
       fecha: r.fecha,
-      titulo: `Corrige o completa ${documentoReferido(r, ruta)}`,
-      detalle: escapar([r.fecha ? fecha(r.fecha) : null, r.razon].filter(Boolean).join(' · ')),
+      titulo: 'Corrige o completa ',
+      referido: r,
+      detalle: [r.fecha ? fecha(r.fecha) : null, r.razon].filter(Boolean).join(' · '),
     })),
     ...referidoPor.map((r) => ({
       fecha: r.fecha,
-      titulo: documentoReferido(r, ruta),
-      detalle: escapar(`${fecha(r.fecha)} · ${NOTAS_DE_CREDITO.includes(Number(r.tipo)) ? 'resta de este documento' : 'se refiere a este documento'}`),
+      titulo: '',
+      referido: r,
+      detalle: `${fecha(r.fecha)} · ${NOTAS_DE_CREDITO.includes(Number(r.tipo)) ? 'resta de este documento' : 'se refiere a este documento'}`,
     })),
     ...(documento.fecha_vencimiento
-      ? [{ fecha: documento.fecha_vencimiento, titulo: 'Vencimiento', detalle: escapar(`${fecha(documento.fecha_vencimiento)} · el respaldo no dice si se pagó`) }]
+      ? [{ fecha: documento.fecha_vencimiento, titulo: 'Vencimiento', detalle: `${fecha(documento.fecha_vencimiento)} · el respaldo no dice si se pagó` }]
       : []),
   ];
   const ordenable = (f) => (typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : '9999');
@@ -135,27 +139,27 @@ function lineaDeTiempo(libro, documento, refiereA, referidoPor, contraparte) {
   return `<section class="tarjeta seccion" aria-labelledby="doc-tiempo">
             <h2 class="tarjeta-titulo" id="doc-tiempo">Línea de tiempo</h2>
             <ol class="linea-de-tiempo">
-              ${ordenados.map(([h]) => `<li><span class="linea-de-tiempo-titulo">${h.titulo}</span><span class="tenue">${h.detalle}</span></li>`).join('\n              ')}
+              ${ordenados.map(([h]) => `<li><span class="linea-de-tiempo-titulo">${escapar(h.titulo)}${h.referido ? documentoReferido(h.referido, ruta) : ''}</span><span class="tenue">${escapar(h.detalle)}</span></li>`).join('\n              ')}
             </ol>
           </section>`;
 }
 
 // Lo que el ERP reconoce del documento: su contraparte y, por línea, su producto del catálogo.
 function enElErp(config, libro, documento, contraparte, lineas) {
-  const items = [];
+  const itemsHtml = [];
   if (contraparte) {
     const verbo = libro === 'ventas' ? 'Le vendes' : 'Le compras';
-    items.push(`<div><dt>${escapar(libro === 'ventas' ? 'Cliente' : 'Proveedor')}</dt><dd>${enlaceAFicha(contraparte.cual, contraparte.rut, contraparte.razon_social ?? contraparte.rut)}<span class="secundario">${escapar(`${verbo} desde el ${fecha(contraparte.primero)} · ${cuantos(contraparte.documentos, 'documento', 'documentos')}`)}</span></dd></div>`);
+    itemsHtml.push(`<div><dt>${escapar(libro === 'ventas' ? 'Cliente' : 'Proveedor')}</dt><dd>${enlaceAFicha(contraparte.cual, contraparte.rut, contraparte.razon_social ?? contraparte.rut)}<span class="secundario">${escapar(`${verbo} desde el ${fecha(contraparte.primero)} · ${cuantos(contraparte.documentos, 'documento', 'documentos')}`)}</span></dd></div>`);
   }
   for (const { linea, producto } of lineas) {
     if (!producto) continue;
-    items.push(`<div><dt>${escapar(`Línea ${linea ?? '—'}`)}</dt><dd>${enlaceAFicha('productos', producto.codigo, producto.nombre ?? producto.codigo)}</dd></div>`);
+    itemsHtml.push(`<div><dt>${escapar(`Línea ${linea ?? '—'}`)}</dt><dd>${enlaceAFicha('productos', producto.codigo, producto.nombre ?? producto.codigo)}</dd></div>`);
   }
-  if (items.length === 0) return '';
+  if (itemsHtml.length === 0) return '';
   return `<section class="tarjeta seccion" aria-labelledby="doc-en-el-erp">
             <h2 class="tarjeta-titulo" id="doc-en-el-erp">En ${escapar(config.marca.nombre)}</h2>
             <dl class="datos">
-              ${items.join('\n              ')}
+              ${itemsHtml.join('\n              ')}
             </dl>
           </section>`;
 }
@@ -166,18 +170,18 @@ function enElErp(config, libro, documento, contraparte, lineas) {
 function compraContraVenta(documento, lineas) {
   if ((documento.moneda ?? 'CLP') !== 'CLP') return '';
   const porLinea = new Map((documento.detalle ?? []).map((l) => [l.linea, l]));
-  const filas = lineas
+  const filasHtml = lineas
     .filter(({ linea, producto }) => producto && producto.moneda === 'CLP' && typeof producto.precio === 'number' && typeof porLinea.get(linea)?.precio_unitario === 'number')
     .map(({ linea, producto }) => `<li>
               ${enlaceAFicha('productos', producto.codigo, producto.nombre ?? producto.codigo, 'compra-venta-nombre')}
               <span>Lo compras a <strong>${escapar(monto(porLinea.get(linea).precio_unitario))}</strong> y lo vendes a <strong>${escapar(monto(producto.precio))}</strong></span>
             </li>`);
-  if (filas.length === 0) return '';
+  if (filasHtml.length === 0) return '';
   return `<section class="tarjeta seccion" aria-labelledby="doc-compra-venta">
             <h2 class="tarjeta-titulo" id="doc-compra-venta">Lo compras a… y lo vendes a…</h2>
             <p class="tenue">El precio de esta factura contra el precio último de venta del catálogo. Solo las líneas cuyo nombre calza exacto con un producto.</p>
             <ul class="compra-venta">
-            ${filas.join('\n            ')}
+            ${filasHtml.join('\n            ')}
             </ul>
           </section>`;
 }
@@ -190,16 +194,16 @@ export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiere
   const base = `${ruta}/${documento.id}`;
   const nombre = `${nombreDelTipo(documento)} N° ${documento.folio}`;
   const moneda = documento.moneda;
-  const filas = (documento.detalle ?? []).map((linea) => lineaDelDetalle(linea, moneda));
+  const filasHtml = (documento.detalle ?? []).map((linea) => lineaDelDetalle(linea, moneda));
   // Sin las de queries, las referencias que trae el documento, sin enlace.
   const ida = refiereA ?? (Array.isArray(documento.referencias) ? documento.referencias : []).map((r) => ({ tipo: r.tipo_doc, folio: r.folio, fecha: r.fecha, razon: r.razon, id: null }));
   const rutContraparte = contraparte?.rut ?? (libro === 'ventas' ? documento.receptor?.rut : documento.emisor?.rut) ?? null;
   const corregida = referidoPor.some((r) => NOTAS_DE_CREDITO.includes(Number(r.tipo)));
-  const insignias = [
+  const insigniasHtml = [
     documento.estado_sii ? `<span class="insignia${/acept/i.test(documento.estado_sii) ? ' insignia-exito' : ''}">${escapar(documento.estado_sii)}</span>` : '',
     corregida ? '<span class="insignia insignia-aviso">Con nota de crédito</span>' : '',
   ].filter(Boolean);
-  const acciones = [
+  const accionesHtml = [
     botonCopiar(String(documento.folio ?? ''), 'folio'),
     rutContraparte ? botonCopiar(rutContraparte, 'RUT') : '',
     xml ? `<a class="boton" href="${escapar(base)}/xml" download="${escapar(documento.id)}.xml">Descargar XML</a>` : '',
@@ -216,9 +220,9 @@ export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiere
             <p class="sobretitulo">${escapar(nombreDelTipo(documento))} · tipo ${escapar(documento.tipo_dte)}${rutContraparte ? ` · ${escapar(libro === 'ventas' ? 'cliente' : 'proveedor')} <span class="mono">${escapar(rutConPuntos(rutContraparte))}</span>` : ''}</p>
             <h1>Folio ${escapar(documento.folio)} · ${escapar(monto(documento.totales?.total, moneda))}</h1>
             <p class="entrada">${escapar(emitido)} ${escapar(fecha(documento.fecha_emision))}${documento.fecha_vencimiento ? escapar(` · vence el ${fecha(documento.fecha_vencimiento)}`) : ''}</p>
-            ${insignias.length ? `<p class="documento-insignias">${insignias.join(' ')}</p>` : ''}
+            ${insigniasHtml.length ? `<p class="documento-insignias">${insigniasHtml.join(' ')}</p>` : ''}
           </div>
-          <div class="acciones">${acciones.join('')}</div>
+          <div class="acciones">${accionesHtml.join('')}</div>
         </header>
         <div class="documento-rejilla">
           <section class="tarjeta seccion documento-pdf" aria-labelledby="doc-pdf">
@@ -240,7 +244,7 @@ export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiere
             <table class="tabla">
               <thead><tr><th scope="col" class="num">#</th><th scope="col">Código</th><th scope="col">Descripción</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Precio unitario</th><th scope="col" class="num">Monto</th></tr></thead>
               <tbody>
-              ${filas.join('\n              ')}
+              ${filasHtml.join('\n              ')}
               </tbody>
             </table>
           </div>

@@ -48,7 +48,7 @@ const NOTA_DEL_MODO = {
 };
 
 function paginaVacia(config, { esperando = false } = {}) {
-  const nombre = escapar(config.marca.nombre);
+  const nombreHtml = escapar(config.marca.nombre);
   return pagina(config, {
     titulo: 'Inicio',
     actual: '/',
@@ -58,7 +58,7 @@ function paginaVacia(config, { esperando = false } = {}) {
             <path d="M6 18h36M16 27h16M16 33h10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
           </svg>
           <h1>Trae tu empresa desde el facturador gratuito</h1>
-          <p class="entrada">La empresa certifica su facturación electrónica sin salir de ${nombre}. Al terminar, el respaldo
+          <p class="entrada">La empresa certifica su facturación electrónica sin salir de ${nombreHtml}. Al terminar, el respaldo
             del facturador gratuito del SII llega solo, con lo que la empresa ya tenía ahí.</p>
           <ul class="vacio-lista">
             <li>Productos</li>
@@ -83,7 +83,7 @@ function paginaVacia(config, { esperando = false } = {}) {
             </li>
             <li class="tarjeta">
               <h3>Llega su historia</h3>
-              <p class="tenue">Un aviso firmado trae el respaldo, y ${nombre} lo importa solo.</p>
+              <p class="tenue">Un aviso firmado trae el respaldo, y ${nombreHtml} lo importa solo.</p>
             </li>
           </ol>
         </section>`,
@@ -94,13 +94,13 @@ function paginaVacia(config, { esperando = false } = {}) {
 // haga nada: puede ser un recorrido abandonado. Por eso la invitación sigue siendo lo principal, y arriba
 // va qué falta y dónde seguirlo.
 function avisoEsperando(config) {
-  const marca = escapar(config.marca.nombre);
+  const marcaHtml = escapar(config.marca.nombre);
   return `        <section class="aviso inicio-espera" aria-labelledby="espera-titulo" role="status">
           <span class="pulso" aria-hidden="true"></span>
           <div class="inicio-espera-texto">
             <h2 id="espera-titulo">Esperando el aviso</h2>
             <p>Hay un recorrido empezado. Falta que la empresa termine los pasos del widget y que llegue el aviso de
-              Enrolamiento con el respaldo, que suele tardar uno o dos minutos; después ${marca} lo importa solo.</p>
+              Enrolamiento con el respaldo, que suele tardar uno o dos minutos; después ${marcaHtml} lo importa solo.</p>
           </div>
           <a class="boton boton-chico" href="/recorrido">Seguirlo en Traer empresa</a>
         </section>
@@ -210,13 +210,13 @@ function textoDelPeriodo(periodo) {
 function selectorDeAnio(periodo) {
   if (!Array.isArray(periodo.anios) || periodo.anios.length < 2) return '';
   const opcion = (href, texto, actual) => `<li><a href="${escapar(href)}"${actual ? ' aria-current="page"' : ''}>${escapar(texto)}</a></li>`;
-  const opciones = [
+  const opcionesHtml = [
     opcion('/', 'Últimos 12 meses', periodo.anio === null),
     ...[...periodo.anios].reverse().map((a) => opcion(`/?anio=${a}`, String(a), periodo.anio === a)),
   ];
   return `        <nav class="inicio-anios" aria-label="Período de las cifras">
           <ul>
-            ${opciones.join('\n            ')}
+            ${opcionesHtml.join('\n            ')}
           </ul>
         </nav>
 `;
@@ -277,7 +277,7 @@ const SENTIDO = { emitidos: 'emitido', recibidos: 'recibido' };
 function faltantes(resumen) {
   const lista = Array.isArray(resumen.faltantes) ? resumen.faltantes : [];
   if (lista.length === 0) return '';
-  const items = lista.map((f) => {
+  const itemsHtml = lista.map((f) => {
     const partes = [`Tipo ${f?.tipo_dte ?? '—'}, folio ${f?.folio ?? '—'}`];
     if (Object.hasOwn(SENTIDO, f?.sentido ?? '')) partes.push(SENTIDO[f.sentido]);
     return `<li>${escapar(partes.join(', '))}${f?.motivo ? `: ${escapar(f.motivo)}` : ''}</li>`;
@@ -289,7 +289,7 @@ function faltantes(resumen) {
           <details>
             <summary>Ver cuáles</summary>
             <ul>
-              ${items.join('\n              ')}
+              ${itemsHtml.join('\n              ')}
             </ul>
           </details>
         </section>
@@ -299,7 +299,7 @@ function faltantes(resumen) {
 // Ventas por mes: el gráfico (M5) y, para quien no lo ve, los números en una tabla plegada.
 function ventasPorMes(resumen, enElPeriodo) {
   const barras = resumen.porMes.map((m) => ({ etiqueta: mesCorto(m.mes), titulo: mesLargo(m.mes), valor: m.ventas }));
-  const filas = resumen.porMes.map(
+  const filasHtml = resumen.porMes.map(
     (m) => `<tr><th scope="row">${escapar(mesLargo(m.mes))}</th><td class="num">${escapar(monto(m.ventas))}</td><td class="num">${escapar(monto(m.compras))}</td></tr>`,
   );
   return `        <section class="tarjeta inicio-bloque" aria-labelledby="por-mes-titulo">
@@ -315,7 +315,7 @@ function ventasPorMes(resumen, enElPeriodo) {
               <table class="tabla">
                 <thead><tr><th scope="col">Mes</th><th scope="col" class="num">Ventas</th><th scope="col" class="num">Compras</th></tr></thead>
                 <tbody>
-                  ${filas.join('\n                  ')}
+                  ${filasHtml.join('\n                  ')}
                 </tbody>
               </table>
             </div>
@@ -326,18 +326,18 @@ function ventasPorMes(resumen, enElPeriodo) {
 // Una lista de los primeros (clientes o productos), cada uno con su barra respecto del primero.
 function primeros({ id, titulo, ver, items, vacia, regla }) {
   const maximo = items.reduce((m, i) => Math.max(m, i.monto), 0);
-  const cuerpo =
+  const cuerpoHtml =
     items.length === 0
       ? `<p class="tenue">${escapar(vacia)}</p>`
       : `<ol class="inicio-primeros">
             ${items
               .map(
                 (i) => {
-                  const contenido = `<span class="inicio-primero-fila"><span>${escapar(i.nombre)}</span><strong>${escapar(monto(i.monto))}</strong></span>
+                  const contenidoHtml = `<span class="inicio-primero-fila"><span>${escapar(i.nombre)}</span><strong>${escapar(monto(i.monto))}</strong></span>
                 ${barraProporcional(i.monto, maximo)}`;
                   return `<li>
-              ${i.href === null ? `<div>${contenido}</div>` : `<a href="${escapar(i.href)}">
-                ${contenido}
+              ${i.href === null ? `<div>${contenidoHtml}</div>` : `<a href="${escapar(i.href)}">
+                ${contenidoHtml}
               </a>`}
             </li>`;
                 },
@@ -350,7 +350,7 @@ function primeros({ id, titulo, ver, items, vacia, regla }) {
             <a href="${escapar(ver[0])}">${escapar(ver[1])}</a>
           </div>
           <p class="cifra-etiqueta">${escapar(regla)}</p>
-          ${cuerpo}
+          ${cuerpoHtml}
         </section>`;
 }
 
@@ -391,7 +391,7 @@ function paginaConDatos(config, resumen, { estado, llego }) {
   const empresa = resumen.empresa ?? {};
   const razon = empresa.razon_social || 'Tu empresa';
   const { periodo } = resumen;
-  const cuentas = CIFRAS.map(
+  const cuentasHtml = CIFRAS.map(
     (c) => `<li>
               <a class="cifra" href="${escapar(c.ruta)}">
                 <span class="cifra-numero">${escapar(numero(resumen.conteos[c.clave]))}</span>
@@ -428,7 +428,7 @@ ${catalogo(resumen)}
         <section class="inicio-respaldo" aria-labelledby="respaldo-titulo">
           <h2 id="respaldo-titulo">Lo que trajo el respaldo</h2>
           <ul class="cifras">
-            ${cuentas}
+            ${cuentasHtml}
           </ul>
         </section>
 ${zonaDeReinicio(config, razon)}`,

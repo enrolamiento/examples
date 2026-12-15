@@ -51,21 +51,21 @@ export function graficoDeBarras(barras, { descripcion, formato = String, clase =
   const paso = lista.length > 0 ? ANCHO / lista.length : ANCHO;
   // Un 60 % del paso, hasta 44; con muchas barras, al menos 2 o el paso entero, sin salirse del lienzo.
   const ancho = Math.min(44, Math.max(paso * 0.6, Math.min(2, paso)));
-  const rectas = lista.map((b, i) => {
+  const rectasHtml = lista.map((b, i) => {
     const alto = Math.abs(escala[i]) * porPixel;
     const y = escala[i] >= 0 ? cero - alto : cero;
     const x = i * paso + (paso - ancho) / 2;
     const texto = `${b?.titulo ?? b?.etiqueta ?? ''}: ${formato(b?.valor)}`;
     return `<g class="grafico-barra${escala[i] < 0 ? ' grafico-barra-negativa' : ''}"><title>${escapar(texto)}</title><rect x="${aSvg(x)}" y="${aSvg(y)}" width="${aSvg(ancho)}" height="${aSvg(alto)}" rx="3"></rect></g>`;
   });
-  const etiquetas = lista.map((b, i) => `<text x="${aSvg(i * paso + paso / 2)}" y="${ALTO - 8}">${escapar(b?.etiqueta ?? '')}</text>`);
+  const etiquetasHtml = lista.map((b, i) => `<text x="${aSvg(i * paso + paso / 2)}" y="${ALTO - 8}">${escapar(b?.etiqueta ?? '')}</text>`);
 
   const detalle = lista.length === 0 ? 'sin datos' : lista.map((b) => `${b?.titulo ?? b?.etiqueta ?? ''} ${formato(b?.valor)}`).join(', ');
   const alternativo = `${descripcion ?? 'Gráfico de barras'}: ${detalle}.`;
   return `<svg class="grafico${clase ? ` ${escapar(clase)}` : ''}" viewBox="0 0 ${ANCHO} ${ALTO}" role="img" aria-label="${escapar(alternativo)}">
             <line class="grafico-cero" x1="0" y1="${aSvg(cero)}" x2="${ANCHO}" y2="${aSvg(cero)}"></line>
-            <g class="grafico-barras">${rectas.join('')}</g>
-            <g class="grafico-etiquetas" aria-hidden="true">${etiquetas.join('')}</g>
+            <g class="grafico-barras">${rectasHtml.join('')}</g>
+            <g class="grafico-etiquetas" aria-hidden="true">${etiquetasHtml.join('')}</g>
           </svg>`;
 }
 

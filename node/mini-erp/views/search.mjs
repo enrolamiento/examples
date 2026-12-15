@@ -20,12 +20,12 @@ export function conMarca(texto, tramo) {
 function grupo(g) {
   // Un resultado sin ficha (un código con / o ..) se muestra igual, sin enlace: se encontró, pero no
   // hay página adonde llevarlo.
-  const items = g.resultados.map((r) => {
-    const contenido = `<span class="busqueda-texto">${conMarca(r.texto, r.coincidencia)}</span>${r.detalle ? `<span class="secundario">${conMarca(r.detalle, r.coincidenciaDetalle)}</span>` : ''}`;
-    return r.href ? `<li><a class="busqueda-resultado" href="${escapar(r.href)}">${contenido}</a></li>` : `<li><span class="busqueda-resultado">${contenido}</span></li>`;
+  const itemsHtml = g.resultados.map((r) => {
+    const contenidoHtml = `<span class="busqueda-texto">${conMarca(r.texto, r.coincidencia)}</span>${r.detalle ? `<span class="secundario">${conMarca(r.detalle, r.coincidenciaDetalle)}</span>` : ''}`;
+    return r.href ? `<li><a class="busqueda-resultado" href="${escapar(r.href)}">${contenidoHtml}</a></li>` : `<li><span class="busqueda-resultado">${contenidoHtml}</span></li>`;
   });
   const total = Number.isInteger(g.total) ? g.total : g.resultados.length;
-  const mas =
+  const masHtml =
     total > g.resultados.length
       ? `
             <p class="busqueda-mas tenue">${escapar(`Se ven ${numero(g.resultados.length)} de ${numero(total)}. Escribe algo más preciso, o mira `)}<a href="${escapar(LISTA_DE[g.grupo] ?? '/')}">${escapar(`la lista de ${g.titulo.toLowerCase()}`)}</a>.</p>`
@@ -34,19 +34,19 @@ function grupo(g) {
   return `        <section class="tarjeta busqueda-grupo" aria-labelledby="${escapar(id)}">
           <h2 class="tarjeta-titulo" id="${escapar(id)}">${escapar(g.titulo)} <span class="tenue">${escapar(numero(total))}</span></h2>
           <ul class="busqueda-resultados">
-            ${items.join('\n            ')}
-          </ul>${mas}
+            ${itemsHtml.join('\n            ')}
+          </ul>${masHtml}
         </section>`;
 }
 
 // Algunas búsquedas que sí encuentran algo, tomadas de los datos: un cliente, un producto, un folio.
 function sugerenciasDe(sugerencias) {
   if (!sugerencias.length) return '';
-  const enlaces = sugerencias.map((s) => `<li><a href="${escapar(`/buscar?q=${encodeURIComponent(s)}`)}">${escapar(s)}</a></li>`);
+  const enlacesHtml = sugerencias.map((s) => `<li><a href="${escapar(`/buscar?q=${encodeURIComponent(s)}`)}">${escapar(s)}</a></li>`);
   return `
           <p>Por ejemplo:</p>
           <ul class="busqueda-sugerencias">
-            ${enlaces.join('\n            ')}
+            ${enlacesHtml.join('\n            ')}
           </ul>`;
 }
 
@@ -55,40 +55,40 @@ function sugerenciasDe(sugerencias) {
 export function paginaBuscar(config, resultado, { conteos = null, sugerencias = [], hayDatos = true } = {}) {
   const q = resultado.q ?? '';
   const titulo = q ? `Buscar «${q}»` : 'Buscar';
-  const formulario = `        <form class="busqueda-formulario" role="search" aria-label="Buscar otra cosa" action="/buscar" method="get">
+  const formularioHtml = `        <form class="busqueda-formulario" role="search" aria-label="Buscar otra cosa" action="/buscar" method="get">
           <label for="busqueda-q">Busca un cliente, un proveedor, un RUT, un folio o un producto</label>
           <div class="busqueda-campo">
             <input id="busqueda-q" name="q" type="search" value="${escapar(q)}" autocomplete="off" enterkeyhint="search">
             <button class="boton boton-primario" type="submit">Buscar</button>
           </div>
         </form>`;
-  let cuerpo;
+  let cuerpoHtml;
   if (!hayDatos) {
-    cuerpo = `        <section class="tarjeta busqueda-vacia">
+    cuerpoHtml = `        <section class="tarjeta busqueda-vacia">
           <p>Todavía no hay datos donde buscar.</p>
           <p><a class="boton boton-primario" href="/recorrido">Trae tu empresa</a></p>
         </section>`;
   } else if (!q) {
-    cuerpo = `        <section class="tarjeta busqueda-vacia">
+    cuerpoHtml = `        <section class="tarjeta busqueda-vacia">
           <p>Escribe parte de un nombre, un RUT con o sin puntos, un folio o el código de un producto.</p>${sugerenciasDe(sugerencias)}
         </section>`;
   } else if (resultado.grupos.length === 0) {
-    cuerpo = `        <section class="tarjeta busqueda-vacia">
+    cuerpoHtml = `        <section class="tarjeta busqueda-vacia">
           <p>${escapar(`No encontramos nada con «${q}».`)}</p>
           <p class="tenue">Prueba con menos letras, con otra palabra del nombre o con el RUT sin dígito verificador.</p>${sugerenciasDe(sugerencias)}
         </section>`;
   } else {
-    cuerpo = resultado.grupos.map(grupo).join('\n');
+    cuerpoHtml = resultado.grupos.map(grupo).join('\n');
   }
-  const entrada = !hayDatos || !q ? '' : `\n          <p class="entrada" role="status">${escapar(resultado.total === 0 ? 'Sin resultados.' : `${cuantos(resultado.total, 'resultado', 'resultados')}.`)}</p>`;
+  const entradaHtml = !hayDatos || !q ? '' : `\n          <p class="entrada" role="status">${escapar(resultado.total === 0 ? 'Sin resultados.' : `${cuantos(resultado.total, 'resultado', 'resultados')}.`)}</p>`;
   return pagina(config, {
     titulo,
     actual: null,
     conteos,
     cuerpo: `        <header class="encabezado">
-          <h1>${escapar(q ? `Resultados para «${q}»` : 'Buscar')}</h1>${entrada}
+          <h1>${escapar(q ? `Resultados para «${q}»` : 'Buscar')}</h1>${entradaHtml}
         </header>
-${formulario}
-${cuerpo}`,
+${formularioHtml}
+${cuerpoHtml}`,
   });
 }

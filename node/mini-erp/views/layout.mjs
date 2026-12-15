@@ -1,8 +1,9 @@
 // Lo común a todas las pantallas: el marco con el menú, el escape y el formato de montos y fechas.
 //
 // Todo valor que se interpola pasa por `escapar`: el nombre de la marca sale del .env y los datos salen
-// del respaldo de la empresa, que arma un tercero. Sin escapar se interpolan solo trozos de HTML armados
-// por otra función de views/.
+// del respaldo de la empresa, que arma un tercero. Sin escapar se interpolan solo literales, números, y
+// trozos de HTML armados por una función de views/: una llamada a ella, o una variable o un parámetro cuyo
+// nombre termina en Html (filasHtml, cuerpoHtml). La guarda G8 (escape.test.mjs) lo exige de cada ${…}.
 //
 // Las páginas no traen scripts ni estilos en línea: la política de seguridad (CSP) de app.mjs no los
 // deja correr. La marca llega al CSS por /marca.css y al script del recorrido por atributos data-.
@@ -70,10 +71,10 @@ export function fecha(valor) {
 // Un enlace del menú. Con `conteos`, al lado va cuántos hay; para un lector de pantalla se lee
 // «Ventas, 20».
 function enlaceDelMenu(seccion, actual, conteos) {
-  const cuenta = seccion.conteo && typeof conteos?.[seccion.conteo] === 'number'
+  const cuentaHtml = seccion.conteo && typeof conteos?.[seccion.conteo] === 'number'
     ? `<span class="menu-cuenta"><span class="solo-lectores">, </span>${escapar(numero(conteos[seccion.conteo]))}</span>`
     : '';
-  return `<li><a href="${escapar(seccion.ruta)}"${seccion.ruta === actual ? ' aria-current="page"' : ''}><span>${escapar(seccion.nombre)}</span>${cuenta}</a></li>`;
+  return `<li><a href="${escapar(seccion.ruta)}"${seccion.ruta === actual ? ' aria-current="page"' : ''}><span>${escapar(seccion.nombre)}</span>${cuentaHtml}</a></li>`;
 }
 
 function menuDe(actual, conteos) {
@@ -92,12 +93,12 @@ function menuDe(actual, conteos) {
 // Las migas: [{ texto, href? }]. La última, sin enlace, es la página en que se está.
 function migasDe(migas) {
   if (!Array.isArray(migas) || migas.length === 0) return '';
-  const items = migas.map((m) =>
+  const itemsHtml = migas.map((m) =>
     m.href ? `<li><a href="${escapar(m.href)}">${escapar(m.texto)}</a></li>` : `<li aria-current="page">${escapar(m.texto)}</li>`,
   );
   return `        <nav class="migas" aria-label="Ruta">
           <ol>
-            ${items.join('\n            ')}
+            ${itemsHtml.join('\n            ')}
           </ol>
         </nav>
 `;
@@ -109,7 +110,7 @@ function migasDe(migas) {
 //
 // Sin JavaScript todo funciona: el buscador es un formulario GET a /buscar, y el menú del teléfono se
 // pliega con <details>. ui.js (con defer) solo los mejora.
-export function pagina(config, { titulo, actual, cuerpo, scripts = [], conteos = null, migas = null }) {
+export function pagina(config, { titulo, actual, cuerpo: cuerpoHtml, scripts = [], conteos = null, migas = null }) {
   const { marca } = config;
   return `<!doctype html>
 <html lang="es">
@@ -154,7 +155,7 @@ export function pagina(config, { titulo, actual, cuerpo, scripts = [], conteos =
           </form>
         </header>
         <main id="contenido" class="contenido" tabindex="-1">
-${migasDe(migas)}${cuerpo}
+${migasDe(migas)}${cuerpoHtml}
         </main>
       </div>
     </div>
@@ -164,18 +165,18 @@ ${scripts.map((src) => `    <script src="${escapar(src)}"></script>`).join('\n')
 `;
 }
 
-// La tabla de una lista. `columnas`: [{ titulo, numerica }]; `filas`: el HTML de cada <tr>. La caja
+// La tabla de una lista. `columnas`: [{ titulo, numerica }]; `filasHtml`: el HTML de cada <tr>. La caja
 // se desplaza sola (a lo ancho en un teléfono, a lo alto con el encabezado fijo): la página no se corre.
-export function tabla(columnas, filas, vacia) {
-  if (filas.length === 0) return `        <p class="tarjeta tabla-vacia">${escapar(vacia)}</p>`;
-  const encabezados = columnas
+export function tabla(columnas, filasHtml, vacia) {
+  if (filasHtml.length === 0) return `        <p class="tarjeta tabla-vacia">${escapar(vacia)}</p>`;
+  const encabezadosHtml = columnas
     .map((c) => `<th scope="col"${c.numerica ? ' class="num"' : ''}>${escapar(c.titulo)}</th>`)
     .join('');
   return `        <div class="tarjeta tabla-caja">
           <table class="tabla">
-            <thead><tr>${encabezados}</tr></thead>
+            <thead><tr>${encabezadosHtml}</tr></thead>
             <tbody>
-              ${filas.join('\n              ')}
+              ${filasHtml.join('\n              ')}
             </tbody>
           </table>
         </div>`;
