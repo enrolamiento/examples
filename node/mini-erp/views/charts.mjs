@@ -78,3 +78,17 @@ export function barraProporcional(valor, maximo) {
   const fraccion = m > 0 && v > 0 ? Math.min(1, v / m) : 0;
   return `<svg class="proporcion" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="proporcion-fondo" x="0" y="0" width="100" height="8" rx="4"></rect><rect class="proporcion-valor" x="0" y="0" width="${aSvg(fraccion * 100)}" height="8" rx="4"></rect></svg>`;
 }
+
+// Un mini gráfico de área de una serie (lo vendido de un producto mes a mes), sin ejes: dice la forma, no
+// los números. Decorativo (aria-hidden): quien lo necesita tiene la cifra al lado y la ficha. Con valores
+// negativos el piso es el cero; con todos en cero o sin serie, una línea plana.
+export function miniSerie(valores) {
+  const lista = (Array.isArray(valores) ? valores : []).map((v) => Math.max(0, valorDe(v)));
+  const ANCHO = 100;
+  const ALTO = 24;
+  const escala = normalizados(lista);
+  const paso = lista.length > 1 ? ANCHO / (lista.length - 1) : ANCHO;
+  const puntosHtml = (lista.length > 1 ? escala : [escala[0] ?? 0, escala[0] ?? 0]).map((v, i) => `${aSvg(i * paso)},${aSvg(ALTO - 2 - v * (ALTO - 4))}`);
+  const vacia = escala.every((v) => v === 0);
+  return `<svg class="mini-serie${vacia ? ' mini-serie-vacia' : ''}" viewBox="0 0 ${ANCHO} ${ALTO}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polygon class="mini-serie-area" points="0,${ALTO} ${puntosHtml.join(' ')} ${ANCHO},${ALTO}"></polygon><polyline class="mini-serie-linea" points="${puntosHtml.join(' ')}"></polyline></svg>`;
+}

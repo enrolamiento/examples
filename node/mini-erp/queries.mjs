@@ -26,8 +26,11 @@
 import {
   catalogoDe,
   cifrasDe,
+  concentracion,
+  diasEntre,
   entraEnLaSuma,
   esGuia,
+  estadoDeActividad,
   fueraDeLasCifras,
   masVendidosDe,
   mejoresClientesDe,
@@ -46,6 +49,7 @@ import {
   totalConSigno,
   variacion,
   vencimientosDe,
+  ventasPorMesDeProducto,
 } from './analytics.mjs';
 import { armarIndiceDeBusqueda, buscar as buscarEnIndice } from './search.mjs';
 import { JSON_DEL_RESPALDO } from './store.mjs';
@@ -68,6 +72,24 @@ const LISTAS_DE_DOCUMENTOS = ['ventas', 'compras', 'guias'];
 // Una guía, por dónde se emitió: las de ventas son emitidas; las de compras, recibidas.
 const LADO_DE_GUIA = { ventas: 'emitidas', compras: 'recibidas' };
 const TEXTO_DEL_LADO = { emitidas: 'Emitidas', recibidas: 'Recibidas' };
+
+// El estado de una contraparte (analytics.estadoDeActividad), en el orden de las fichas de filtro.
+const ESTADOS_DE_CONTRAPARTE = ['activo', 'en_riesgo', 'inactivo', 'sin_montos'];
+const TEXTO_DEL_ESTADO = {
+  clientes: { activo: 'Activos', en_riesgo: 'En riesgo', inactivo: 'Inactivos', sin_montos: 'Sin ventas' },
+  proveedores: { activo: 'Activos', en_riesgo: 'En riesgo', inactivo: 'Inactivos', sin_montos: 'Sin compras' },
+};
+
+// Los meses AAAA-MM de un período, de desde a hasta.
+function mesesDelPeriodo({ desde, hasta }) {
+  const meses = [];
+  for (let mes = desde; mes <= hasta && meses.length < 240; ) {
+    meses.push(mes);
+    const [y, m] = mes.split('-').map(Number);
+    mes = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
+  return meses;
+}
 
 // Cada ficha de contraparte: su maestro y el libro de sus documentos.
 const CONTRAPARTES = {
@@ -457,16 +479,65 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     };
   }
 
-  // Una lista sin filtros (contrapartes), ordenada y paginada, con la suma en el pie. `documentos` es el
-  // libro de esas contrapartes: lo que de él no entra en los montos se cuenta en el pie.
-  function listarSinFiltros(filasDeLaLista, tipo, params, documentos = []) {
-    const { filas, orden } = ordenar(filasDeLaLista, tipo, params);
+  // Clientes o proveedores con su estado respecto de hoy (analytics.estadoDeActividad), los días desde su
+  // último documento y su participación en el total. Filas nuevas: las del índice no se tocan. Con el
+  // filtro `estado`, cuyas opciones cuentan todas las contrapartes (suman el total).
+  function filtrarContrapartes(maestro, params) {
+    const hoyDelPedido = hoyDe();
+    const todas = indice().maestros[maestro].filas;
+    const total = todas.reduce((s, c) => s + (c.monto > 0 ? c.monto : 0), 0);
+    const filas = todas.map((c) => ({
+      ...c,
+      estado: estadoDeActividad(c, hoyDelPedido),
+      dias: diasEntre(c.ultimo, hoyDelPedido),
+      participacion: total > 0 && c.monto > 0 ? c.monto / total : 0,
+    }));
+    const conteos = new Map(ESTADOS_DE_CONTRAPARTE.map((e) => [e, 0]));
+    for (const c of filas) conteos.set(c.estado, conteos.get(c.estado) + 1);
+    const pedido = parametro(params, 'estado');
+    const activos = pedido !== null && conteos.get(pedido.trim()) > 0 ? { estado: pedido.trim() } : {};
+    const filtrados = activos.estado ? filas.filter((c) => c.estado === activos.estado) : filas;
+    const opciones = { estado: ESTADOS_DE_CONTRAPARTE.filter((e) => conteos.get(e) > 0).map((valor) => ({ valor, texto: TEXTO_DEL_ESTADO[maestro][valor], cuantos: conteos.get(valor) })) };
+    // El resumen de arriba de la lista, siempre sobre todas: activos, nuevos en el año, cuánto suman los
+    // cinco primeros e inactivos.
+    const resumen = {
+      total: filas.length,
+      activos: conteos.get('activo'),
+      enRiesgo: conteos.get('en_riesgo'),
+      inactivos: conteos.get('inactivo'),
+      sinMontos: conteos.get('sin_montos'),
+      nuevos: filas.filter((c) => { const d = diasEntre(c.primero, hoyDelPedido); return d !== null && d >= 0 && d <= 365; }).length,
+      top5: concentracion(filas.map((c) => c.monto)),
+      // La mayor participación: la barra de cada fila se mide contra ella.
+      mayor: filas.reduce((m, c) => Math.max(m, c.participacion), 0),
+    };
+    return { filtrados, ...ordenar(filtrados, 'contrapartes', params), activos, opciones, resumen, hoy: hoyDelPedido };
+  }
+
+  // Una lista de contrapartes, ordenada y paginada, con la suma en el pie. Lo del libro de esas
+  // contrapartes que no entra en los montos se cuenta en el pie.
+  function listarContrapartes(maestro, params) {
+    const { filtrados, filas, orden, activos, opciones, resumen, hoy: referencia } = filtrarContrapartes(maestro, params);
     return {
       ...paginar(filas, params),
-      pie: { monto: filasDeLaLista.reduce((suma, f) => suma + f.monto, 0), documentos: filasDeLaLista.reduce((suma, f) => suma + f.documentos, 0), ...fueraDeLaSuma(documentos) },
-      filtros: { activos: {}, opciones: {} },
+      pie: { monto: filtrados.reduce((suma, f) => suma + f.monto, 0), documentos: filtrados.reduce((suma, f) => suma + f.documentos, 0), ...fueraDeLaSuma(indice().libros[CONTRAPARTES[maestro].libro].documentos) },
+      filtros: { activos, opciones },
       orden,
+      resumen,
+      hoy: referencia,
     };
+  }
+
+  // Lo vendido de cada producto en los últimos 12 meses con datos (el mismo período del tablero), una vez
+  // por juego de datos y día.
+  function seriesDeProductos() {
+    const i = indice();
+    const hoyDelPedido = hoyDe();
+    if (i.series?.hoy !== hoyDelPedido) {
+      const periodo = periodoDe([...i.libros.ventas.documentos, ...i.libros.compras.documentos], { hoy: hoyDelPedido });
+      i.series = { hoy: hoyDelPedido, periodo: { desde: periodo.desde, hasta: periodo.hasta }, porCodigo: ventasPorMesDeProducto(i.libros.ventas.documentos, periodo) };
+    }
+    return i.series;
   }
 
   // Productos, con un filtro: el tipo (producto o servicio, como lo trae productos.json). Las opciones
@@ -478,18 +549,33 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     for (const p of todos) if (tipoDelProducto(p) !== null) conteos.set(tipoDelProducto(p), (conteos.get(tipoDelProducto(p)) ?? 0) + 1);
     const pedido = parametro(params, 'tipo');
     const activos = pedido !== null && conteos.has(pedido.trim()) ? { tipo: pedido.trim() } : {};
-    const filtrados = Object.hasOwn(activos, 'tipo') ? todos.filter((p) => tipoDelProducto(p) === activos.tipo) : todos;
+    // Cada producto con lo vendido mes a mes en el período y su participación en lo vendido. Filas nuevas.
+    const { periodo, porCodigo } = seriesDeProductos();
+    const total = todos.reduce((s, p) => s + (p.monto > 0 ? p.monto : 0), 0);
+    const ceros = mesesDelPeriodo(periodo).map(() => 0);
+    const enriquecidos = todos.map((p) => ({ ...p, serie: porCodigo.get(p.codigo) ?? ceros, participacion: total > 0 && p.monto > 0 ? p.monto / total : 0 }));
+    const filtrados = Object.hasOwn(activos, 'tipo') ? enriquecidos.filter((p) => tipoDelProducto(p) === activos.tipo) : enriquecidos;
     const opciones = { tipo: [...conteos].sort(([a], [b]) => comparar(a, b)).map(([valor, cuantos]) => ({ valor, texto: TIPOS_DE_PRODUCTO[valor] ?? valor, cuantos })) };
-    return { filtrados, ...ordenar(filtrados, 'productos', params), activos, opciones };
+    const vendidos = enriquecidos.filter((p) => p.serie.some((m) => m > 0)).length;
+    const resumen = {
+      total: enriquecidos.length,
+      vendidos,
+      sinVentas: enriquecidos.length - vendidos,
+      top5: concentracion(enriquecidos.map((p) => p.monto)),
+      mayor: enriquecidos.reduce((m, p) => Math.max(m, p.participacion), 0),
+      periodo,
+    };
+    return { filtrados, ...ordenar(filtrados, 'productos', params), activos, opciones, resumen };
   }
 
   function listarProductos(params) {
-    const { filtrados, filas, orden, activos, opciones } = filtrarProductos(params);
+    const { filtrados, filas, orden, activos, opciones, resumen } = filtrarProductos(params);
     return {
       ...paginar(filas, params),
       pie: { monto: filtrados.reduce((suma, p) => suma + p.monto, 0) },
       filtros: { activos, opciones },
       orden,
+      resumen,
     };
   }
 
@@ -497,7 +583,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
   // con pagina, orden, sentido y, en ventas y compras, tipo, contraparte y mes; en productos, tipo.
   function listar(libro, params = {}) {
     if (LISTAS_DE_DOCUMENTOS.includes(libro)) return listarDocumentos(libro, params);
-    if (Object.hasOwn(CONTRAPARTES, libro)) return listarSinFiltros(indice().maestros[libro].filas, 'contrapartes', params, indice().libros[CONTRAPARTES[libro].libro].documentos);
+    if (Object.hasOwn(CONTRAPARTES, libro)) return listarContrapartes(libro, params);
     if (libro === 'productos') return listarProductos(params);
     return null;
   }
@@ -506,7 +592,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
   // se exporta a CSV. Las filas son las mismas que trae listar. null si el libro no es una lista.
   function todas(libro, params = {}) {
     if (LISTAS_DE_DOCUMENTOS.includes(libro)) return filtrarDocumentos(libro, params).filas.map(filaDeDocumento);
-    if (Object.hasOwn(CONTRAPARTES, libro)) return ordenar(indice().maestros[libro].filas, 'contrapartes', params).filas;
+    if (Object.hasOwn(CONTRAPARTES, libro)) return filtrarContrapartes(libro, params).filas;
     if (libro === 'productos') return filtrarProductos(params).filas;
     return null;
   }

@@ -133,8 +133,8 @@ function revisarQueLlegoATodo(paginas, almacen) {
     for (const destino of [ruta, `${ruta}.csv`]) assert.ok(paginas.has(destino), `el rastreo no llegó a ${destino}`);
     for (let pagina = 2; pagina <= entera.paginas; pagina++) assert.ok(paginas.has(direccion(ruta, { pagina })), `el rastreo no llegó a la página ${pagina} de ${ruta}`);
     for (const [filtro, opciones] of Object.entries(entera.filtros.opciones)) {
-      // Una sola opción no se ofrece en productos: no hay nada que filtrar.
-      if (libro === 'productos' && opciones.length < 2) continue;
+      // Una sola opción no se ofrece en productos ni en las contrapartes: no hay nada que filtrar.
+      if (['productos', 'clientes', 'proveedores'].includes(libro) && opciones.length < 2) continue;
       for (const { valor } of opciones) {
         for (const destino of [direccion(ruta, { [filtro]: valor }), direccion(`${ruta}.csv`, { [filtro]: valor })]) assert.ok(paginas.has(destino), `el rastreo no llegó a ${destino}`);
       }

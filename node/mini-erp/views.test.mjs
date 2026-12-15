@@ -115,9 +115,9 @@ const columnas = (html) =>
 const SIN_SCRIPTS_NI_ESTILOS_EN_LINEA = /<script(?![^>]*\bsrc=)[^>]*>|<style|\sstyle=|\son[a-z]+=/i;
 
 const LISTAS = [
-  { ruta: '/productos', cuantas: 12, columnas: ['Código', 'Nombre', 'Tipo', 'Precio último', 'Vendido neto'] },
-  { ruta: '/clientes', cuantas: 5, columnas: ['RUT', 'Razón social', 'Desde · último documento', 'Documentos', 'Monto total'] },
-  { ruta: '/proveedores', cuantas: 4, columnas: ['RUT', 'Razón social', 'Desde · último documento', 'Documentos', 'Monto total'] },
+  { ruta: '/productos', cuantas: 12, columnas: ['Producto', 'Últimos 12 meses', 'Precio último', 'Vendido neto'] },
+  { ruta: '/clientes', cuantas: 5, columnas: ['Razón social', 'Último documento', 'Documentos', 'Monto total'] },
+  { ruta: '/proveedores', cuantas: 4, columnas: ['Razón social', 'Último documento', 'Documentos', 'Monto total'] },
   { ruta: '/ventas', cuantas: 20, columnas: ['Tipo', 'Folio', 'Fecha', 'Cliente', 'Total'] },
   { ruta: '/compras', cuantas: 10, columnas: ['Tipo', 'Folio', 'Fecha', 'Proveedor', 'Total'] },
 ];

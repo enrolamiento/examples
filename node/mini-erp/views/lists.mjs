@@ -7,6 +7,8 @@
 // contraparte y el mes, que pueden ser cientos, en un desplegable.
 
 import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
+import { barraProporcional, miniSerie } from './charts.mjs';
+import { avatar, giroLegible, haceCuanto, nombreLegible, porcentaje, puntoDeEstado } from './maestros.mjs';
 import { hrefDeFicha } from './records.mjs';
 
 export const LIBROS = {
@@ -26,7 +28,7 @@ const NOTAS_DE_CREDITO = [61, 112];
 const signoDe = (d) => (NOTAS_DE_CREDITO.includes(d.tipo_dte) ? -1 : 1);
 
 // El orden de los parámetros en una dirección: los filtros primero, después el orden y la página.
-const PARAMETROS = ['tipo', 'lado', 'contraparte', 'mes', 'orden', 'sentido', 'pagina'];
+const PARAMETROS = ['tipo', 'estado', 'lado', 'contraparte', 'mes', 'orden', 'sentido', 'pagina'];
 
 // Las columnas de cada tipo de lista. `orden` es el campo de queries.mjs por el que ordena (sin él, la
 // columna no ordena) y `sentido`, el de omisión de ese campo, el mismo que en queries.mjs. La columna con
@@ -39,17 +41,16 @@ const COLUMNAS = {
     { titulo: null, orden: 'contraparte', sentido: 'asc', asc: 'por nombre, de la A a la Z', desc: 'por nombre, de la Z a la A' },
     { titulo: 'Total', numerica: true, orden: 'total', sentido: 'desc', asc: 'por total, de menor a mayor', desc: 'por total, de mayor a menor' },
   ],
+  // El RUT va bajo el nombre y la participación con el monto: cuatro columnas que se leen de un vistazo.
   contrapartes: [
-    { titulo: 'RUT', orden: 'rut', sentido: 'asc', asc: 'por RUT, de menor a mayor', desc: 'por RUT, de mayor a menor' },
     { titulo: 'Razón social', orden: 'razon_social', sentido: 'asc', omision: true, asc: 'por nombre, de la A a la Z', desc: 'por nombre, de la Z a la A' },
-    { titulo: 'Desde · último documento', orden: 'ultimo', sentido: 'desc', asc: 'por el último documento, del más antiguo al más nuevo', desc: 'por el último documento, del más nuevo al más antiguo' },
+    { titulo: 'Último documento', orden: 'ultimo', sentido: 'desc', asc: 'por el último documento, del más antiguo al más nuevo', desc: 'por el último documento, del más nuevo al más antiguo' },
     { titulo: 'Documentos', numerica: true, orden: 'documentos', sentido: 'desc', asc: 'por documentos, de menos a más', desc: 'por documentos, de más a menos' },
     { titulo: 'Monto total', numerica: true, orden: 'monto', sentido: 'desc', asc: 'por monto, de menor a mayor', desc: 'por monto, de mayor a menor' },
   ],
   productos: [
-    { titulo: 'Código', orden: 'codigo', sentido: 'asc', asc: 'por código, de menor a mayor', desc: 'por código, de mayor a menor' },
-    { titulo: 'Nombre', orden: 'nombre', sentido: 'asc', omision: true, asc: 'por nombre, de la A a la Z', desc: 'por nombre, de la Z a la A' },
-    { titulo: 'Tipo' },
+    { titulo: 'Producto', orden: 'nombre', sentido: 'asc', omision: true, asc: 'por nombre, de la A a la Z', desc: 'por nombre, de la Z a la A' },
+    { titulo: 'Últimos 12 meses', clase: 'celda-serie' },
     { titulo: 'Precio último', numerica: true, orden: 'precio', sentido: 'desc', asc: 'por precio, de menor a mayor', desc: 'por precio, de mayor a menor' },
     { titulo: 'Vendido neto', numerica: true, orden: 'monto', sentido: 'desc', asc: 'por lo vendido, de menos a más', desc: 'por lo vendido, de más a menos' },
   ],
@@ -89,7 +90,8 @@ function estadoDe(lista, columnas) {
 // El encabezado de una columna: si ordena, un enlace. La que ordena lleva aria-sort y su enlace da vuelta
 // el sentido; las otras ordenan por su sentido de omisión.
 function encabezado(ruta, columnas, columna, lista, estado) {
-  const claseHtml = columna.numerica ? ' class="num"' : '';
+  const clases = [columna.numerica ? 'num' : null, columna.clase ?? null].filter(Boolean);
+  const claseHtml = clases.length ? ` class="${escapar(clases.join(' '))}"` : '';
   if (!columna.orden) return `<th scope="col"${claseHtml}>${escapar(columna.titulo)}</th>`;
   const activa = lista.orden.campo === columna.orden;
   const sentido = activa ? (lista.orden.sentido === 'asc' ? 'desc' : 'asc') : columna.sentido;
@@ -208,10 +210,11 @@ const notaDelPie = (pie, columnas) => {
 
 // La caja de la tabla con su pie, o el estado vacío.
 // `documentos`: es la tabla de ventas o compras, que en un teléfono va como tarjetas (app.css).
-function tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia, documentos = false }) {
+// `maestros`: es la de clientes, proveedores o productos, que en un teléfono deja fuera una columna.
+function tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia, documentos = false, maestros = false }) {
   if (lista.total === 0) return `        <p class="tarjeta tabla-vacia">${escapar(vacia)}</p>`;
   return `        <div class="tarjeta tabla-caja tabla-caja-lista">
-          <table class="tabla tabla-lista${documentos ? ' tabla-documentos' : ''}">
+          <table class="tabla tabla-lista${documentos ? ' tabla-documentos' : ''}${maestros ? ' tabla-maestros' : ''}">
             <thead><tr>${columnas.map((c) => encabezado(ruta, columnas, c, lista, estado)).join('')}</tr></thead>
             <tbody>
               ${filasHtml.join('\n              ')}
@@ -328,38 +331,117 @@ export function paginaContrapartes(config, cual, lista, { conteos = null } = {})
   const columnas = COLUMNAS.contrapartes;
   const estado = estadoDe(lista, columnas);
   const filasHtml = lista.filas.map((c) => {
-    const giroHtml = c.giro ? `<span class="secundario">${escapar(c.giro)}</span>` : '';
-    const fechas = c.primero || c.ultimo ? `${fecha(c.primero)} · ${fecha(c.ultimo)}` : '—';
     const ficha = hrefDeFicha(cual, c.rut);
-    const nombreHtml = escapar(c.razon_social ?? c.rut);
+    const nombre = nombreLegible(c.razon_social ?? c.rut);
+    const nombreHtml = escapar(nombre);
+    const giro = giroLegible(c.giro);
+    const hace = haceCuanto(c.dias);
     return `${fila(ficha)}
-                <td class="mono sin-corte">${escapar(c.rut)}</td>
-                <td>${ficha === null ? nombreHtml : `<a class="estirar" href="${escapar(ficha)}">${nombreHtml}</a>`}${giroHtml}</td>
-                <td class="sin-corte">${escapar(fechas)}</td>
+                <td>
+                  <div class="maestro-celda">
+                    ${avatar(nombre, c.rut)}
+                    <div class="maestro-texto">
+                      ${ficha === null ? `<span class="maestro-nombre">${nombreHtml}</span>` : `<a class="estirar" href="${escapar(ficha)}">${nombreHtml}</a>`}
+                      <span class="secundario"><span class="mono">${escapar(c.rut)}</span>${giro ? `<span class="maestro-giro"> · ${escapar(giro)}</span>` : ''}</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="sin-corte">${puntoDeEstado(cual, c.estado)}<span class="secundario">${hace ? `<time datetime="${escapar(c.ultimo)}" title="${escapar(fecha(c.ultimo))}">${escapar(hace)}</time>` : '—'}</span></td>
                 <td class="num">${escapar(numero(c.documentos))}</td>
-                <td class="num${c.monto < 0 ? ' monto-negativo' : ''}">${escapar(monto(c.monto))}</td>
+                <td class="num">
+                  <span class="${c.monto < 0 ? 'monto-negativo' : ''}">${escapar(monto(c.monto))}</span>
+                  <span class="participacion">${barraProporcional(c.participacion, lista.resumen?.mayor)}<span class="participacion-texto">${escapar(porcentaje(c.participacion))}<span class="solo-lectores"> del total</span></span></span>
+                </td>
               </tr>`;
   });
   const pieHtml = `<tr>
-                <td colspan="3">Total, con las notas de crédito restadas</td>
+                <td colspan="2">Total${Object.keys(lista.filtros.activos).length ? ' de lo filtrado' : ''}, con las notas de crédito restadas</td>
                 <td class="num">${escapar(numero(lista.pie.documentos))}</td>
                 <td class="num">${escapar(monto(lista.pie.monto))}</td>
-              </tr>${notaDelPie(lista.pie, 5)}`;
-  const resumen = `${cuantos(lista.total, singular, plural)}, con sus documentos y su monto neto de notas de crédito, ${ordenEnPalabras(columnas, lista)}.`;
+              </tr>${notaDelPie(lista.pie, 4)}`;
+  const activo = lista.filtros.activos.estado ?? null;
+  const resumen = `${cuantos(lista.total, singular, plural)}${activo ? ' con este filtro' : ''}, ${ordenEnPalabras(columnas, lista)}. Activo: con un documento en los últimos 90 días; en riesgo: entre 91 y 365.`;
   return pagina(config, {
     titulo: tituloConEstado(titulo, columnas, lista),
     actual: ruta,
     conteos,
     cuerpo: `${encabezadoDeLaLista(titulo, resumen, ruta, estado)}
+${resumenDeContrapartes(cual, lista.resumen)}${filtroDeLista(ruta, 'estado', 'Estado', lista, estado, columnas)}
         <section class="lista-cuerpo" aria-label="${escapar(titulo)}">
-${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia })}${paginacion(ruta, lista, estado, plural)}
+${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: activo ? `Ningún ${singular} con este filtro.` : vacia, maestros: true })}${paginacion(ruta, lista, estado, plural)}
         </section>`,
   });
+}
+
+// Las cifras de arriba de una lista de maestros: cada una con su número grande y lo que significa.
+function cifrasDeMaestros(tarjetas, etiqueta) {
+  return `        <ul class="maestro-cifras" aria-label="${escapar(etiqueta)}">
+          ${tarjetas
+            .map(
+              (t) => `<li class="tarjeta maestro-cifra${t.clase ? ` maestro-cifra-${escapar(t.clase)}` : ''}">
+            <span class="tarjeta-titulo">${escapar(t.titulo)}</span>
+            <span class="cifra">${escapar(t.valor)}</span>
+            <span class="cifra-etiqueta">${escapar(t.regla)}</span>
+          </li>`,
+            )
+            .join('\n          ')}
+        </ul>
+`;
+}
+
+// Clientes o proveedores en cuatro cifras, siempre sobre todos: activos, nuevos, concentración y en riesgo.
+function resumenDeContrapartes(cual, r) {
+  if (!r || r.total === 0) return '';
+  const quienes = cual === 'clientes' ? 'clientes' : 'proveedores';
+  const verbo = cual === 'clientes' ? 'ventas' : 'compras';
+  return cifrasDeMaestros(
+    [
+      { titulo: 'Activos', valor: `${numero(r.activos)} de ${numero(r.total)}`, regla: 'Con un documento en los últimos 90 días.', clase: 'activo' },
+      { titulo: 'Nuevos', valor: numero(r.nuevos), regla: 'Su primer documento es de los últimos 12 meses.' },
+      { titulo: `Los 5 primeros`, valor: porcentaje(r.top5), regla: `De las ${verbo}: cuánto depende de pocos ${quienes}.` },
+      { titulo: 'En riesgo', valor: numero(r.enRiesgo), regla: 'Sin documentos hace entre 91 y 365 días.', clase: 'en_riesgo' },
+    ],
+    `Resumen de ${quienes}`,
+  );
+}
+
+// Un filtro de pocas opciones como fila de fichas arriba de la tabla: «Todos» y cada opción con su conteo.
+// Sin más de una opción no hay nada que filtrar.
+function filtroDeLista(ruta, nombre, etiqueta, lista, estado) {
+  const opciones = lista.filtros.opciones[nombre] ?? [];
+  const activo = lista.filtros.activos[nombre] ?? null;
+  if (opciones.length < 2 && !activo) return '';
+  const todos = { valor: null, texto: 'Todos', cuantos: opciones.reduce((s, o) => s + o.cuantos, 0) };
+  return `
+        <nav class="filtro-fila" aria-label="${escapar(etiqueta)}">
+          <ul class="filtro-opciones">
+            ${[todos, ...opciones]
+              .map((o) => opcionDeFiltro(direccion(ruta, { ...estado, [nombre]: o.valor }), o.texto, o.cuantos, o.valor === activo, null))
+              .join('\n            ')}
+          </ul>
+        </nav>`;
 }
 
 // --- Productos --------------------------------------------------------------------------------------
 
 const TIPO_DE_PRODUCTO = { servicio: 'Servicio', producto: 'Producto' };
+
+// El nombre de un producto sin el código que algunos catálogos le agregan al final: «Pellet (0040)» con
+// código 0040 es «Pellet»; el código va al lado.
+export function nombreSinCodigo(nombre, codigo) {
+  if (typeof nombre !== 'string' || typeof codigo !== 'string' || codigo === '') return nombre;
+  const cola = ` (${codigo})`;
+  return nombre.endsWith(cola) && nombre.length > cola.length ? nombre.slice(0, -cola.length) : nombre;
+}
+
+// El ícono del tipo: una caja para un producto, una llave para un servicio. Decorativo.
+function iconoDeTipo(tipo) {
+  const servicio = tipo === 'servicio';
+  const trazoHtml = servicio
+    ? '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.7-.7-2.3z"></path>'
+    : '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"></path><path d="M3 7.5 12 12l9-4.5M12 12v9"></path>';
+  return `<span class="tipo-icono tipo-icono-${servicio ? 'servicio' : 'producto'}" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${trazoHtml}</svg></span>`;
+}
 
 // Productos: el catálogo del respaldo. Los alias son los otros nombres con que aparece el mismo
 // producto en los documentos. Lo vendido es neto de notas de crédito, solo en pesos.
@@ -368,47 +450,65 @@ export function paginaProductos(config, lista, { conteos = null } = {}) {
   const columnas = COLUMNAS.productos;
   const estado = estadoDe(lista, columnas);
   const filasHtml = lista.filas.map((p) => {
-    const alias = (Array.isArray(p.alias) ? p.alias : []).filter((a) => a !== p.nombre);
-    const nombre = p.nombre || p.codigo;
+    const nombre = nombreSinCodigo(p.nombre || p.codigo, p.codigo);
+    const alias = [...new Set((Array.isArray(p.alias) ? p.alias : []).filter((a) => a !== p.nombre && a !== nombre))];
     // Un código con / o .. no tiene ficha (claveDeFicha): la fila queda sin enlace.
     const ficha = hrefDeFicha('productos', p.codigo);
-    const enlaceHtml = ficha === null ? escapar(nombre) : `<a class="estirar" href="${escapar(ficha)}">${escapar(nombre)}</a>`;
+    const enlaceHtml = ficha === null ? `<span class="maestro-nombre">${escapar(nombre)}</span>` : `<a class="estirar" href="${escapar(ficha)}">${escapar(nombre)}</a>`;
+    const tipo = TIPO_DE_PRODUCTO[p.tipo] ?? p.tipo ?? null;
+    // Los otros nombres, plegados: con muchos, la fila no crece. El primero se ve.
+    const aliasHtml =
+      alias.length === 0
+        ? ''
+        : alias.length === 1
+          ? `<span class="secundario">También: ${escapar(alias[0])}</span>`
+          : `<details class="alias"><summary>También ${escapar(numero(alias.length))} nombres más</summary><ul>${alias.map((a) => `<li>${escapar(a)}</li>`).join('')}</ul></details>`;
     return `${fila(ficha)}
-                <td class="mono">${escapar(p.codigo)}</td>
-                <td>${enlaceHtml}${alias.length ? `<span class="secundario">También: ${escapar(alias.join(' · '))}</span>` : ''}</td>
-                <td><span class="etiqueta">${escapar(TIPO_DE_PRODUCTO[p.tipo] ?? p.tipo ?? '—')}</span></td>
+                <td>
+                  <div class="maestro-celda">
+                    ${iconoDeTipo(p.tipo)}
+                    <div class="maestro-texto">
+                      ${enlaceHtml}
+                      <span class="secundario"><span class="mono">${escapar(p.codigo)}</span>${tipo ? ` · ${escapar(tipo)}` : ''}</span>
+                      ${aliasHtml}
+                    </div>
+                  </div>
+                </td>
+                <td class="celda-serie">${miniSerie(p.serie)}</td>
                 <td class="num">${escapar(monto(p.precio?.ultimo, p.monedas?.[0]))}</td>
-                <td class="num${p.monto < 0 ? ' monto-negativo' : ''}">${escapar(monto(p.monto))}</td>
+                <td class="num">
+                  <span class="${p.monto < 0 ? 'monto-negativo' : ''}">${escapar(monto(p.monto))}</span>
+                  <span class="participacion">${barraProporcional(p.participacion, lista.resumen?.mayor)}<span class="participacion-texto">${escapar(porcentaje(p.participacion))}<span class="solo-lectores"> de lo vendido</span></span></span>
+                </td>
               </tr>`;
   });
   const pieHtml = `<tr>
-                <td colspan="4">Total vendido de lo filtrado, con las notas de crédito restadas</td>
+                <td colspan="3">Total vendido de lo filtrado, con las notas de crédito restadas</td>
                 <td class="num">${escapar(monto(lista.pie.monto))}</td>
               </tr>`;
-  // El filtro por tipo, en una fila arriba de la tabla: con dos o tres opciones no hace falta una
-  // columna aparte. Con un solo tipo no hay nada que filtrar.
-  const opciones = lista.filtros.opciones.tipo ?? [];
   const activo = lista.filtros.activos.tipo ?? null;
-  const tiposHtml =
-    opciones.length > 1 || activo
-      ? `
-        <nav class="filtro-fila" aria-label="Tipo">
-          <ul class="filtro-opciones">
-            ${[{ valor: null, texto: 'Todos', cuantos: activo ? opciones.reduce((s, o) => s + o.cuantos, 0) : lista.total }, ...opciones]
-              .map((o) => opcionDeFiltro(direccion(ruta, { ...estado, tipo: o.valor }), o.texto, o.cuantos, o.valor === activo, null))
-              .join('\n            ')}
-          </ul>
-          ${quitarFiltros(ruta, columnas, lista)}
-        </nav>`
+  const resumen = `${cuantos(lista.total, 'producto o servicio', 'productos y servicios')}${activo ? ' con este filtro' : ''}, ${ordenEnPalabras(columnas, lista)}. El gráfico de cada uno: lo vendido mes a mes en los últimos 12 meses con datos.`;
+  const r = lista.resumen;
+  const cifrasHtml =
+    r && r.total > 0
+      ? cifrasDeMaestros(
+          [
+            { titulo: 'En el catálogo', valor: numero(r.total), regla: 'Productos y servicios que aparecen en las ventas.' },
+            { titulo: 'Vendidos en 12 meses', valor: numero(r.vendidos), regla: 'Con al menos una venta en el período.', clase: 'activo' },
+            { titulo: 'Los 5 primeros', valor: porcentaje(r.top5), regla: 'De lo vendido: cuánto depende de pocos productos.' },
+            { titulo: 'Sin ventas en 12 meses', valor: numero(r.sinVentas), regla: 'Siguen en el catálogo, pero no se vendieron en el período.', clase: 'en_riesgo' },
+          ],
+          'Resumen de productos',
+        )
       : '';
-  const resumen = `${cuantos(lista.total, 'producto o servicio', 'productos y servicios')}${activo ? ' con este filtro' : ''}, ${ordenEnPalabras(columnas, lista)}.`;
   return pagina(config, {
     titulo: tituloConEstado('Productos', columnas, lista),
     actual: ruta,
     conteos,
-    cuerpo: `${encabezadoDeLaLista('Productos', resumen, ruta, estado)}${tiposHtml}
+    cuerpo: `${encabezadoDeLaLista('Productos', resumen, ruta, estado)}
+${cifrasHtml}${filtroDeLista(ruta, 'tipo', 'Tipo', lista, estado)}
         <section class="lista-cuerpo" aria-label="Productos">
-${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: activo ? 'Ningún producto con este filtro.' : 'Todavía no hay productos.' })}${paginacion(ruta, lista, estado, 'productos')}
+${tablaDeLista({ ruta, columnas, lista, estado, filasHtml, pieHtml, vacia: activo ? 'Ningún producto con este filtro.' : 'Todavía no hay productos.', maestros: true })}${paginacion(ruta, lista, estado, 'productos')}
         </section>`,
   });
 }
