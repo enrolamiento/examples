@@ -1,0 +1,17 @@
+{
+  "name": "mini-erp-e2e",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Los recorridos del Mini ERP en un navegador. Solo para las pruebas: no hace falta para integrar.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "recorridos": "node recorridos.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.64.0"
+  }
+}
