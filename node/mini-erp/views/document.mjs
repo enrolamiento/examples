@@ -236,7 +236,7 @@ export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiere
         </div>
         <section class="tarjeta seccion">
           <h2 class="tarjeta-titulo">Detalle</h2>
-          <div class="tabla-marco">
+          <div class="tabla-marco" tabindex="0" role="region" aria-label="Detalle del documento">
             <table class="tabla">
               <thead><tr><th scope="col" class="num">#</th><th scope="col">Código</th><th scope="col">Descripción</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Precio unitario</th><th scope="col" class="num">Monto</th></tr></thead>
               <tbody>

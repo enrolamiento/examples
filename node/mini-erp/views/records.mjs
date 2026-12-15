@@ -159,10 +159,12 @@ function condicion(d) {
 
 const nombreCorto = (d) => `${d.tipo_dte_nombre || `Documento tipo ${d.tipo_dte}`} N° ${d.folio ?? '—'}`;
 
-// Una tabla de la ficha, con su caja de desplazamiento.
-function tablaDeFicha(columnas, filas, vacia) {
+// Una tabla de la ficha, con su caja de desplazamiento. En un teléfono la caja se corre de lado, y una caja
+// que se desplaza tiene que poder recibir el foco: sin enlaces adentro (un proveedor cuyas líneas no traen
+// código), con el teclado no se podría leer lo que queda fuera. `rotulo` la nombra para el lector de pantalla.
+function tablaDeFicha(columnas, filas, vacia, rotulo) {
   if (filas.length === 0) return `<p class="tenue">${escapar(vacia)}</p>`;
-  return `<div class="tabla-caja">
+  return `<div class="tabla-caja" tabindex="0" role="region" aria-label="${escapar(rotulo)}">
             <table class="tabla">
               <thead><tr>${columnas.map(([titulo, numerica]) => `<th scope="col"${numerica ? ' class="num"' : ''}>${escapar(titulo)}</th>`).join('')}</tr></thead>
               <tbody>
@@ -248,13 +250,13 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
         </div>
         <section class="tarjeta seccion" id="documentos" aria-labelledby="ficha-documentos">
           <h2 class="tarjeta-titulo" id="ficha-documentos">Documentos <span class="tenue">${escapar(numero(docs.total))}</span></h2>
-          ${tablaDeFicha([['Documento'], ['Fecha'], ['Condición'], ['Total', true]], filasDocs, 'No hay documentos.')}
+          ${tablaDeFicha([['Documento'], ['Fecha'], ['Condición'], ['Total', true]], filasDocs, 'No hay documentos.', 'Documentos')}
           ${paginacion(base, docs, 'documentos', 'documentos')}
         </section>
         <section class="tarjeta seccion" aria-labelledby="ficha-productos">
           <h2 class="tarjeta-titulo" id="ficha-productos">${escapar(rotuloProductos)} <span class="tenue">${escapar(numero(ficha.productos.length))}</span></h2>
           ${libro === 'compras' ? '<p class="tenue">Las líneas de compra no traen código: se agrupan por el nombre que puso el proveedor.</p>' : ''}
-          ${tablaDeFicha([['Producto'], ['Código'], ['Cantidad', true], ['Monto neto', true]], filasProductos, 'Sus documentos no traen líneas.')}
+          ${tablaDeFicha([['Producto'], ['Código'], ['Cantidad', true], ['Monto neto', true]], filasProductos, 'Sus documentos no traen líneas.', rotuloProductos)}
         </section>`,
   });
 }
@@ -338,11 +340,11 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
         </div>
         <section class="tarjeta seccion" aria-labelledby="ficha-clientes">
           <h2 class="tarjeta-titulo" id="ficha-clientes">Quién lo compra <span class="tenue">${escapar(numero(filasClientes.length))}</span></h2>
-          ${tablaDeFicha([['Cliente'], ['Cantidad', true], ['Monto neto', true]], filasClientes, 'Nadie lo ha comprado en pesos todavía.')}
+          ${tablaDeFicha([['Cliente'], ['Cantidad', true], ['Monto neto', true]], filasClientes, 'Nadie lo ha comprado en pesos todavía.', 'Quién lo compra')}
         </section>
         <section class="tarjeta seccion" id="movimientos" aria-labelledby="ficha-movimientos">
           <h2 class="tarjeta-titulo" id="ficha-movimientos">Movimientos <span class="tenue">${escapar(numero(movs.total))}</span></h2>
-          ${tablaDeFicha([['Documento'], ['Cliente'], ['Cantidad', true], ['Precio', true]], filasMovs, 'No aparece en ninguna venta.')}
+          ${tablaDeFicha([['Documento'], ['Cliente'], ['Cantidad', true], ['Precio', true]], filasMovs, 'No aparece en ninguna venta.', 'Movimientos')}
           ${paginacion(base, movs, 'movimientos', 'movimientos')}
         </section>`,
   });
