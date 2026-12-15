@@ -448,7 +448,7 @@ Lo que se copia está en la primera tabla. Lo demás arranca el ejemplo, dibuja 
 | Archivo | Qué hace | ¿Lo copia a su sistema? |
 |---|---|---|
 | `*.test.mjs` | Las pruebas, junto a cada archivo | Las de la integración, como guía para las suyas |
-| [`testing/`](testing/) | Lo que usan las pruebas: una fábrica de respaldos, un ERP en el mismo proceso con su rastreador, la suite de contrato de `queries.mjs`, un DOM mínimo para correr `ui.js` y el widget falso de los recorridos (`widget-falso.mjs`) | No |
+| [`testing/`](testing/) | Lo que usan las pruebas: una fábrica de respaldos, un ERP en el mismo proceso con su rastreador, la suite de contrato de `queries.mjs`, las respuestas guardadas de la integración (`integracion.mjs`), un DOM mínimo para correr `ui.js` y el widget falso de los recorridos (`widget-falso.mjs`) | No |
 | [`e2e/`](e2e/) | Los recorridos en un navegador, con su propio `package.json` | No |
 
 `app.mjs` recibe hechos el almacén, el receptor de avisos y quién crea las sesiones; el receptor recibe quién
@@ -476,6 +476,10 @@ npm run test:cobertura                    # con la cobertura de analytics, queri
 
 - **La integración.** `notices.test.mjs`, `import.test.mjs`, `simulate.test.mjs`, `server.test.mjs`,
   `store.test.mjs` y `config.test.mjs` prueban el receptor, el importador, el simulador y el servidor.
+  `integracion.test.mjs` compara lo que responden `/estado`, `/simular`, `/sesion`, los webhooks y
+  `/reiniciar` (status, cabeceras, cuerpo y lo que se le pide a la API) con lo que respondían antes del
+  rediseño de las pantallas, guardado en `testing/integracion-fase-0.json`. Si falla, lea la diferencia antes
+  de regenerar ese archivo: el cómo y el porqué están en la prueba.
 - **Todo el sitio.** `crawl.test.mjs` recorre el sitio entero desde el inicio, sin JavaScript, con el
   respaldo de ejemplo y con respaldos armados para la prueba (vacío, con datos hostiles, con varias monedas,
   con documentos faltantes, con varios años, con el catálogo sin normalizar, entre otros). En cada página revisa
