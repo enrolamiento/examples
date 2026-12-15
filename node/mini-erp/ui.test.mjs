@@ -322,7 +322,7 @@ test('solo enlaza rutas del propio ERP', async () => {
   tiempo.avanzar(120);
   await vuelta();
   const r = (href) => ({ texto: href, detalle: '', href });
-  pedidos[0].responder({ q: 'x', total: 4, grupos: [{ titulo: 'Clientes', resultados: [r('//otro.example/x'), r('javascript:alert(1)'), r('https://otro.example'), r('/clientes/1-9')] }] });
+  pedidos[0].responder({ q: 'x', total: 4, grupos: [{ titulo: 'Clientes', resultados: [r('//otro.example/x'), r('javascript:alert(1)'), r('https://otro.example'), r('/\\otro.example/x'), r('/\totro.example'), r('/clientes/1-9')] }] });
   await vuelta();
   assert.deepEqual(
     opcionesDe(documento).map((o) => o.getAttribute('href')),

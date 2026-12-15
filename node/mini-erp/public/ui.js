@@ -58,7 +58,9 @@
   }
 
   // Solo enlaces del propio ERP: una ruta que empieza con una barra, y no con dos.
-  const rutaPropia = (href) => (typeof href === 'string' && href.startsWith('/') && !href.startsWith('//') ? href : null);
+  // Una ruta del propio ERP: empieza con una sola barra. «//x» y «/\x» los navegadores los leen como otro sitio,
+  // y un control o un espacio después de la barra puede terminar igual.
+  const rutaPropia = (href) => (typeof href === 'string' && /^\/(?![/\\\s\u0000-\u001f])/.test(href) ? href : null);
 
   // Mientras se escribe en un campo, «/» es una barra, no el atajo del buscador.
   const escribiendo = (elemento) => Boolean(elemento) && (elemento.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(String(elemento.tagName ?? '').toUpperCase()));
