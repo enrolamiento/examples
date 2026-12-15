@@ -219,7 +219,10 @@ export function archivosDelRespaldo({ rut = RUT, razonSocial = 'Ferretería El F
   return archivos;
 }
 
-export const armarRespaldo = (descripcion) => Buffer.from(zipSync(archivosDelRespaldo(descripcion), { level: 1 }));
+// La fecha de cada entrada va fija: si no, fflate pone la de ahora, y dos armados del mismo respaldo
+// a ambos lados de un cambio de segundo (el .zip guarda de a 2 s) dan bytes distintos.
+const FECHA_DEL_ZIP = new Date(2026, 5, 15, 12, 0, 0);
+export const armarRespaldo = (descripcion) => Buffer.from(zipSync(archivosDelRespaldo(descripcion), { level: 1, mtime: FECHA_DEL_ZIP }));
 
 // Un respaldo al azar: `documentos` ventas y la mitad de compras, repartidas en `meses` meses desde `desde`,
 // con una nota de crédito cada tanto, que refiere a una factura anterior del mismo cliente.
