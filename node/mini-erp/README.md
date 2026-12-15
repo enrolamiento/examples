@@ -456,7 +456,7 @@ Lo que se copia está en la primera tabla. Lo demás arranca el ejemplo, dibuja 
 | [`csv.mjs`](csv.mjs) | Una lista a CSV, con la guarda contra fórmulas | No |
 | [`views/`](views/) | El HTML de cada pantalla, un archivo por pantalla: `layout`, `home`, `lists`, `records`, `document`, `search`, `journey`, los gráficos SVG de `charts` y las piezas de los maestros de `maestros` (avatar, nombre legible, hace cuánto) | No |
 | [`views.mjs`](views.mjs) | Reúne lo de `views/` para `app.mjs` y las pruebas | No |
-| [`public/app.css`](public/app.css) | Los estilos, por capas: `base`, `layout`, `componentes`, `pantallas` y `movimiento` | No |
+| [`public/app.css`](public/app.css) | Los estilos, por capas: `base`, `layout`, `componentes`, `pantallas` y `movimiento`. Siguen el sistema de [shadcn/ui](https://ui.shadcn.com) (paleta, radios, sombras y la forma de Sidebar, Card, Badge, Button, Tabs, Table y Command) sin React ni Tailwind: el HTML lo sigue armando el servidor y todo funciona sin JavaScript | No |
 | [`public/ui.js`](public/ui.js) | El buscador ⌘K, las cifras que cuentan, el cartel de llegada una sola vez, copiar y la confirmación al borrar. Opcional | No |
 
 **Las pruebas**

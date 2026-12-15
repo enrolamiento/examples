@@ -261,7 +261,7 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
 
   const filasHtml = lista.filas.map((d) => {
     const parte = d.contraparte ?? {};
-    const nombre = parte.razon_social ?? parte.rut ?? '—';
+    const nombre = nombreLegible(parte.razon_social) ?? parte.rut ?? '—';
     // La ficha, con la misma dirección que sirve app.mjs (hrefDeFicha); un RUT sin su forma no tiene.
     const delLibro = guias ? d.libro : libro;
     const ficha = hrefDeFicha(delLibro === 'ventas' ? 'clientes' : 'proveedores', parte.rut);

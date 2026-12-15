@@ -1,4 +1,6 @@
 /* Estilos del Mini ERP. Sin framework y sin build: variables, capas y clases con nombre en español.
+   El sistema visual es el de shadcn/ui (tokens, radios, sombras y la forma de sus componentes), escrito
+   a mano sobre el HTML del servidor: sin React, sin Tailwind y sin JavaScript obligatorio.
    El color de la marca llega de /marca.css (--marca y --marca-texto), armado desde el .env; esa hoja no
    tiene capa, así que gana a los valores por omisión de acá.
 
@@ -20,32 +22,42 @@
 /* ==== Base ==== */
 
 @layer base {
+  /* Los tokens siguen el sistema de shadcn/ui (paleta zinc, radios, sombras), con nombres en español.
+     --marca es el --primary de shadcn: llega de /marca.css. */
   :root {
     --marca: #1d4ed8;
     --marca-texto: #ffffff;
-    --marca-suave: color-mix(in srgb, var(--marca) 9%, #ffffff);
-    --marca-borde: color-mix(in srgb, var(--marca) 28%, #ffffff);
+    --marca-suave: color-mix(in srgb, var(--marca) 8%, #ffffff);
+    --marca-borde: color-mix(in srgb, var(--marca) 30%, #ffffff);
 
-    --fondo: #f6f7f9;
+    /* background, card, muted y sidebar de shadcn. */
+    --fondo: #fafafa;
     --superficie: #ffffff;
-    --texto: #111827;
-    /* Gris de apoyo: 5,6:1 sobre --fondo y 6:1 sobre blanco, sobre el AA de 4,5:1. */
-    --texto-tenue: #5b6472;
-    --borde: #e3e6eb;
-    --borde-fuerte: #d5d9e0;
+    --apagado: #f4f4f5;
+    --lateral: #fafafa;
+    --texto: #09090b;
+    /* muted-foreground, un punto más oscuro que el de shadcn para el AA (4,5:1) también sobre --apagado:
+       6,1:1 sobre blanco y 5,6:1 sobre zinc-100. */
+    --texto-tenue: #5c5c66;
+    --borde: #e4e4e7;
+    --borde-fuerte: #d4d4d8;
+    --anillo: color-mix(in srgb, var(--marca) 45%, #ffffff);
     --peligro: #b42318;
     --peligro-suave: #fef3f2;
-    --exito: #05603a;
-    --exito-suave: #ecfdf3;
-    --aviso: #93370d;
-    --aviso-suave: #fffaeb;
+    --exito: #15803d;
+    --exito-suave: #f0fdf4;
+    --aviso: #a14b0b;
+    --aviso-suave: #fffbeb;
 
     --radio: 12px;
     --radio-chico: 8px;
-    --sombra: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.06);
-    --sombra-alta: 0 12px 32px rgb(16 24 40 / 0.14), 0 2px 6px rgb(16 24 40 / 0.08);
-    --letra: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    --letra-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --radio-mini: 6px;
+    /* shadow-xs y shadow-sm de shadcn; la alta, la de un menú o un diálogo. */
+    --sombra: 0 1px 2px rgb(0 0 0 / 0.05);
+    --sombra-media: 0 1px 3px rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.08);
+    --sombra-alta: 0 16px 40px rgb(0 0 0 / 0.12), 0 4px 12px rgb(0 0 0 / 0.06);
+    --letra: 'Inter', 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --letra-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
     --espacio-1: 4px;
     --espacio-2: 8px;
@@ -77,7 +89,8 @@
     margin: 0;
     background: var(--fondo);
     color: var(--texto);
-    font: 15px/1.5 var(--letra);
+    font: 14px/1.5 var(--letra);
+    font-feature-settings: 'cv11', 'ss01';
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
@@ -92,13 +105,13 @@
 
   h1 {
     font-size: 1.75rem;
-    font-weight: 700;
-    letter-spacing: -0.015em;
+    font-weight: 650;
+    letter-spacing: -0.025em;
   }
 
   h2 {
-    font-size: 1.07rem;
-    font-weight: 650;
+    font-size: 1rem;
+    font-weight: 600;
   }
 
   h3 {
@@ -131,6 +144,7 @@
   :focus-visible {
     outline: 2px solid var(--marca);
     outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--anillo);
   }
 
   /* El destino de «Saltar al contenido» recibe el foco sin dibujar un marco alrededor de todo. */
@@ -179,10 +193,13 @@
     transform: none;
   }
 
+  /* El marco, como el Sidebar «inset» de shadcn: el menú sobre el gris de la página y el contenido en
+     un panel blanco con borde y sombra suave. */
   .marco {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: 256px minmax(0, 1fr);
     min-height: 100vh;
+    background: var(--lateral);
   }
 
   .lateral {
@@ -190,12 +207,10 @@
     top: 0;
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 8px;
     height: 100vh;
-    padding: 22px 14px;
+    padding: 8px;
     overflow-y: auto;
-    background: var(--superficie);
-    border-right: 1px solid var(--borde);
   }
 
   .lateral-cabeza {
@@ -203,21 +218,24 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--espacio-3);
+    padding: 4px 0;
   }
 
   .marca {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     min-width: 0;
-    padding: 0 4px;
+    padding: 8px;
+    border-radius: var(--radio-chico);
     color: var(--texto);
     text-decoration: none;
-    font-weight: 650;
-    font-size: 1.02rem;
+    font-weight: 600;
+    font-size: 0.93rem;
   }
 
   .marca:hover {
+    background: var(--apagado);
     color: var(--texto);
   }
 
@@ -230,7 +248,8 @@
     border-radius: var(--radio-chico);
     background: var(--marca);
     color: var(--marca-texto);
-    font-size: 0.95rem;
+    font-size: 0.9rem;
+    font-weight: 700;
   }
 
   .marca-nombre {
@@ -244,6 +263,21 @@
     display: none;
   }
 
+  /* El menú ocupa el alto que queda: Configuración se va al pie. */
+  .navegacion {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .navegacion > .menu {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
   .menu {
     display: grid;
     gap: 2px;
@@ -255,59 +289,93 @@
   .menu a {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--espacio-2);
-    min-height: 38px;
-    padding: 0 10px;
-    border-radius: 7px;
-    color: #374151;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 8px;
+    border-radius: var(--radio-mini);
+    color: color-mix(in srgb, var(--texto) 78%, transparent);
     text-decoration: none;
-    font-size: 0.97rem;
-    font-weight: 500;
+    font-size: 0.875rem;
+    font-weight: 450;
+  }
+
+  .menu-icono {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.85;
+  }
+
+  .menu-texto {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .menu a:hover {
-    background: var(--fondo);
+    background: var(--apagado);
     color: var(--texto);
   }
 
+  /* La sección actual: el fondo de acento, el texto lleno y una marca del color de la marca. */
   .menu a[aria-current='page'] {
-    background: color-mix(in srgb, var(--marca) 10%, #ffffff);
+    position: relative;
+    background: var(--superficie);
+    box-shadow: var(--sombra-media);
+    color: var(--texto);
+    font-weight: 550;
+  }
+
+  .menu a[aria-current='page'] .menu-icono {
     color: var(--marca);
+    opacity: 1;
   }
 
   .menu-cuenta {
+    margin-left: auto;
     color: var(--texto-tenue);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
 
-  .menu-grupo {
-    display: block;
-    margin: 14px 10px 4px;
-    color: var(--texto-tenue);
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+  .menu-seccion {
+    margin-top: 12px;
   }
 
-  /* «Demo», junto a la marca: el ERP es de demostración; el detalle está en Configuración. */
+  .menu-grupo {
+    display: flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 8px;
+    color: var(--texto-tenue);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  /* «Demo», junto a la marca: un Badge «secondary» de shadcn. */
   .marca-demo {
     flex: none;
-    margin-left: -2px;
     padding: 0 6px;
+    border-color: transparent;
+    background: var(--apagado);
     color: var(--texto-tenue);
-    font-size: 0.66rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    line-height: 1.6;
+    font-size: 0.68rem;
+    font-weight: 550;
+    line-height: 1.7;
   }
 
-  /* Configuración va al final del menú, separada: no es la operación. */
+  /* Configuración, al pie del menú, separada por una línea: no es la operación. */
   .menu-aparte {
-    margin-top: var(--espacio-3);
-    padding-top: var(--espacio-3);
+    margin-top: auto;
+    padding-top: 8px;
     border-top: 1px solid var(--borde);
   }
 
@@ -315,16 +383,29 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: calc(100vh - 16px);
+    margin: 8px 8px 8px 0;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    background: var(--superficie);
+    box-shadow: var(--sombra);
   }
 
-  /* El encabezado: el buscador. Sin JavaScript es un formulario que lleva a /buscar. */
+  /* El encabezado del panel: el buscador, como el disparador del Command de shadcn. Sin JavaScript es un
+     formulario que lleva a /buscar. */
   .barra {
+    position: sticky;
+    top: 0;
+    z-index: 5;
     display: flex;
     align-items: center;
     width: 100%;
-    max-width: 1760px;
-    margin-inline: auto;
-    padding: 24px 40px 0;
+    min-height: 56px;
+    padding: 10px 32px;
+    border-bottom: 1px solid var(--borde);
+    border-radius: var(--radio) var(--radio) 0 0;
+    background: color-mix(in srgb, var(--superficie) 88%, transparent);
+    backdrop-filter: blur(8px);
   }
 
   .buscador {
@@ -332,26 +413,38 @@
     display: flex;
     align-items: center;
     flex: 1 1 320px;
-    max-width: 520px;
+    max-width: 440px;
     margin: 0;
   }
 
   .buscador-icono {
     position: absolute;
-    left: 14px;
+    left: 10px;
+    width: 16px;
+    height: 16px;
     color: var(--texto-tenue);
     pointer-events: none;
   }
 
   .buscador input {
     width: 100%;
-    min-height: 44px;
-    padding: 0 56px 0 42px;
-    border: 1px solid var(--borde-fuerte);
-    border-radius: 10px;
-    background: var(--superficie);
+    height: 36px;
+    padding: 0 52px 0 34px;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-chico);
+    background: var(--fondo);
+    box-shadow: var(--sombra);
     color: var(--texto);
     font: inherit;
+    font-size: 0.875rem;
+  }
+
+  .buscador input:hover {
+    background: var(--apagado);
+  }
+
+  .buscador input:focus {
+    background: var(--superficie);
   }
 
   .buscador input::placeholder {
@@ -361,13 +454,13 @@
 
   .buscador kbd {
     position: absolute;
-    right: 12px;
-    padding: 1px 7px;
-    border-color: var(--borde-fuerte);
-    border-radius: 6px;
+    right: 8px;
+    padding: 0 6px;
+    border-color: var(--borde);
+    border-radius: 4px;
     background: var(--superficie);
     color: var(--texto-tenue);
-    font: 12px var(--letra);
+    font: 500 11px/18px var(--letra);
     pointer-events: none;
   }
 
@@ -378,21 +471,20 @@
     width: 100%;
     max-width: 1760px;
     margin-inline: auto;
-    padding: 24px 40px 56px;
+    padding: 28px 32px 56px;
   }
 
   /* Las páginas de lectura (Configuración, el inicio sin datos, traer la empresa) conservan un ancho
      cómodo para leer; las de trabajo (tablero, listas, fichas, documentos) usan la pantalla. */
   .contenido:has(.config-datos),
   .contenido:has(.inicio-como),
-  .contenido:has(.recorrido-hueso),
-  .marco:has(.config-datos, .inicio-como, .recorrido-hueso) .barra {
+  .contenido:has(.recorrido-hueso) {
     max-width: 1120px;
   }
 
   .migas {
     color: var(--texto-tenue);
-    font-size: 0.88rem;
+    font-size: 0.875rem;
   }
 
   .migas ol {
@@ -405,13 +497,23 @@
   }
 
   .migas li + li::before {
-    content: '/';
+    content: '›';
     margin-right: var(--espacio-2);
     color: var(--texto-tenue);
   }
 
   .migas a {
+    color: var(--texto-tenue);
     text-decoration: none;
+  }
+
+  .migas a:hover {
+    color: var(--texto);
+  }
+
+  .migas [aria-current='page'] {
+    color: var(--texto);
+    font-weight: 500;
   }
 
   /* Teléfono: la barra lateral pasa arriba, con la marca y el botón «Menú». El menú se abre con un
@@ -442,11 +544,31 @@
 
     .menu a {
       min-height: 44px;
+      font-size: 0.95rem;
     }
 
 
     .barra {
-      padding: 16px 16px 0;
+      position: static;
+      padding: 12px 16px;
+      border-radius: 0;
+      backdrop-filter: none;
+    }
+
+    .columna {
+      min-height: 0;
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .marco {
+      background: var(--superficie);
+    }
+
+    .menu-aparte {
+      margin-top: 8px;
     }
 
     .buscador {
@@ -473,7 +595,8 @@
       width: 44px;
       height: 44px;
       border: 1px solid var(--borde);
-      border-radius: 10px;
+      border-radius: var(--radio-chico);
+      box-shadow: var(--sombra);
       background: var(--superficie);
       color: var(--texto);
       cursor: pointer;
@@ -495,8 +618,7 @@
     }
 
     .menu-plegable[open] summary {
-      background: var(--marca-suave);
-      color: var(--marca);
+      background: var(--apagado);
     }
   }
 
@@ -515,6 +637,7 @@
 /* ==== Componentes ==== */
 
 @layer componentes {
+  /* Card de shadcn: borde, radio xl, fondo blanco y shadow-sm. */
   .tarjeta {
     border: 1px solid var(--borde);
     border-radius: var(--radio);
@@ -522,7 +645,7 @@
     box-shadow: var(--sombra);
   }
 
-  /* Una tarjeta que es un enlace: el borde de la marca al pasar o enfocar. */
+  /* Una tarjeta que es un enlace: el borde se oscurece y la sombra sube al pasar o enfocar. */
   a.tarjeta {
     color: var(--texto);
     text-decoration: none;
@@ -530,71 +653,79 @@
 
   a.tarjeta:hover,
   a.tarjeta:focus-visible {
-    border-color: var(--marca-borde);
+    border-color: var(--borde-fuerte);
+    box-shadow: var(--sombra-media);
     color: var(--texto);
   }
 
+  /* CardTitle / CardDescription: el rótulo de una tarjeta, en oración y sin mayúsculas sostenidas. */
   .tarjeta-titulo {
-    color: var(--texto-tenue);
-    font-size: 0.78rem;
+    color: var(--texto);
+    font-size: 0.875rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: -0.005em;
   }
 
   /* Un número grande, con cifras de ancho fijo para que no bailen al cambiar. */
   .cifra {
-    font-size: 1.65rem;
-    font-weight: 700;
+    font-size: 1.75rem;
+    font-weight: 650;
     line-height: 1.15;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
   }
 
   .cifra-etiqueta {
     color: var(--texto-tenue);
-    font-size: 0.87rem;
+    font-size: 0.8125rem;
   }
 
+  /* Badge de shadcn: radio md, texto xs medio, borde fino. */
   .insignia {
-    display: inline-block;
-    padding: 1px 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 8px;
     border: 1px solid var(--borde);
-    border-radius: 999px;
-    background: var(--fondo);
+    border-radius: var(--radio-mini);
+    background: var(--superficie);
     color: var(--texto);
-    font-size: 0.85em;
-    font-weight: 600;
+    font-size: 0.75rem;
+    font-weight: 550;
+    line-height: 1.5;
     white-space: nowrap;
   }
 
   .insignia-exito {
-    border-color: color-mix(in srgb, var(--exito) 22%, #ffffff);
+    border-color: color-mix(in srgb, var(--exito) 25%, #ffffff);
     background: var(--exito-suave);
     color: var(--exito);
   }
 
   .insignia-aviso {
-    border-color: color-mix(in srgb, var(--aviso) 22%, #ffffff);
+    border-color: color-mix(in srgb, var(--aviso) 25%, #ffffff);
     background: var(--aviso-suave);
     color: var(--aviso);
   }
 
   .insignia-peligro {
-    border-color: color-mix(in srgb, var(--peligro) 22%, #ffffff);
+    border-color: color-mix(in srgb, var(--peligro) 25%, #ffffff);
     background: var(--peligro-suave);
     color: var(--peligro);
   }
 
+  /* Badge «outline». */
   .etiqueta {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     padding: 1px 8px;
     border: 1px solid var(--borde);
-    border-radius: 999px;
-    background: var(--fondo);
+    border-radius: var(--radio-mini);
+    background: var(--superficie);
     color: var(--texto);
-    font-size: 0.8rem;
-    font-weight: 540;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.5;
     white-space: nowrap;
   }
 
@@ -603,37 +734,40 @@
     min-width: 2.4em;
     margin-right: 6px;
     padding: 0 6px;
-    border-radius: 5px;
-    background: var(--marca-suave);
-    color: var(--marca);
-    font: 600 0.78rem/1.6 var(--letra-mono);
+    border-radius: 4px;
+    background: var(--apagado);
+    color: var(--texto);
+    font: 600 0.75rem/1.6 var(--letra-mono);
     text-align: center;
   }
 
-  /* Botones: 44 px de alto, el objetivo táctil mínimo. */
+  /* Button de shadcn: «outline» por omisión, 36 px de alto (44 con el dedo, abajo). */
   .boton {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--espacio-2);
-    min-height: 44px;
-    padding: 0 var(--espacio-4);
-    border: 1px solid var(--borde-fuerte);
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--borde);
     border-radius: var(--radio-chico);
     background: var(--superficie);
     color: var(--texto);
     font: inherit;
-    font-weight: 560;
+    font-size: 0.875rem;
+    font-weight: 550;
+    white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
     box-shadow: var(--sombra);
   }
 
   .boton:hover {
-    background: var(--fondo);
+    background: var(--apagado);
     color: var(--texto);
   }
 
+  /* «default»: el color de la marca. */
   .boton-primario {
     border-color: var(--marca);
     background: var(--marca);
@@ -641,17 +775,19 @@
   }
 
   .boton-primario:hover {
-    background: color-mix(in srgb, var(--marca) 88%, #000000);
+    background: color-mix(in srgb, var(--marca) 90%, #000000);
     color: var(--marca-texto);
   }
 
+  /* size «sm». */
   .boton-chico {
-    min-height: 32px;
+    min-height: 30px;
     padding: 0 10px;
-    font-size: 0.87rem;
-    box-shadow: none;
+    border-radius: var(--radio-mini);
+    font-size: 0.8125rem;
   }
 
+  /* «destructive», en su versión de contorno. */
   .boton-peligro {
     border-color: color-mix(in srgb, var(--peligro) 30%, #ffffff);
     color: var(--peligro);
@@ -663,8 +799,14 @@
   }
 
   .boton:disabled {
-    opacity: 0.55;
+    opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  @media (pointer: coarse) {
+    .boton {
+      min-height: 44px;
+    }
   }
 
   /* Rejillas que se acomodan solas: pasan a una columna cuando no caben. */
@@ -712,10 +854,8 @@
 
   .sobretitulo {
     color: var(--texto-tenue);
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    font-weight: 500;
   }
 
   .tenue {
@@ -771,20 +911,22 @@
     overscroll-behavior-inline: contain;
   }
 
+  /* Table de shadcn: encabezado de 40 px en texto medio, filas con borde inferior y el fondo «muted» al
+     pasar. */
   .tabla {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: 0.94rem;
+    font-size: 0.875rem;
     font-variant-numeric: tabular-nums;
   }
 
   .tabla th,
   .tabla td {
-    padding: 11px 16px;
-    border-bottom: 1px solid #eef0f3;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--borde);
     text-align: left;
-    vertical-align: top;
+    vertical-align: middle;
   }
 
   /* El encabezado queda fijo arriba de la caja mientras se desplazan las filas. */
@@ -792,11 +934,12 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    border-bottom-color: var(--borde);
+    height: 40px;
+    padding-block: 0;
     background: var(--superficie);
     color: var(--texto-tenue);
-    font-size: 0.8rem;
-    font-weight: 600;
+    font-size: 0.8125rem;
+    font-weight: 500;
     white-space: nowrap;
   }
 
@@ -805,14 +948,14 @@
   }
 
   .tabla tbody tr:hover td {
-    background: color-mix(in srgb, var(--marca) 3%, #ffffff);
+    background: color-mix(in srgb, var(--apagado) 55%, #ffffff);
   }
 
   .tabla tfoot td {
     border-top: 1px solid var(--borde);
     border-bottom: 0;
-    background: #f9fafb;
-    font-weight: 650;
+    background: color-mix(in srgb, var(--apagado) 55%, #ffffff);
+    font-weight: 600;
   }
 
   .tabla .num {
@@ -825,12 +968,15 @@
   }
 
   .tabla a {
-    font-weight: 600;
+    color: var(--texto);
+    font-weight: 550;
     text-decoration: none;
   }
 
   .tabla a:hover {
+    color: var(--marca);
     text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .tabla-vacia {
@@ -927,15 +1073,15 @@
     margin: 10vh auto auto;
     padding: 0;
     border: 1px solid var(--borde);
-    border-radius: 14px;
+    border-radius: var(--radio);
     background: var(--superficie);
     color: var(--texto);
-    box-shadow: var(--sombra-alta, 0 20px 50px rgb(16 24 40 / 0.25));
+    box-shadow: var(--sombra-alta);
     overflow: hidden;
   }
 
   .buscador-dialogo::backdrop {
-    background: rgb(17 24 39 / 0.45);
+    background: rgb(0 0 0 / 0.5);
   }
 
   .buscador-dialogo[open] {
@@ -962,8 +1108,11 @@
     font-size: 16px;
   }
 
+  /* El Command de shadcn: el campo no dibuja anillo; la línea de abajo y el cursor ya dicen dónde se
+     escribe. */
   .buscador-dialogo-campo input:focus-visible {
     outline: none;
+    box-shadow: none;
   }
 
   .buscador-dialogo-cerrar {
@@ -991,10 +1140,8 @@
   .buscador-grupo-titulo {
     margin: 10px 10px 4px;
     color: var(--texto-tenue);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.75rem;
+    font-weight: 500;
   }
 
   .buscador-opcion {
@@ -1011,11 +1158,12 @@
 
   .buscador-opcion:hover,
   .buscador-opcion[aria-selected='true'] {
-    background: var(--marca-suave);
+    background: var(--apagado);
   }
 
+  /* La elegida se distingue también por su forma (WCAG 1.4.1): una marca a la izquierda. */
   .buscador-opcion[aria-selected='true'] {
-    box-shadow: inset 3px 0 0 var(--marca);
+    box-shadow: inset 2px 0 0 var(--texto);
   }
 
   .buscador-opcion-detalle {
@@ -1556,7 +1704,7 @@
     display: block;
     height: 14px;
     border-radius: 7px;
-    background: #eef0f3;
+    background: var(--apagado);
   }
 
   .recorrido-hueso-linea {
@@ -2011,33 +2159,41 @@
   }
 
   /* El período: el selector de año y la línea que dice qué se suma. */
+  /* El período, como Tabs de shadcn. */
   .inicio-anios ul {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
-    gap: var(--espacio-2);
+    gap: 2px;
     margin: 0;
-    padding: 0;
+    padding: 3px;
+    border-radius: var(--radio-chico);
+    background: var(--apagado);
     list-style: none;
   }
 
   .inicio-anios a {
     display: inline-flex;
     align-items: center;
-    min-height: 36px;
-    padding: 0 14px;
-    border: 1px solid var(--borde);
-    border-radius: 999px;
-    background: var(--superficie);
-    color: var(--texto);
-    font-size: 0.88rem;
-    font-weight: 560;
+    min-height: 30px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-mini);
+    color: var(--texto-tenue);
+    font-size: 0.875rem;
+    font-weight: 500;
     text-decoration: none;
   }
 
+  .inicio-anios a:hover {
+    color: var(--texto);
+  }
+
   .inicio-anios a[aria-current='page'] {
-    border-color: var(--marca);
-    background: var(--marca);
-    color: var(--marca-texto);
+    border-color: var(--borde);
+    background: var(--superficie);
+    box-shadow: var(--sombra);
+    color: var(--texto);
+    font-weight: 550;
   }
 
   .inicio-periodo {
@@ -2260,7 +2416,7 @@
   }
 
   .proporcion-fondo {
-    fill: #eef0f3;
+    fill: var(--apagado);
   }
 
   .proporcion-valor {
@@ -2318,6 +2474,7 @@
 
   .ficha-cifra {
     display: grid;
+    align-content: start;
     gap: 2px;
     padding: var(--espacio-4);
   }
@@ -2823,23 +2980,40 @@
     display: none;
   }
 
-  /* El tipo de documento: fichas en una fila, como el filtro de productos. */
+  /* El tipo de documento: Tabs de shadcn, como el filtro de productos. */
   .filtro-fichas .filtro-opciones {
     flex-direction: row;
     flex-wrap: wrap;
-    gap: var(--espacio-2);
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 3px;
+    border-radius: var(--radio-chico);
+    background: var(--apagado);
   }
 
   .filtro-fichas .filtro-opcion {
-    min-height: 34px;
-    border-color: var(--borde);
-    border-radius: 999px;
-    background: var(--superficie);
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-mini);
+    background: transparent;
+    color: var(--texto-tenue);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .filtro-fichas .filtro-opcion:hover {
+    background: transparent;
+    color: var(--texto);
   }
 
   .filtro-fichas .filtro-opcion[aria-current='true'] {
-    border-color: var(--marca);
-    background: var(--marca-suave);
+    border-color: var(--borde);
+    background: var(--superficie);
+    box-shadow: var(--sombra);
+    color: var(--texto);
+    font-weight: 550;
   }
 
   /* La tabla de una lista no se desplaza adentro: se desplaza la página, con el encabezado de la tabla
@@ -2898,7 +3072,7 @@
       column-gap: 10px;
       align-items: baseline;
       padding: 10px 12px;
-      border-bottom: 1px solid #eef0f3;
+      border-bottom: 1px solid var(--apagado);
     }
 
     .tabla-documentos tbody td,
@@ -2996,10 +3170,8 @@
   .filtro-titulo {
     margin: 0 0 var(--espacio-1);
     color: var(--texto-tenue);
-    font-size: 0.73rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.75rem;
+    font-weight: 500;
   }
 
   .filtro-opciones {
@@ -3033,8 +3205,8 @@
   }
 
   .filtro-opcion[aria-current='true'] {
-    border-color: var(--marca);
-    background: var(--marca-suave);
+    border-color: var(--borde);
+    background: var(--apagado);
     font-weight: 600;
   }
 
@@ -3062,21 +3234,41 @@
     align-items: center;
   }
 
+  /* Tabs de shadcn: la lista sobre el fondo «muted» y la elegida en blanco, con borde y sombra (se
+     distingue también por la forma, no solo por el color). */
   .filtro-fila .filtro-opciones {
     flex-direction: row;
     flex-wrap: wrap;
-    gap: var(--espacio-2);
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 3px;
+    border-radius: var(--radio-chico);
+    background: var(--apagado);
   }
 
   .filtro-fila .filtro-opcion {
-    border-color: var(--borde);
-    border-radius: 999px;
-    background: var(--superficie);
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-mini);
+    background: transparent;
+    color: var(--texto-tenue);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .filtro-fila .filtro-opcion:hover {
+    background: transparent;
+    color: var(--texto);
   }
 
   .filtro-fila .filtro-opcion[aria-current='true'] {
-    border-color: var(--marca);
-    background: var(--marca-suave);
+    border-color: var(--borde);
+    background: var(--superficie);
+    box-shadow: var(--sombra);
+    color: var(--texto);
+    font-weight: 550;
   }
 
   /* El encabezado que ordena: el enlace ocupa la celda, y la flecha dice el sentido. */
@@ -3232,15 +3424,6 @@
     align-content: start;
     gap: 4px;
     padding: 16px 18px;
-    border-top: 3px solid var(--borde-fuerte);
-  }
-
-  .maestro-cifra-activo {
-    border-top-color: var(--exito);
-  }
-
-  .maestro-cifra-en_riesgo {
-    border-top-color: #d97706;
   }
 
   .maestro-cifra .cifra {
@@ -3459,7 +3642,7 @@
       column-gap: 12px;
       align-items: start;
       padding: 12px;
-      border-bottom: 1px solid #eef0f3;
+      border-bottom: 1px solid var(--apagado);
     }
 
     .tabla-maestros tbody td,
@@ -3540,6 +3723,158 @@
       display: none;
     }
   }
+
+  /* ==== Sistema shadcn: tarjetas de cifras ====
+     El patrón «section cards» del dashboard de shadcn, igual en el inicio, las listas y las fichas: el
+     rótulo arriba en gris, el número grande y, arriba a la derecha, el cambio como Badge. Un degradé casi
+     imperceptible del color de la marca desde abajo les da cuerpo sin competir con el dato. */
+  .inicio-cifra,
+  .maestro-cifra,
+  .ficha-cifra {
+    background: linear-gradient(to top, color-mix(in srgb, var(--marca) 4%, #ffffff), var(--superficie));
+    box-shadow: var(--sombra);
+  }
+
+  .inicio-cifra {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'titulo'
+      'cifra'
+      'cambio'
+      'etiqueta'
+      'ver';
+    grid-template-rows: auto auto auto 1fr auto;
+    align-items: start;
+    gap: 6px 12px;
+    padding: 20px 22px;
+  }
+
+  .inicio-cifra .tarjeta-titulo {
+    grid-area: titulo;
+    color: var(--texto-tenue);
+    font-weight: 500;
+  }
+
+  .inicio-cifra .cifra {
+    grid-area: cifra;
+    margin-top: 2px;
+    font-size: 1.875rem;
+  }
+
+  .inicio-cifra .cifra-cambio {
+    grid-area: cambio;
+  }
+
+  .inicio-cifra .cifra-etiqueta {
+    grid-area: etiqueta;
+    margin-top: 6px;
+  }
+
+  .inicio-cifra .inicio-ver {
+    grid-area: ver;
+  }
+
+  /* El cambio: un Badge «outline» con su flecha. Sin verde ni rojo: que las compras suban no es bueno ni
+     malo; la flecha dice el sentido. */
+  .cifra-cambio {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    justify-self: start;
+    padding: 1px 8px;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-mini);
+    background: var(--superficie);
+    color: var(--texto);
+    font-size: 0.75rem;
+    font-weight: 550;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .cifra-cambio-sube::before,
+  .cifra-cambio-baja::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    background: currentColor;
+    clip-path: polygon(50% 0, 100% 60%, 65% 60%, 65% 100%, 35% 100%, 35% 60%, 0 60%);
+  }
+
+  .cifra-cambio-baja::before {
+    transform: rotate(180deg);
+  }
+
+  .inicio-ver {
+    justify-self: start;
+    color: var(--texto);
+    font-size: 0.8125rem;
+    font-weight: 550;
+    text-decoration: none;
+  }
+
+  .inicio-ver::after {
+    content: ' →';
+    color: var(--texto-tenue);
+  }
+
+  .inicio-ver:hover {
+    color: var(--marca);
+  }
+
+  .maestro-cifra .tarjeta-titulo,
+  .ficha-cifra .cifra-etiqueta {
+    color: var(--texto-tenue);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .maestro-cifra .cifra {
+    font-size: 1.625rem;
+  }
+
+  /* El estado de una cifra de maestros: un punto junto al rótulo, como en las filas. */
+  .maestro-cifra-activo .tarjeta-titulo::before,
+  .maestro-cifra-en_riesgo .tarjeta-titulo::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: #16a34a;
+    vertical-align: 1px;
+  }
+
+  .maestro-cifra-en_riesgo .tarjeta-titulo::before {
+    background: #d97706;
+  }
+
+  /* Los bloques de una página (gráficos, listas al lado): CardHeader con título y acción a la derecha. */
+  .inicio-bloque,
+  .seccion {
+    padding: 20px 22px;
+  }
+
+  .inicio-bloque-cabeza a,
+  .ficha-ver-todo {
+    color: var(--texto-tenue);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .inicio-bloque-cabeza a:hover,
+  .ficha-ver-todo:hover {
+    color: var(--texto);
+  }
+
+  .inicio-bloque-cabeza a::after,
+  .ficha-ver-todo::after {
+    content: ' →';
+  }
+
 }
 
 /* ==== Movimiento ==== */

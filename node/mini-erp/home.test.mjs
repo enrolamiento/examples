@@ -38,7 +38,7 @@ function comoPagina({ respuesta, html }) {
 // Los conteos del menú: { ventas: '20', … } de los .menu-cuenta, o {} si no vienen.
 function conteosDelMenu(html) {
   const conteos = {};
-  for (const [, ruta, cuenta] of html.matchAll(/<a href="\/(ventas|compras|clientes|proveedores|productos)"[^>]*><span>[^<]*<\/span><span class="menu-cuenta"><span class="solo-lectores">, <\/span>([^<]*)<\/span>/g)) conteos[ruta] = cuenta;
+  for (const [, ruta, cuenta] of html.matchAll(/<a href="\/(ventas|compras|clientes|proveedores|productos)"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span class="menu-texto">[^<]*<\/span><span class="menu-cuenta"><span class="solo-lectores">, <\/span>([^<]*)<\/span>/g)) conteos[ruta] = cuenta;
   return conteos;
 }
 
@@ -158,7 +158,7 @@ test('con datos: los mejores clientes y lo más vendido, en orden y enlazados a 
   const sitio = await sitioCon({ zip: EJEMPLO });
   const { html } = await pedir(sitio);
   const bloque = (id) => new RegExp(`aria-labelledby="${id}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
-  const filas = (b) => [...b.matchAll(/<a href="([^"]+)">\s*<span class="inicio-primero-fila"><span>([^<]*)<\/span><strong>([^<]*)<\/strong>/g)].map((m) => [m[1], sinEntidades(m[2]), m[3]]);
+  const filas = (b) => [...b.matchAll(/<a href="([^"]+)">\s*<span class="inicio-primero-fila"><span>([^<]*)(?: <span class="tenue mono">[^<]*<\/span>)?<\/span><strong>([^<]*)<\/strong>/g)].map((m) => [m[1], sinEntidades(m[2]), m[3]]);
   assert.deepEqual(filas(bloque('clientes-titulo'))[0], ['/clientes/22222222-2', 'Constructora Los Robles SpA', '$1.031.004']);
   assert.equal(filas(bloque('clientes-titulo')).length, 5);
   assert.deepEqual(filas(bloque('productos-titulo'))[0], ['/productos/PRD-008', 'Cemento 25 kg', '$740.600']);
