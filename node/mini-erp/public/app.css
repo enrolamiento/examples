@@ -2280,9 +2280,38 @@
     overflow-wrap: anywhere;
   }
 
+  /* Con seis cifras, tres por fila (o seis en una pantalla ancha): nunca una sola abajo. */
+  .ficha-cifras:has(> :nth-child(6)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* En un teléfono, de a dos: una por fila ocupaba la pantalla entera. */
+  @media (max-width: 760px) {
+    .ficha-cifras,
+    .ficha-cifras:has(> :nth-child(6)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ficha-cifra {
+      padding: 12px 14px;
+    }
+
+    .ficha-cifra .cifra {
+      font-size: 1.1rem;
+      white-space: normal;
+    }
+  }
+
+  @media (min-width: 1600px) {
+    .ficha-cifras:has(> :nth-child(6)) {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
   .ficha-cifras {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
     gap: var(--espacio-3);
     margin: 0 0 var(--espacio-4);
   }
@@ -2296,6 +2325,123 @@
   .ficha-cifra dd {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+
+  /* Un monto no se corta en dos líneas: «$295.596.00 / 0» no se lee. */
+  .ficha-cifra .cifra {
+    font-size: 1.4rem;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .ficha-cifra .ficha-cifra-nota {
+    color: var(--texto-tenue);
+    font-size: 0.82rem;
+  }
+
+  /* La cabecera de una ficha: el avatar o el ícono, el nombre y sus etiquetas. */
+  .ficha-identidad {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .ficha-identidad h1 {
+    margin: 0;
+  }
+
+  .ficha-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tipo-icono-grande {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+  }
+
+  .tipo-icono-grande svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .ficha-columna {
+    display: grid;
+    gap: var(--espacio-4);
+  }
+
+  /* Los primeros de una lista con su barra, al lado del gráfico. */
+  .ficha-primeros {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ficha-primeros li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+
+  .ficha-primeros .proporcion {
+    grid-column: 1 / -1;
+  }
+
+  .ficha-primeros-nombre {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ficha-primeros-nombre a {
+    color: var(--texto);
+    font-weight: 540;
+    text-decoration: none;
+  }
+
+  .ficha-primeros-nombre a:hover {
+    color: var(--marca);
+    text-decoration: underline;
+  }
+
+  .ficha-primeros-monto {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .ficha-ver-todo {
+    justify-self: start;
+    font-size: 0.9rem;
+    font-weight: 540;
+  }
+
+  .ficha-atipicos {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--radio-chico);
+    background: var(--aviso-suave);
+    color: var(--aviso);
+    font-size: 0.87rem;
+  }
+
+  /* El contacto, en fila: cada dato una columna que se acomoda al ancho. */
+  .datos-en-fila {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px 24px;
+  }
+
+  .datos-en-fila > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
 
   .ficha-nota {
@@ -2316,16 +2462,11 @@
     gap: var(--espacio-4);
   }
 
-  .ficha-alias,
-  .ficha-precios {
+  .ficha-alias {
     display: grid;
     gap: var(--espacio-1);
     margin: 0;
     padding-left: 18px;
-  }
-
-  .ficha-precios .mono {
-    color: var(--texto-tenue);
   }
 
   .paginacion {

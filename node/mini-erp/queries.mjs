@@ -28,6 +28,7 @@ import {
   cifrasDe,
   concentracion,
   diasEntre,
+  frecuenciaEnDias,
   entraEnLaSuma,
   esGuia,
   estadoDeActividad,
@@ -40,6 +41,7 @@ import {
   nombreDelMes,
   periodoAnteriorDe,
   periodoDe,
+  rangoHabitual,
   porContraparte,
   porMesDe,
   porProducto,
@@ -633,7 +635,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
       calculado('ficha', `${cual}/${rut}`);
       return congelar(calcularFichaDeContraparte(i, cual, contraparte, hoyDelPedido), i.delIndice);
     });
-    return { contraparte: resto.contraparte, cifras: resto.cifras, periodo: resto.periodo, porMes: resto.porMes, documentos: filasPaginadas(documentos, params), productos: resto.productos };
+    return { contraparte: resto.contraparte, cifras: resto.cifras, actividad: resto.actividad, periodo: resto.periodo, porMes: resto.porMes, documentos: filasPaginadas(documentos, params), productos: resto.productos };
   }
 
   function calcularFichaDeContraparte(i, cual, contraparte, hoyDelPedido) {
@@ -661,11 +663,27 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
       // fuera es un monto (lo que no entra en las cifras, con su signo); documentosFuera, cuántos documentos
       // son: la ficha dice el segundo, porque un monto en dólares y en pesos mezclados no se puede leer.
       cifras: { monto: contraparte.monto, fuera: contraparte.fuera, documentosFuera: suyos.length - enPesos.length, documentos: contraparte.documentos, primero: contraparte.primero, ultimo: contraparte.ultimo },
+      // Lo que dice cómo es la relación: su estado hoy, hace cuántos días fue el último documento, su parte
+      // del total, el monto medio de lo que suma (sin las notas de crédito) y cada cuántos días hay uno.
+      actividad: actividadDe(i, cual, contraparte, enPesos, hoyDelPedido),
       periodo,
       porMes: porMesDe({ [libro]: suyos }, periodo).map((m) => ({ mes: m.mes, monto: m[libro] })),
       // Del más nuevo al más antiguo; fichaDeContraparte los pagina como una lista.
       documentos: ordenar(suyos, 'documentos', {}).filas,
       productos: [...productos.values()].sort((a, b) => b.monto - a.monto || comparar(texto(a.codigo ?? a.nombre), texto(b.codigo ?? b.nombre))),
+    };
+  }
+
+  function actividadDe(i, cual, contraparte, enPesos, hoyDelPedido) {
+    const total = i.maestros[cual].filas.reduce((s, c) => s + (c.monto > 0 ? c.monto : 0), 0);
+    const positivos = enPesos.filter((d) => tipoDe(d.tipo_dte).signo > 0);
+    const sumaPositivos = positivos.reduce((s, d) => s + totalConSigno(d), 0);
+    return {
+      estado: estadoDeActividad(contraparte, hoyDelPedido),
+      dias: diasEntre(contraparte.ultimo, hoyDelPedido),
+      participacion: total > 0 && contraparte.monto > 0 ? contraparte.monto / total : 0,
+      ticket: positivos.length > 0 ? Math.round(sumaPositivos / positivos.length) : null,
+      frecuencia: frecuenciaEnDias(positivos.map((d) => d.fecha_emision)),
     };
   }
 
@@ -677,7 +695,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
       calculado('ficha', `productos/${codigo}`);
       return congelar(calcularFichaDeProducto(i, codigo, producto), i.delIndice);
     });
-    return { producto: resto.producto, cifras: resto.cifras, precios: resto.precios, alias: resto.alias, movimientos: paginar(movimientos, params), clientes: resto.clientes, catalogo: resto.catalogo };
+    return { producto: resto.producto, cifras: resto.cifras, precios: resto.precios, rango: resto.rango, peso: resto.peso, alias: resto.alias, movimientos: paginar(movimientos, params), clientes: resto.clientes, catalogo: resto.catalogo };
   }
 
   function calcularFichaDeProducto(i, codigo, producto) {
@@ -704,9 +722,18 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     movimientos.sort((a, b) => comparar(texto(b.fecha_emision), texto(a.fecha_emision)) || comparar(a.id, b.id) || comparar(a.linea, b.linea));
     precios.sort((a, b) => comparar(texto(a.fecha), texto(b.fecha)) || comparar(a.documento, b.documento));
     const fechas = movimientos.map((m) => m.fecha_emision).filter((f) => typeof f === 'string').sort();
+    // El rango habitual de sus precios en pesos, y cuáles quedan fuera: un precio de $1 entre ventas de
+    // $800 es un error de tipeo y no puede decidir el mínimo ni la escala del gráfico.
+    const rango = rangoHabitual(precios.map((x) => x.precio));
+    const atipicos = new Set(rango?.atipicos ?? []);
+    precios.forEach((x, n) => (x.atipico = atipicos.has(n)));
+    const totalVendido = i.productos.filas.reduce((s, x) => s + (x.monto > 0 ? x.monto : 0), 0);
     return {
       producto,
       cifras: { monto: producto.monto, cantidad: producto.cantidad, documentos: new Set(movimientos.map((m) => m.id)).size, primero: fechas[0] ?? null, ultimo: fechas.at(-1) ?? null },
+      // Su parte de lo vendido y a cuántos clientes se vendió.
+      peso: { participacion: totalVendido > 0 && producto.monto > 0 ? producto.monto / totalVendido : 0, clientes: clientes.size },
+      rango: rango === null ? null : { minimo: rango.minimo, maximo: rango.maximo, atipicos: rango.atipicos.length },
       precios,
       alias: (Array.isArray(producto.alias) ? producto.alias : []).filter((a) => a !== producto.nombre),
       // Todos, del más nuevo al más antiguo; fichaDeProducto los pagina.
