@@ -443,14 +443,14 @@ Lo que se copia está en la primera tabla. Lo demás arranca el ejemplo, dibuja 
 | [`views/`](views/) | El HTML de cada pantalla, un archivo por pantalla: `layout`, `home`, `lists`, `records`, `document`, `search`, `journey` y los gráficos SVG de `charts` | No |
 | [`views.mjs`](views.mjs) | Reúne lo de `views/` para `app.mjs` y las pruebas | No |
 | [`public/app.css`](public/app.css) | Los estilos, por capas: `base`, `layout`, `componentes`, `pantallas` y `movimiento` | No |
-| [`public/ui.js`](public/ui.js) | El buscador ⌘K, las cifras que cuentan, copiar y la confirmación al borrar. Opcional | No |
+| [`public/ui.js`](public/ui.js) | El buscador ⌘K, las cifras que cuentan, el cartel de llegada una sola vez, copiar y la confirmación al borrar. Opcional | No |
 
 **Las pruebas**
 
 | Archivo | Qué hace | ¿Lo copia a su sistema? |
 |---|---|---|
 | `*.test.mjs` | Las pruebas, junto a cada archivo | Las de la integración, como guía para las suyas |
-| [`testing/`](testing/) | Lo que usan las pruebas: una fábrica de respaldos, un ERP en el mismo proceso con su rastreador, la suite de contrato de `queries.mjs`, las respuestas guardadas de la integración (`integracion.mjs`), un DOM mínimo para correr `ui.js` y el widget falso de los recorridos (`widget-falso.mjs`) | No |
+| [`testing/`](testing/) | Lo que usan las pruebas: una fábrica de respaldos, un ERP en el mismo proceso con su rastreador, la suite de contrato de `queries.mjs`, las respuestas guardadas de la integración (`integracion.mjs`), el lector del fuente de la guarda G8 (`plantillas.mjs`), un DOM mínimo para correr `ui.js` y el widget falso de los recorridos (`widget-falso.mjs`) | No |
 | [`e2e/`](e2e/) | Los recorridos en un navegador, con su propio `package.json` | No |
 
 `app.mjs` recibe hechos el almacén, el receptor de avisos y quién crea las sesiones; el receptor recibe quién
