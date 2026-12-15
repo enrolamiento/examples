@@ -448,7 +448,7 @@ Lo que se copia está en la primera tabla. Lo demás arranca el ejemplo, dibuja 
 | Archivo | Qué hace | ¿Lo copia a su sistema? |
 |---|---|---|
 | `*.test.mjs` | Las pruebas, junto a cada archivo | Las de la integración, como guía para las suyas |
-| [`testing/`](testing/) | Lo que usan las pruebas: una fábrica de respaldos, un ERP en el mismo proceso con su rastreador, la suite de contrato de `queries.mjs` y un DOM mínimo para correr `ui.js` | No |
+| [`testing/`](testing/) | Lo que usan las pruebas: una fábrica de respaldos, un ERP en el mismo proceso con su rastreador, la suite de contrato de `queries.mjs`, un DOM mínimo para correr `ui.js` y el widget falso de los recorridos (`widget-falso.mjs`) | No |
 | [`e2e/`](e2e/) | Los recorridos en un navegador, con su propio `package.json` | No |
 
 `app.mjs` recibe hechos el almacén, el receptor de avisos y quién crea las sesiones; el receptor recibe quién
@@ -507,34 +507,45 @@ ENROLAMIENTO_RESPALDOS=<repositorio del SDK>/assets/respaldos-de-ejemplo node --
 
 ### Los recorridos en un navegador
 
-[`e2e/`](e2e/) recorre el ERP en Chromium y WebKit, en escritorio y en teléfono, con Playwright. Corre contra
-el servidor del ejemplo con una API falsa y un widget falso: no necesita `.env` ni sale a la red. Tiene su
-propio `package.json`, así que Playwright no se instala con el ejemplo:
+[`e2e/`](e2e/) recorre el ERP en Chromium y WebKit, en escritorio (1280 px) y en teléfono (390 px), con
+Playwright y axe-core. Cada recorrido levanta su propio ERP en el mismo proceso, con
+[`testing/site.mjs`](testing/site.mjs) y un simulador de avisos falso, y carga el widget desde un widget falso
+que sirve [`testing/widget-falso.mjs`](testing/widget-falso.mjs) en otro puerto de la misma máquina: no
+necesita `.env` ni sale a la red. Tiene su propio `package.json`, así que Playwright no se instala con el
+ejemplo:
 
 ```bash
 cd mini-erp/e2e
-npm ci
+npm ci --ignore-scripts
 npx playwright install chromium webkit
 npm run recorridos
+NAVEGADORES=chromium PANTALLAS=telefono RECORRIDOS=listas,telefono npm run recorridos   # una parte
+DETALLE=1 npm run recorridos                                                            # también las faltas moderadas
 ```
+
+WebKit pide bibliotecas del sistema que no todas las distribuciones traen (en CI las instala
+`npx playwright install --with-deps`). La cabecera de [`e2e/correr.mjs`](e2e/correr.mjs) trae el comando para
+correrlos en el contenedor de Playwright de la misma versión, sin red. CI los corre en su propio job,
+`mini-erp-e2e`.
 
 | Recorrido | Qué cubre |
 |---|---|
-| `de_vacio_a_lleno` | Inicio vacío, el widget, `completed`, «Simular el aviso» y el cartel de llegada con las cifras |
+| `de_vacio_a_lleno` | Inicio vacío, el widget con su avance, `completed`, «Simular el aviso», «importando», el inicio con las cifras y, aparte en `/?llego=1`, el cartel de llegada |
 | `buscar_y_llegar` | ⌘K, «robles», la ficha, el documento, la nota de crédito enlazada y volver |
 | `listas` | Filtrar, ordenar, paginar, quitar filtros, la tecla Atrás y descargar el CSV |
 | `solo_teclado` | Los dos primeros sin ratón: el foco siempre visible y en orden, y el diálogo devuelve el foco al cerrarse |
 | `telefono` | 390 px: el menú plegable, las tablas con su propio desplazamiento y ninguna página más ancha que la pantalla |
 | `sin_movimiento` | Con movimiento reducido no corre ninguna animación ni transición |
 | `sin_javascript` | Con JavaScript apagado funcionan el inicio, las listas, las fichas, el documento y el buscador |
-| `errores` | Una sesión que falla y «Reintentar», un aviso con error y la página no encontrada |
+| `errores` | Una sesión que falla y «Reintentar», un error del widget, una sesión vencida que se renueva, un aviso con error y la página no encontrada |
 | `accesibilidad` | axe en cada pantalla de los recorridos: ninguna falta grave |
-| `control_de_csp` | Al revés: una página con un estilo en línea a propósito tiene que quedar bloqueada |
+| `control_de_csp` | Al revés: un `<style>`, un atributo `style`, un `<script>` y un `onclick` inyectados a propósito no se aplican, y la política avisa cada uno |
 
 Cada recorrido falla ante un error de la consola (una violación de la política de seguridad lo es), un error
-de la página o un pedido a otro origen. Las capturas quedan como material de revisión y no se comparan píxel a
-píxel. Lo que una máquina no revisa (un lector de pantalla, el zoom al 200 % y una sesión de prueba con el
-widget publicado) está en [`e2e/REVISION-MANUAL.md`](e2e/REVISION-MANUAL.md).
+de la página o un pedido a otro origen; en `accesibilidad`, solo las faltas graves o críticas. Las capturas
+quedan en `e2e/capturas/` (ignorada por git) como material de revisión y no se comparan píxel a píxel. Lo que
+una máquina no revisa (un lector de pantalla, el zoom al 200 % y una sesión de prueba con el widget publicado)
+está en [`e2e/REVISION-MANUAL.md`](e2e/REVISION-MANUAL.md).
 
 ## Qué no es
 

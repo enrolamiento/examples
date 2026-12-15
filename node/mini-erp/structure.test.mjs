@@ -146,6 +146,14 @@ test('G7: los recorridos en navegador (e2e/) tienen sus dependencias, fijadas, y
   }
 });
 
+test('G7: npm run recorridos arranca el corredor, no el módulo que solo define los recorridos', async () => {
+  // recorridos.mjs solo exporta la lista: si el script lo apuntara a él, saldría con 0 sin abrir un navegador y
+  // CI daría por buenos unos recorridos que nunca corrieron.
+  const paquete = JSON.parse(await leer('e2e/package.json'));
+  assert.equal(paquete.scripts.recorridos, 'node correr.mjs');
+  assert.match(await leer('e2e/correr.mjs'), /from '\.\/recorridos\.mjs'/);
+});
+
 test('nada del ERP importa los recorridos en navegador', async () => {
   for (const archivo of [...(await fuentesDe('./')), ...VISTAS, ...(await fuentesDe('testing/'))]) {
     for (const modulo of importa(await leer(archivo))) assert.doesNotMatch(modulo, /e2e\//, `${archivo} importa ${modulo}`);
