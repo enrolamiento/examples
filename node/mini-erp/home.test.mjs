@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { HOSTILES, CRUDOS, respaldoDe } from './testing/backups.mjs';
 import { cuantas, enLinea, etiquetas, levantarSitio, sinEntidades, textoDe } from './testing/site.mjs';
+import { llegoDelRecorrido } from './app.mjs';
 
 const EJEMPLO = await readFile(new URL('../node_modules/enrolamiento/assets/respaldo-de-ejemplo.zip', import.meta.url));
 const abiertos = [];
@@ -264,6 +265,8 @@ test('el cartel «Llegó tu empresa» sale solo con ?llego=1 y datos, con los n�
   const pagina = await pedir(sitio, '/?llego=1');
   comoPagina(pagina);
   assert.equal(textoDe(pagina.html, 'title'), 'Llegó tu empresa · Andes ERP');
+  // data-llegada: ui.js le quita el ?llego=1 a la dirección para que recargar no lo repita.
+  assert.match(pagina.html, /<section class="llegada" aria-labelledby="llegada-titulo" data-llegada>/);
   const cartel = /<section class="llegada"[\s\S]*?<\/section>/.exec(pagina.html)?.[0] ?? '';
   assert.match(cartel, /<h2 id="llegada-titulo">Llegó tu empresa<\/h2>/);
   assert.match(cartel, /Ferretería El Faro SpA ya está en Andes ERP/);
@@ -284,10 +287,50 @@ test('el cartel «Llegó tu empresa» sale solo con ?llego=1 y datos, con los n�
 });
 
 test('sin datos, ?llego=1 no inventa un cartel: muestra el estado que corresponde', async () => {
-  for (const estado of [null, { fase: 'esperando' }, { fase: 'error', detalle: 'x' }]) {
+  for (const estado of [null, { fase: 'esperando' }, { fase: 'importando' }, { fase: 'error', detalle: 'x' }, { fase: 'listo' }]) {
     const pagina = await pedir(await sitioCon({ zip: null, estado }), '/?llego=1');
     comoPagina(pagina);
-    assert.doesNotMatch(pagina.html, /class="llegada"|data-contar/);
+    assert.doesNotMatch(pagina.html, /class="llegada"|data-llegada|data-contar/, JSON.stringify(estado));
+  }
+});
+
+test('?llego= con otro valor no es el del recorrido: sin cartel, y el inicio de siempre', async () => {
+  const sitio = await sitioCon({ zip: EJEMPLO });
+  for (const ruta of ['/?llego=0', '/?llego=', '/?llego', '/?llego=true', '/?llego=si', '/?llego=11', '/?llego=01', '/?llego=1.0', '/?llego=%201', '/?llego=1%20', '/?LLEGO=1', '/?llego=1&llego=1', '/?llego=1&llego=0', '/?llego=0&llego=1', '/?llego[]=1']) {
+    const pagina = await pedir(sitio, ruta);
+    comoPagina(pagina);
+    assert.doesNotMatch(pagina.html, /class="llegada"|data-llegada/, ruta);
+    assert.equal(textoDe(pagina.html, 'title'), 'Inicio · Andes ERP', ruta);
+    assert.equal(textoDe(pagina.html, 'h1'), 'Ferretería El Faro SpA', ruta);
+  }
+  // Junto a otros parámetros, llego=1 sigue valiendo.
+  const conAnio = await pedir(sitio, '/?anio=2025&llego=1');
+  assert.match(conAnio.html, /<section class="llegada"[^>]* data-llegada>/);
+  assert.match(textoDe(conAnio.html, 'title'), /^Llegó tu empresa/);
+});
+
+test('con datos pero el aviso en otra fase que listo, ?llego=1 no muestra el cartel: los datos son los de antes', async () => {
+  // Un respaldo nuevo que se espera o se importa todavía no llegó, y uno con error no va a llegar.
+  for (const estado of [{ fase: 'esperando' }, { fase: 'importando' }, { fase: 'error', detalle: 'El respaldo falló: X.' }]) {
+    const pagina = await pedir(await sitioCon({ zip: EJEMPLO, estado }), '/?llego=1');
+    comoPagina(pagina);
+    assert.doesNotMatch(pagina.html, /class="llegada"|data-llegada/, estado.fase);
+    assert.equal(textoDe(pagina.html, 'title'), 'Inicio · Andes ERP', estado.fase);
+    assert.match(pagina.html, /inicio-aviso/, `${estado.fase}: el aviso de su fase sí se muestra`);
+  }
+  // Listo, anotado por el receptor, sí.
+  const listo = await pedir(await sitioCon({ zip: EJEMPLO, estado: { fase: 'listo', detalle: 'Respaldo importado: 20 ventas y 12 compras.' } }), '/?llego=1');
+  assert.match(listo.html, /<section class="llegada"[^>]* data-llegada>/);
+});
+
+test('llegoDelRecorrido: un único llego=1 y el aviso en listo', () => {
+  const listo = { fase: 'listo' };
+  const de = (query) => new URL(`http://erp.test/${query}`);
+  assert.equal(llegoDelRecorrido(de('?llego=1'), listo), true);
+  assert.equal(llegoDelRecorrido(de('?anio=2025&llego=1#x'), listo), true);
+  for (const query of ['', '?llego=0', '?llego=', '?llego', '?llego=1&llego=1', '?llego=true', '?Llego=1']) assert.equal(llegoDelRecorrido(de(query), listo), false, query);
+  for (const estado of [null, undefined, {}, { fase: 'vacio' }, { fase: 'esperando' }, { fase: 'importando' }, { fase: 'error' }, { fase: 'LISTO' }]) {
+    assert.equal(llegoDelRecorrido(de('?llego=1'), estado), false, JSON.stringify(estado));
   }
 });
 

@@ -352,7 +352,7 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 |---|---|
 | `/` | El inicio. Sin datos, la invitación a traer la empresa y «Cómo funciona». Mientras espera el aviso o importa, qué falta y dónde seguirlo; si la importación falló, el motivo y qué hacer. Con datos, el tablero: ventas, compras, IVA débito menos crédito y lo vendido a crédito; las ventas por mes, los mejores clientes, lo que más vende, el catálogo y lo que trajo el respaldo |
 | `/?anio=2025` | Las cifras de un año. El selector de año aparece solo con más de un año de historia, y un año sin documentos se ignora |
-| `/?llego=1` | El tablero con el cartel «Llegó tu empresa», que se cierra con un enlace. Sin datos, el estado que corresponde |
+| `/?llego=1` | El tablero con el cartel «Llegó tu empresa», que se cierra con un enlace. El recorrido va acá al llegar el aviso. Solo con `llego=1` exacto y el aviso en «listo»: otro valor, o un aviso que espera, importa o falló, muestra el inicio de siempre. Sin datos, el estado que corresponde |
 | `/ventas`, `/compras` | Los libros, de a 50 por página. Se filtran por tipo de documento, contraparte y mes, se ordenan por columna, y al pie va el total de lo filtrado, no solo de la página |
 | `/clientes`, `/proveedores`, `/productos` | Los maestros, paginados y ordenables. Los productos se filtran por producto o servicio |
 | `/ventas.csv` y las demás listas con `.csv` | La lista entera, con los mismos filtros y el mismo orden, para abrir en Excel |
@@ -380,6 +380,8 @@ Con JavaScript, [`public/ui.js`](public/ui.js) agrega:
   Pide `/buscar?q=…&formato=json`, el mismo resultado en JSON, y se recorre con las flechas, Enter y Esc;
 - **las cifras del cartel de llegada**, que cuentan hasta su valor. El lector de pantalla lee el valor
   final, y con movimiento reducido no cuentan;
+- **el cartel de llegada una sola vez**: con el cartel en pantalla, la dirección pierde el `?llego=1`
+  (`history.replaceState`), así recargar o volver atrás muestra el inicio sin el cartel;
 - **copiar el RUT o el folio**, con un aviso para el lector de pantalla;
 - **la confirmación antes de borrar los datos**, con el nombre de la empresa.
 
@@ -530,13 +532,13 @@ correrlos en el contenedor de Playwright de la misma versión, sin red. CI los c
 
 | Recorrido | Qué cubre |
 |---|---|
-| `de_vacio_a_lleno` | Inicio vacío, el widget con su avance, `completed`, «Simular el aviso», «importando», el inicio con las cifras y, aparte en `/?llego=1`, el cartel de llegada |
+| `de_vacio_a_lleno` | Inicio vacío, el widget con su avance, `completed`, «Simular el aviso», «importando» y el inicio con el cartel de llegada y las cifras del respaldo, con la dirección ya en `/`; volver atrás o recargar no repite el cartel, y su enlace lo cierra |
 | `buscar_y_llegar` | ⌘K, «robles», la ficha, el documento, la nota de crédito enlazada y volver |
 | `listas` | Filtrar, ordenar, paginar, quitar filtros, la tecla Atrás y descargar el CSV |
-| `solo_teclado` | Los dos primeros sin ratón: el foco siempre visible y en orden, y el diálogo devuelve el foco al cerrarse |
+| `solo_teclado` | Los dos primeros sin ratón: el foco siempre visible y en orden, el cartel de llegada se cierra con Enter, y el diálogo devuelve el foco al cerrarse |
 | `telefono` | 390 px: el menú plegable, las tablas con su propio desplazamiento y ninguna página más ancha que la pantalla |
 | `sin_movimiento` | Con movimiento reducido no corre ninguna animación ni transición |
-| `sin_javascript` | Con JavaScript apagado funcionan el inicio, las listas, las fichas, el documento y el buscador |
+| `sin_javascript` | Con JavaScript apagado funcionan el inicio (y su cartel de llegada), las listas, las fichas, el documento y el buscador |
 | `errores` | Una sesión que falla y «Reintentar», un error del widget, una sesión vencida que se renueva, un aviso con error y la página no encontrada |
 | `accesibilidad` | axe en cada pantalla de los recorridos: ninguna falta grave |
 | `control_de_csp` | Al revés: un `<style>`, un atributo `style`, un `<script>` y un `onclick` inyectados a propósito no se aplican, y la política avisa cada uno |

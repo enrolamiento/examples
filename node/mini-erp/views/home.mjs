@@ -176,7 +176,8 @@ const queCuenta = (valor) =>
   `<span class="solo-lectores">${escapar(numero(valor))}</span><span aria-hidden="true" data-contar="${escapar(String(valor))}">${escapar(numero(valor))}</span>`;
 
 // El cartel «Llegó tu empresa» (M4): solo al volver del recorrido y con datos. Se cierra con un enlace al
-// inicio sin ?llego=1: funciona sin JavaScript.
+// inicio sin ?llego=1: funciona sin JavaScript. data-llegada le dice a ui.js que la dirección trae el cartel,
+// para quitarle el ?llego=1 y que recargar o volver atrás no lo repita.
 function cartelDeLlegada(config, resumen, razon) {
   const { conteos } = resumen;
   const documentos = conteos.ventas + conteos.compras;
@@ -186,7 +187,7 @@ function cartelDeLlegada(config, resumen, razon) {
     [conteos.proveedores, 'proveedor', 'proveedores'],
     [conteos.productos, 'producto', 'productos'],
   ];
-  return `        <section class="llegada" aria-labelledby="llegada-titulo">
+  return `        <section class="llegada" aria-labelledby="llegada-titulo" data-llegada>
           <div class="llegada-texto">
             <h2 id="llegada-titulo">Llegó tu empresa</h2>
             <p>${escapar(razon)} ya está en ${escapar(config.marca.nombre)}: llegó con el respaldo del facturador gratuito del SII, sin digitar nada.</p>

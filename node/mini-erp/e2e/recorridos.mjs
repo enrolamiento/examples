@@ -39,7 +39,7 @@ async function abrirBuscador(t) {
 }
 
 // Del inicio vacío al recorrido, con el widget: el avance, completed y «Simular el aviso», hasta volver al
-// inicio con la empresa. Con `teclado`, todo con Tab y Enter.
+// inicio con la empresa y el cartel de llegada. Con `teclado`, todo con Tab y Enter.
 async function traerLaEmpresa(t, { teclado = false } = {}) {
   const { page } = t;
   t.igual(await h1(t), 'Trae tu empresa desde el facturador gratuito', 'el inicio vacío invita a traer la empresa');
@@ -96,10 +96,14 @@ async function traerLaEmpresa(t, { teclado = false } = {}) {
   // La salida del CLI (la del simulador falso) y la fase en que va el aviso.
   await page.locator('.recorrido-cli-salida', { hasText: 'Firmando el aviso' }).waitFor();
   await page.locator('#esperando h2', { hasText: 'Importando el respaldo…' }).waitFor();
-  // Al llegar, la marca verde y, un momento después, el inicio.
+  // Al llegar, la marca verde y, un momento después, el inicio: el recorrido va a /?llego=1, que trae el cartel,
+  // y ui.js deja la dirección en / para que recargar no lo repita.
   await page.locator('#esperando h2', { hasText: 'Llegó el respaldo' }).waitFor();
+  await page.waitForURL((url) => url.pathname === '/');
+  await page.locator('section.llegada').waitFor();
   await t.esperarRuta('/');
   t.igual(await h1(t), EMPRESA, 'el inicio ya muestra la empresa');
+  t.igual(await page.title(), 'Llegó tu empresa · Andes ERP', 'el recorrido llega al cartel de llegada');
 }
 
 const deVacioALleno = {
@@ -113,9 +117,9 @@ const deVacioALleno = {
     t.ok((await textoDe(page.locator('main'))).includes('$2.185.049'), 'las ventas del respaldo: $2.185.049');
     t.ok((await textoDe(page.locator('main'))).includes('$3.770.944'), 'las compras del respaldo: $3.770.944');
 
-    // El cartel de llegada, con las cifras del respaldo. Las que cuentan terminan en su valor.
-    await t.ir('/?llego=1');
-    await page.locator('section.llegada').waitFor();
+    // El cartel de llegada al que llevó el recorrido, sin abrirlo aparte: las cifras del respaldo, y las que
+    // cuentan terminan en su valor.
+    t.igual(t.ruta(), '/', 'con el cartel en pantalla, la dirección ya no trae ?llego=1');
     await page.waitForTimeout(900);
     const cifras = await page.locator('.llegada-cifras strong').evaluateAll((items) =>
       items.map((s) => [s.querySelector('.solo-lectores').textContent, s.querySelector('[data-contar]').textContent]),
@@ -125,7 +129,25 @@ const deVacioALleno = {
     t.ok(cifras.length === 4 && cifras.every(([real, visto]) => real === visto), `cada cifra terminó de contar en su valor ${JSON.stringify(cifras)}`);
     t.ok((await textoDe(page.locator('section.llegada'))).includes(EMPRESA), 'el cartel nombra la empresa');
     await t.capturar('llegada');
+
+    // No se repite: ir a otra pantalla y volver atrás, o recargar, muestra el inicio sin el cartel.
+    await abrirMenu(t);
+    await page.locator('nav.navegacion a[href="/ventas"]').click();
+    await t.esperarRuta('/ventas');
+    await page.goBack();
+    await t.esperarRuta('/');
+    await page.locator('h1', { hasText: EMPRESA }).waitFor();
+    t.igual(await page.locator('section.llegada:visible').count(), 0, 'volver atrás no muestra el cartel otra vez');
+    await page.reload();
+    await page.locator('h1', { hasText: EMPRESA }).waitFor();
+    t.igual(await page.locator('section.llegada').count(), 0, 'recargar tampoco');
+    t.igual(await page.title(), 'Inicio · Andes ERP', 'y el título vuelve a ser el del inicio');
+
+    // El enlace de cerrar lleva al inicio sin el cartel.
+    await t.ir('/?llego=1');
+    await page.locator('section.llegada').waitFor();
     await page.getByRole('link', { name: 'Cerrar el aviso de llegada' }).click();
+    await page.waitForLoadState();
     await t.esperarRuta('/');
     t.igual(await page.locator('section.llegada').count(), 0, 'cerrado, el cartel no está');
   },
@@ -243,6 +265,12 @@ const soloTeclado = {
     t.igual(await page.evaluate(() => document.activeElement?.id), 'contenido', 'y deja el foco en el contenido');
 
     await traerLaEmpresa(t, { teclado: true });
+
+    // El cartel de llegada se cierra con el teclado.
+    await t.tabular((f) => f.texto === 'Cerrar el aviso de llegada');
+    await page.keyboard.press('Enter');
+    await page.locator('section.llegada').waitFor({ state: 'detached' });
+    await t.esperarRuta('/');
 
     // ⌘K con Ctrl+K: flechas, Enter, y la ficha.
     await page.keyboard.press('Control+k');
@@ -392,6 +420,14 @@ const sinJavascript = {
     const { page } = t;
     await t.ir('/');
     t.igual(await h1(t), EMPRESA, 'el inicio con datos');
+    t.igual(await page.locator('section.llegada').count(), 0, 'sin ?llego=1, sin el cartel de llegada');
+    // El cartel sale con ?llego=1 y se cierra con su enlace; sin ui.js la dirección queda como vino.
+    await t.ir('/?llego=1');
+    await page.locator('section.llegada').waitFor();
+    t.igual(t.ruta(), '/?llego=1', 'sin JavaScript, la dirección no cambia');
+    await page.getByRole('link', { name: 'Cerrar el aviso de llegada' }).click();
+    await t.esperarRuta('/');
+    t.igual(await page.locator('section.llegada').count(), 0, 'cerrado, el cartel no está');
     await abrirMenu(t);
     t.ok(await page.locator('nav.navegacion').isVisible(), 'el menú se abre sin JavaScript (<details>)');
     await page.locator('nav.navegacion a[href="/ventas"]').click();
