@@ -261,7 +261,9 @@ npm run mini-erp
 
 Abra `http://localhost:3000`, pulse **Traer mi empresa** y recorra el widget. Al terminar, **Simular el aviso**
 corre `webhooks enviar` del SDK: un aviso firmado con el respaldo de ejemplo listo para descargar. El ERP lo
-verifica, descarga el respaldo y lo importa, como lo haría con uno real.
+verifica, descarga el respaldo y lo importa, como lo haría con uno real. Después muestra la empresa: un tablero
+con sus cifras, las listas con filtros y exportación a CSV, la ficha de cada cliente, proveedor y producto, cada
+documento con sus referencias, y un buscador.
 
 Con una suscripción de prueba y un túnel `https` (`cloudflared tunnel --url http://localhost:3000` o
 `ngrok http 3000`), el aviso lo manda Enrolamiento uno o dos minutos después de terminar el recorrido, firmado
@@ -270,5 +272,5 @@ con el token de su cuenta de ngrok. Por el túnel, el ERP atiende solo `POST /we
 demás, sin un proxy propio. El ERP sigue en modo prueba y descarga el respaldo de ejemplo desde la API real.
 Los pasos están en [Aviso real de prueba](mini-erp/README.md#aviso-real-de-prueba).
 
-Cómo cambiar la marca, qué archivos copiar a su sistema y qué exige el modo real están en
-[`mini-erp/README.md`](mini-erp/README.md).
+Cómo cambiar la marca, qué archivos copiar a su sistema (la integración, no las pantallas) y qué exige el modo
+real están en [`mini-erp/README.md`](mini-erp/README.md).
