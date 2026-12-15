@@ -186,6 +186,11 @@ function compraContraVenta(documento, lineas) {
           </section>`;
 }
 
+// Cómo abre el visor de PDF del navegador: sin el panel de miniaturas y con la página al ancho del marco
+// (navpanes y view los lee Chrome; pagemode y zoom, el de Firefox). Sin esto, Chrome mostraba la página
+// entera, chica, al lado de sus miniaturas. Es un fragmento: no llega al servidor.
+const VISOR_DE_PDF = '#navpanes=0&pagemode=none&view=FitH&zoom=page-width';
+
 // El detalle de una venta o una compra. `documento`: el de queries.documento (o el del almacén); `xml`: el
 // Buffer del XML, o null; `hayPdf`: si el respaldo trae el PDF. Lo demás sale de queries.documento: sus
 // referencias en los dos sentidos, la contraparte y el producto de cada línea.
@@ -226,8 +231,11 @@ export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiere
         </header>
         <div class="documento-rejilla">
           <section class="tarjeta seccion documento-pdf" aria-labelledby="doc-pdf">
-            <h2 class="tarjeta-titulo" id="doc-pdf">PDF</h2>
-            ${hayPdf ? `<iframe class="pdf" src="${escapar(base)}/pdf" title="${escapar(`PDF de ${nombre}`)}"></iframe>` : '<p class="tenue">El respaldo no trae el PDF de este documento.</p>'}
+            <div class="documento-pdf-cabeza">
+              <h2 class="tarjeta-titulo" id="doc-pdf">PDF</h2>
+              ${hayPdf ? `<a class="boton boton-chico pdf-abrir" href="${escapar(base)}/pdf" target="_blank" rel="noopener">Abrir el PDF<span class="solo-lectores"> en otra pestaña</span></a>` : ''}
+            </div>
+            ${hayPdf ? `<iframe class="pdf" src="${escapar(`${base}/pdf${VISOR_DE_PDF}`)}" title="${escapar(`PDF de ${nombre}`)}"></iframe>` : '<p class="tenue">El respaldo no trae el PDF de este documento.</p>'}
           </section>
           <div class="documento-lado">
           ${lineaDeTiempo(libro, documento, ida, referidoPor, contraparte)}

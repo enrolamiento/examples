@@ -2290,8 +2290,31 @@
     margin: var(--espacio-2) 0 0;
   }
 
+  /* El PDF del documento es lo que más se mira: va en la columna ancha, con la altura de la ventana, y
+     la línea de tiempo y lo que el ERP sabe van a su lado, en una columna angosta, si sobra ancho. La
+     página del documento usa el ancho de una lista. */
+  .contenido:has(.documento-rejilla) {
+    max-width: 1480px;
+  }
+
+  .documento-rejilla {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  }
+
+  .documento-pdf-cabeza {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-2);
+    margin-bottom: var(--espacio-2);
+  }
+
+  .documento-pdf-cabeza .tarjeta-titulo {
+    margin: 0;
+  }
+
   .documento-pdf .pdf {
-    height: 560px;
+    height: clamp(560px, calc(100vh - 140px), 1200px);
   }
 
   .linea-de-tiempo {
@@ -2362,10 +2385,42 @@
     margin-bottom: var(--espacio-3);
   }
 
+  /* Con menos ancho, la columna del lado dejaba el PDF más angosto que apilado: el PDF va con todo el
+     ancho y lo demás debajo, en dos columnas. */
+  @media (max-width: 1500px) {
+    .documento-rejilla {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .documento-lado {
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      align-items: start;
+    }
+  }
+
   @media (max-width: 900px) {
     .ficha-rejilla,
     .documento-rejilla {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* En un teléfono el visor de PDF no cabe (y Chrome de Android no lo muestra dentro de una página): el
+     PDF se abre en el visor del teléfono, con el botón, que ocupa todo el ancho. */
+  @media (max-width: 760px) {
+    .documento-pdf .pdf {
+      display: none;
+    }
+
+    .documento-pdf-cabeza {
+      flex-direction: column;
+      align-items: stretch;
+      margin-bottom: 0;
+    }
+
+    .pdf-abrir {
+      justify-content: center;
+      min-height: 44px;
     }
   }
 
