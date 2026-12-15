@@ -343,7 +343,9 @@ const soloTeclado = {
     t.igual(await page.locator('dialog.buscador-dialogo[open]').count(), 0, 'escribiendo en el campo, «/» no abre el diálogo');
     t.igual(await page.locator('#q').inputValue(), '/', 'y queda escrito');
 
-    // «Borrar los datos» pregunta antes, con el foco en Cancelar; Esc no borra y devuelve el foco.
+    // «Borrar los datos» está en Configuración. Pregunta antes, con el foco en Cancelar; Esc no borra y
+    // devuelve el foco.
+    await t.ir('/configuracion');
     const borrar = await t.tabular((f) => f.texto === 'Borrar los datos');
     await page.keyboard.press('Enter');
     await page.locator('dialog.confirmacion[open]').waitFor();
@@ -352,12 +354,12 @@ const soloTeclado = {
     await page.keyboard.press('Escape');
     await page.locator('dialog.confirmacion').waitFor({ state: 'hidden' });
     t.igual((await t.foco()).descripcion, borrar.descripcion, 'Esc no borra y el foco vuelve al botón');
-    t.igual(await h1(t), EMPRESA, 'los datos siguen');
+    t.ok((await textoDe(page.locator('dl.datos'))).includes(EMPRESA), 'los datos siguen');
   },
 };
 
 // Las pantallas del teléfono que se revisan: ninguna se corre de lado.
-const PANTALLAS_DEL_TELEFONO = ['/', '/?llego=1', '/ventas', '/compras', '/clientes', '/proveedores', '/productos', ROBLES.ficha, FACTURA, '/buscar?q=robles', '/recorrido', '/no-existe'];
+const PANTALLAS_DEL_TELEFONO = ['/', '/?llego=1', '/ventas', '/compras', '/clientes', '/proveedores', '/productos', ROBLES.ficha, FACTURA, '/buscar?q=robles', '/recorrido', '/configuracion', '/no-existe'];
 
 const telefono = {
   nombre: 'telefono',
@@ -496,10 +498,10 @@ const sinJavascript = {
     await t.esperarRuta(ROBLES.ficha);
     await t.capturar('ficha');
 
-    // «Borrar los datos» envía sin preguntar: sin JavaScript no hay diálogo.
-    // Ya se está en '/': esperar la ruta no espera nada. Se espera el GET / que sigue al 303 del POST
-    // /reiniciar, y que esa página cargue; si no, en WebKit se leía el <h1> de la página anterior.
-    await t.ir('/');
+    // «Borrar los datos», en Configuración, envía sin preguntar: sin JavaScript no hay diálogo.
+    // Se espera el GET / que sigue al 303 del POST /reiniciar, y que esa página cargue; si no, en WebKit se
+    // leía el <h1> de la página anterior.
+    await t.ir('/configuracion');
     const inicioNuevo = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/' && r.request().redirectedFrom()?.method() === 'POST');
     await page.getByRole('button', { name: 'Borrar los datos' }).click();
     await inicioNuevo;
@@ -627,6 +629,7 @@ const accesibilidad = {
       ['los resultados', '/buscar?q=robles'],
       ['sin resultados', '/buscar?q=zzzz'],
       ['la página no encontrada', '/no-existe'],
+      ['Configuración', '/configuracion'],
     ];
     for (const [nombre, ruta] of pantallas) {
       await t.ir(ruta);
@@ -643,6 +646,7 @@ const accesibilidad = {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await page.locator('dialog.buscador-dialogo').waitFor({ state: 'hidden' });
+    await t.ir('/configuracion');
     await page.getByRole('button', { name: 'Borrar los datos' }).click();
     await page.locator('dialog.confirmacion[open]').waitFor();
     await t.axe('la confirmación de borrar');

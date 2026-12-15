@@ -208,9 +208,9 @@
   .marca {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
-    padding: 0 8px;
+    padding: 0 4px;
     color: var(--texto);
     text-decoration: none;
     font-weight: 650;
@@ -292,15 +292,23 @@
     text-transform: uppercase;
   }
 
-  .lateral-pie {
-    margin-top: auto;
-    padding: 0 8px;
+  /* «Demo», junto a la marca: el ERP es de demostración; el detalle está en Configuración. */
+  .marca-demo {
+    flex: none;
+    margin-left: -2px;
+    padding: 0 6px;
     color: var(--texto-tenue);
-    font-size: 0.8rem;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.6;
   }
 
-  .lateral-pie .insignia {
-    margin-right: 4px;
+  /* Configuración va al final del menú, separada: no es la operación. */
+  .menu-aparte {
+    margin-top: var(--espacio-3);
+    padding-top: var(--espacio-3);
+    border-top: 1px solid var(--borde);
   }
 
   .columna {
@@ -424,9 +432,6 @@
       min-height: 44px;
     }
 
-    .lateral-pie {
-      display: none;
-    }
 
     .barra {
       padding: 16px 16px 0;
@@ -1146,6 +1151,44 @@
 
   .cifra:hover .cifra-rotulo {
     color: var(--marca);
+  }
+
+  /* Configuración: los datos desde el SII, con su botón arriba a la derecha, y sus bloques. */
+  .config-cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-2);
+    margin-bottom: var(--espacio-2);
+  }
+
+  .config-cabeza .tarjeta-titulo {
+    margin: 0;
+  }
+
+  .config-datos {
+    display: grid;
+    gap: var(--espacio-3);
+  }
+
+  .config-datos > p {
+    margin: 0;
+  }
+
+  .config-bloque h3,
+  .inicio-faltantes h3 {
+    margin: 0 0 var(--espacio-1);
+    font-size: 0.95rem;
+  }
+
+  .config-bloque ul {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+
+  .config-bloque p {
+    margin: 0;
   }
 
   .zona-reinicio {
@@ -2028,7 +2071,7 @@
     background: var(--aviso-suave);
   }
 
-  .inicio-faltantes h2 {
+  .inicio-faltantes h3 {
     color: var(--aviso);
     font-size: 0.95rem;
   }

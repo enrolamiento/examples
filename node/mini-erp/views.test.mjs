@@ -168,7 +168,9 @@ test('el inicio con datos muestra la empresa, y el menú cuántos hay de cada co
   for (const { ruta, cuantas } of LISTAS) {
     assert.match(html, new RegExp(`<a href="${ruta}"><span>[^<]+</span><span class="menu-cuenta"><span class="solo-lectores">, </span>${cuantas}</span></a>`), ruta);
   }
-  assert.match(html, /<form [^>]*method="post"[^>]*action="\/reiniciar"/);
+  // «Borrar los datos» no está en el tablero: está en Configuración.
+  assert.doesNotMatch(html, /action="\/reiniciar"/);
+  assert.match((await pagina('/configuracion')).html, /<form [^>]*method="post"[^>]*action="\/reiniciar"/);
   assert.doesNotMatch(html, SIN_SCRIPTS_NI_ESTILOS_EN_LINEA);
 });
 

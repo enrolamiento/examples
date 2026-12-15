@@ -354,6 +354,16 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     };
   }
 
+  // La importación, para Configuración: la empresa, cuántos hay de cada cosa y lo que el tablero no dice
+  // (lo que no entra en las cifras en toda la historia, los documentos que el SII no entregó y cómo quedó
+  // el catálogo). null si no hay datos importados.
+  function importacion() {
+    const i = indice();
+    if (!i.hayDatos) return null;
+    const fuera = fueraDeLasCifras([...i.libros.ventas.documentos, ...i.libros.compras.documentos]);
+    return { empresa: i.empresa, conteos: conteos(), otrasMonedas: fuera.otrasMonedas, fueraDeSuma: fuera.fueraDeSuma, faltantes: i.faltantes, catalogo: i.catalogo };
+  }
+
   // Ventas o compras, filtradas por tipo, contraparte y mes. Las opciones de cada filtro cuentan los
   // documentos que quedan con los OTROS filtros aplicados: con ese filtro sin elegir, sus conteos suman el
   // total. Un valor que la lista no tiene se ignora.
@@ -642,7 +652,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     };
   }
 
-  return { resumen, listar, todas, buscar, ficha, documento, conteos, indice, estado: () => almacen.estado() };
+  return { resumen, importacion, listar, todas, buscar, ficha, documento, conteos, indice, estado: () => almacen.estado() };
 }
 
 // Los nombres de los tipos de productos.json; otro tipo se muestra como viene.

@@ -12,11 +12,18 @@ const menu = (html) => /<nav class="navegacion"[\s\S]*?<\/nav>/.exec(html)?.[0] 
 test('el menú va en grupos, con un nombre que lo rotula para el lector de pantalla', () => {
   const html = armar();
   const grupos = [...menu(html).matchAll(/<span class="menu-grupo" id="([^"]+)">([^<]+)<\/span>\s*<ul class="menu" aria-labelledby="([^"]+)">/g)];
-  assert.deepEqual(grupos.map((g) => g[2]), ['Maestros', 'Libros', 'Portabilidad']);
+  assert.deepEqual(grupos.map((g) => g[2]), ['Maestros', 'Libros']);
   for (const [, id, , rotulo] of grupos) assert.equal(id, rotulo);
-  assert.equal(new Set(grupos.map((g) => g[1])).size, 3, 'cada grupo con su id');
+  assert.equal(new Set(grupos.map((g) => g[1])).size, 2, 'cada grupo con su id');
+  // Configuración, al final y aparte: no es la operación. Traer la empresa vive ahí.
   const enlaces = etiquetas(menu(html), 'a').map((a) => a.href);
-  assert.deepEqual(enlaces, ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/recorrido']);
+  assert.deepEqual(enlaces, ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/configuracion']);
+  assert.match(menu(html), /<li class="menu-aparte"><a href="\/configuracion"><span>Configuración<\/span><\/a><\/li>/);
+});
+
+test('la página de traer la empresa marca Configuración como la sección actual', () => {
+  const marcadas = etiquetas(menu(armar({ actual: '/recorrido' })), 'a').filter((a) => a['aria-current'] === 'page');
+  assert.deepEqual(marcadas.map((a) => a.href), ['/configuracion']);
 });
 
 test('la sección actual, y solo esa, lleva aria-current', () => {
@@ -32,9 +39,9 @@ test('sin conteos, el menú no muestra números; con conteos, cada sección dice
   assert.equal(cuenta('/ventas'), '1.234');
   assert.equal(cuenta('/compras'), '0');
   assert.equal(cuenta('/productos'), '12');
-  // Inicio y Traer empresa no tienen conteo.
+  // Inicio y Configuración no tienen conteo.
   assert.match(html, /<a href="\/"><span>Inicio<\/span><\/a>/);
-  assert.match(html, /<a href="\/recorrido"><span>Traer empresa<\/span><\/a>/);
+  assert.match(html, /<a href="\/configuracion"><span>Configuración<\/span><\/a>/);
 });
 
 test('un conteo que no es un número no se muestra', () => {
@@ -105,7 +112,9 @@ test('el marco no trae nada en línea y escapa la marca, el título y los script
   assert.ok(!html.includes('<script>b()'));
   assert.ok(!html.includes('"onload="'));
   assert.ok(!html.includes('"><b>'));
-  assert.match(html, /Modo real/);
+  // El ERP es de demostración: lo dice junto a la marca, sin el detalle del modo (está en Configuración).
+  assert.match(html, /<span class="insignia marca-demo">Demo<\/span>/);
+  assert.doesNotMatch(html, /Modo real|Ejemplo de integración/);
 });
 
 test('la tabla de una lista va en su caja con desplazamiento propio, y sin filas dice por qué', () => {

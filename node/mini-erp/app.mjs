@@ -28,6 +28,7 @@ import {
   paginaInicio,
   paginaNoEncontrada,
   paginaProductos,
+  paginaConfiguracion,
   paginaRecorrido,
 } from './views.mjs';
 
@@ -304,6 +305,9 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
       );
     },
     'GET /recorrido': (pedido, respuesta) => html(respuesta, 200, paginaRecorrido(config)),
+    // Configuración: la empresa, de dónde vinieron sus datos, traerla de nuevo y «Borrar los datos».
+    'GET /configuracion': (pedido, respuesta) =>
+      conDatos(respuesta, 200, paginaConfiguracion(config, { importacion: consultas.importacion(), estado: almacen.estado(), conteos: consultas.indice().hayDatos ? consultas.conteos() : null })),
     // El navegador pide un ícono por su cuenta. El ERP no tiene uno: 204 y sin un 404 en la consola.
     'GET /favicon.ico': (pedido, respuesta) => respuesta.writeHead(204, { 'Cache-Control': 'max-age=86400' }).end(),
     'GET /marca.css': (pedido, respuesta) =>
