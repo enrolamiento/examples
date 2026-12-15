@@ -178,19 +178,10 @@ test('el tablero no habla de la importación: ni del catálogo unido ni de lo qu
   }
 });
 
-test('los documentos que faltan se dicen arriba de las cifras, con el detalle a un clic', async () => {
-  const sitio = await sitioCon({ zip: respaldoDe('con_faltantes') });
-  const pagina = await pedir(sitio);
+test('los documentos que el SII no entregó no van en el tablero: se dicen en Configuración', async () => {
+  const pagina = await pedir(await sitioCon({ zip: respaldoDe('con_faltantes') }));
   comoPagina(pagina);
-  const bloque = /<section class="aviso inicio-faltantes"[\s\S]*?<\/section>/.exec(pagina.html)?.[0] ?? '';
-  assert.match(bloque, /<h2 id="faltantes-titulo">Faltan 2 documentos que el SII no entregó<\/h2>/);
-  assert.match(bloque, /Las cifras no los incluyen/);
-  assert.match(bloque, /<details>\s*<summary>Ver cuáles<\/summary>/);
-  assert.match(bloque, /<li>Tipo 33, folio 4001, emitido: El SII no entregó el documento\.<\/li>/);
-  assert.ok(bloque.includes('folio 9001, recibido: &lt;script&gt;hostil1()&lt;/script&gt;'), 'el motivo, escapado');
-  assert.ok(pagina.html.indexOf('inicio-faltantes') < pagina.html.indexOf('inicio-cifras'), 'antes de las cifras');
-  // Sin faltantes, no hay bloque.
-  assert.doesNotMatch((await pedir(await sitioCon({ zip: EJEMPLO }))).html, /inicio-faltantes/);
+  assert.doesNotMatch(pagina.html, /inicio-faltantes|no entregó/);
 });
 
 test('otras monedas, guías y tipos desconocidos no entran en las cifras', async () => {
@@ -239,10 +230,9 @@ test('con un solo año de datos no hay selector', async () => {
   assert.doesNotMatch((await pedir(await sitioCon({ zip: EJEMPLO }))).html, /inicio-anios/);
 });
 
-test('con datos y un recorrido nuevo, una importación o un error, los datos siguen y arriba se dice qué pasa', async () => {
+test('con datos y una importación o un error, los datos siguen y arriba se dice qué pasa; un recorrido empezado, no', async () => {
   for (const [estado, texto] of [
-    [{ fase: 'esperando' }, /Hay un recorrido en curso/],
-    [{ fase: 'importando' }, /Llegó un respaldo nuevo y se está importando/],
+    [{ fase: 'importando' }, /Se están importando datos nuevos\. Hasta que termine, ves los anteriores\./],
     [{ fase: 'error', detalle: HOSTILES.atributo }, /La última importación falló:.*hostil2.*Ves los datos anteriores\./],
   ]) {
     const pagina = await pedir(await sitioCon({ zip: EJEMPLO, estado }));
@@ -250,7 +240,11 @@ test('con datos y un recorrido nuevo, una importación o un error, los datos sig
     assert.equal(textoDe(pagina.html, 'h1'), 'Ferretería El Faro SpA', estado.fase);
     assert.match(pagina.texto, texto, estado.fase);
     assert.match(pagina.html, /<div class="aviso[^"]*inicio-aviso" role="(?:status|alert)">/, estado.fase);
+    assert.ok(pagina.html.includes('<a class="boton boton-chico" href="/configuracion">Ver en Configuración</a>'), estado.fase);
   }
+  // Un recorrido empezado todavía no cambia nada de lo que se ve: el tablero no lo dice.
+  const esperando = await pedir(await sitioCon({ zip: EJEMPLO, estado: { fase: 'esperando' } }));
+  assert.doesNotMatch(esperando.html, /inicio-aviso|recorrido en curso/);
   assert.doesNotMatch((await pedir(await sitioCon({ zip: EJEMPLO }))).html, /inicio-aviso/);
 });
 
@@ -315,7 +309,7 @@ test('con datos pero el aviso en otra fase que listo, ?llego=1 no muestra el car
     comoPagina(pagina);
     assert.doesNotMatch(pagina.html, /class="llegada"|data-llegada/, estado.fase);
     assert.equal(textoDe(pagina.html, 'title'), 'Inicio · Andes ERP', estado.fase);
-    assert.match(pagina.html, /inicio-aviso/, `${estado.fase}: el aviso de su fase sí se muestra`);
+    if (estado.fase !== 'esperando') assert.match(pagina.html, /inicio-aviso/, `${estado.fase}: el aviso de su fase sí se muestra`);
   }
   // Listo, anotado por el receptor, sí.
   const listo = await pedir(await sitioCon({ zip: EJEMPLO, estado: { fase: 'listo', detalle: 'Respaldo importado: 20 ventas y 12 compras.' } }), '/?llego=1');
@@ -340,15 +334,16 @@ test('con un respaldo hostil, el cartel y el tablero escapan todo', async () => 
     comoPagina(pagina);
     assert.ok(pagina.html.includes('&lt;script&gt;hostil1()&lt;/script&gt;'), ruta);
   }
-  const form = etiquetas((await pedir(sitio)).html, 'form').find((f) => f.action === '/reiniciar');
+  const form = etiquetas((await pedir(sitio, '/configuracion')).html, 'form').find((f) => f.action === '/reiniciar');
   assert.equal(form['data-confirmar'], `¿Borrar los datos de ${HOSTILES.etiqueta}? Andes ERP queda como recién instalado.`);
 });
 
 // --- «Borrar los datos» ----------------------------------------------------------------------------
 
-test('«Borrar los datos» pide confirmación con el nombre de la empresa, y sin JavaScript sigue siendo un POST que exige el Origin', async () => {
+test('«Borrar los datos» está en Configuración, no en el tablero; pide confirmación con el nombre de la empresa, y sin JavaScript sigue siendo un POST que exige el Origin', async () => {
   const sitio = await sitioCon({ zip: EJEMPLO });
-  const { html } = await pedir(sitio);
+  assert.doesNotMatch((await pedir(sitio)).html, /action="\/reiniciar"/, 'el tablero no tiene botones destructivos');
+  const { html } = await pedir(sitio, '/configuracion');
   const form = etiquetas(html, 'form').find((f) => f.action === '/reiniciar');
   assert.equal(form.method, 'post');
   assert.equal(form['data-confirmar'], '¿Borrar los datos de Ferretería El Faro SpA? Andes ERP queda como recién instalado.');

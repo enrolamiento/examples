@@ -10,6 +10,7 @@
 import { barraProporcional, graficoDeBarras } from './charts.mjs';
 import { cuantos, escapar, monto, numero, pagina } from './layout.mjs';
 import { hrefDeFicha } from './records.mjs';
+import { NOTA_DEL_MODO, zonaDeReinicio } from './settings.mjs';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const FORMA_DEL_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -32,11 +33,6 @@ export function paginaInicio(config, { resumen = null, estado = null, llego = fa
 
 // --- Sin datos -----------------------------------------------------------------------------------------
 
-// Lo que dice el inicio vacío del modo, como el recorrido: en prueba no se toca nada de verdad.
-const NOTA_DEL_MODO = {
-  prueba: 'Modo prueba: la sesión no consulta al SII, no crea nada y no descuenta cupos.',
-  real: 'Modo real: la empresa certifica ante el SII y la sesión descuenta cupos.',
-};
 
 function paginaVacia(config, { esperando = false } = {}) {
   const nombreHtml = escapar(config.marca.nombre);
@@ -133,28 +129,22 @@ ${zonaDeReinicio(config, null)}`,
 
 // --- Con datos -----------------------------------------------------------------------------------------
 
-// Lo que pasa con el aviso mientras ya hay datos: un recorrido nuevo, una importación o un error. Los
-// datos que se ven son los de antes hasta que el respaldo nuevo termine de entrar.
+// Lo que pasa con el aviso mientras ya hay datos y cambia lo que se ve: una importación o un error. Los
+// datos que se ven son los de antes hasta que los nuevos terminen de entrar. Un recorrido empezado no
+// cambia nada todavía: se ve en Configuración.
 function avisoDelEstado(estado) {
   const fase = estado?.fase;
-  if (fase === 'esperando') {
-    return `        <div class="aviso inicio-aviso" role="status">
-          <p>Hay un recorrido en curso. Cuando llegue el aviso, estos datos se reemplazan por los del respaldo nuevo.</p>
-          <a class="boton boton-chico" href="/recorrido">Seguirlo</a>
-        </div>
-`;
-  }
   if (fase === 'importando') {
     return `        <div class="aviso inicio-aviso" role="status">
-          <p>Llegó un respaldo nuevo y se está importando. Hasta que termine, ves los datos anteriores.</p>
-          <a class="boton boton-chico" href="/recorrido">Ver el avance</a>
+          <p>Se están importando datos nuevos. Hasta que termine, ves los anteriores.</p>
+          <a class="boton boton-chico" href="/configuracion">Ver en Configuración</a>
         </div>
 `;
   }
   if (fase === 'error') {
     return `        <div class="aviso aviso-error inicio-aviso" role="alert">
           <p><strong>La última importación falló:</strong> ${escapar(estado.detalle || 'el aviso no dijo el motivo.')} Ves los datos anteriores.</p>
-          <a class="boton boton-chico" href="/recorrido">Reintentar</a>
+          <a class="boton boton-chico" href="/configuracion">Ver en Configuración</a>
         </div>
 `;
   }
@@ -244,31 +234,6 @@ function cifrasDelPeriodo(resumen) {
 `;
 }
 
-// Los documentos que el respaldo dice que faltan (faltantes.json): las cifras no los incluyen, y se dice,
-// con el detalle a un clic.
-const SENTIDO = { emitidos: 'emitido', recibidos: 'recibido' };
-function faltantes(resumen) {
-  const lista = Array.isArray(resumen.faltantes) ? resumen.faltantes : [];
-  if (lista.length === 0) return '';
-  const itemsHtml = lista.map((f) => {
-    const partes = [`Tipo ${f?.tipo_dte ?? '—'}, folio ${f?.folio ?? '—'}`];
-    if (Object.hasOwn(SENTIDO, f?.sentido ?? '')) partes.push(SENTIDO[f.sentido]);
-    return `<li>${escapar(partes.join(', '))}${f?.motivo ? `: ${escapar(f.motivo)}` : ''}</li>`;
-  });
-  const uno = lista.length === 1;
-  return `        <section class="aviso inicio-faltantes" aria-labelledby="faltantes-titulo">
-          <h2 id="faltantes-titulo">${uno ? 'Falta 1 documento' : `Faltan ${escapar(numero(lista.length))} documentos`} que el SII no entregó</h2>
-          <p>Las cifras no ${uno ? 'lo incluyen' : 'los incluyen'}: el respaldo no ${uno ? 'lo trae' : 'los trae'}.</p>
-          <details>
-            <summary>Ver cuáles</summary>
-            <ul>
-              ${itemsHtml.join('\n              ')}
-            </ul>
-          </details>
-        </section>
-`;
-}
-
 // Ventas por mes: el gráfico y, para quien no lo ve, los números en una tabla plegada.
 function ventasPorMes(resumen) {
   const barras = resumen.porMes.map((m) => ({ etiqueta: mesCorto(m.mes), titulo: mesLargo(m.mes), valor: m.ventas }));
@@ -327,24 +292,6 @@ function primeros({ id, titulo, ver, items, vacia, regla }) {
         </section>`;
 }
 
-// «Empezar de nuevo»: un POST a /reiniciar que funciona sin JavaScript. Con ui.js, pide confirmación en un
-// <dialog> con el nombre de la empresa. La ruta sigue exigiendo el Origin del propio ERP.
-function zonaDeReinicio(config, razon) {
-  const marca = config.marca.nombre;
-  const pregunta = razon
-    ? `¿Borrar los datos de ${razon}? ${marca} queda como recién instalado.`
-    : `¿Borrar lo que quedó del recorrido? ${marca} queda como recién instalado.`;
-  return `        <section class="tarjeta zona-reinicio">
-          <div>
-            <h2>Empezar de nuevo</h2>
-            <p>Borra los datos importados y deja ${escapar(marca)} como recién instalado, para repetir la demo.</p>
-          </div>
-          <form method="post" action="/reiniciar" data-confirmar="${escapar(pregunta)}">
-            <button class="boton boton-peligro" type="submit">Borrar los datos</button>
-          </form>
-        </section>`;
-}
-
 function paginaConDatos(config, resumen, { estado, llego }) {
   const empresa = resumen.empresa ?? {};
   const razon = empresa.razon_social || 'Tu empresa';
@@ -368,7 +315,7 @@ function paginaConDatos(config, resumen, { estado, llego }) {
           ${quien ? `<p class="entrada">${escapar(quien)}</p>` : ''}
         </header>
 ${selectorDeAnio(periodo)}        <p class="inicio-periodo"><strong>${escapar(textoDelPeriodo(periodo))}</strong> · ${escapar(cuantos(resumen.cifras.documentos, 'documento', 'documentos'))} · ${escapar(REGLA)}</p>
-${faltantes(resumen)}${cifrasDelPeriodo(resumen)}        <div class="rejilla-2">
+${cifrasDelPeriodo(resumen)}        <div class="rejilla-2">
 ${ventasPorMes(resumen)}
 ${primeros({ id: 'clientes-titulo', titulo: 'Mejores clientes', ver: ['/clientes', 'Ver clientes'], items: clientes, vacia: 'No hay ventas en pesos en el período.', regla: 'Por monto vendido, neto de notas de crédito.' })}
         </div>
@@ -376,6 +323,6 @@ ${primeros({ id: 'clientes-titulo', titulo: 'Mejores clientes', ver: ['/clientes
 ${primeros({ id: 'productos-titulo', titulo: 'Lo que más vende', ver: ['/productos', 'Ver productos'], items: productos, vacia: 'No hay ventas con código de producto en el período.', regla: 'Por monto de las líneas de venta con código de producto.' })}
 ${primeros({ id: 'proveedores-titulo', titulo: 'Mejores proveedores', ver: ['/proveedores', 'Ver proveedores'], items: proveedores, vacia: 'No hay compras en pesos en el período.', regla: 'Por monto comprado, neto de notas de crédito.' })}
         </div>
-${zonaDeReinicio(config, razon)}`,
+`,
   });
 }

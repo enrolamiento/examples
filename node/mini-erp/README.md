@@ -53,7 +53,7 @@ de Enrolamiento, es el secreto de su suscripción de prueba ([Aviso real de prue
    más vende y cuántos productos, clientes, proveedores, ventas y compras trajo. Desde ahí se abre cada lista,
    la ficha de cada cliente, proveedor o producto, y cada documento, con su PDF, su XML y sus referencias.
    [Las pantallas](#las-pantallas) dice qué hay en cada una.
-5. Para repetir la demo, pulse **Borrar los datos**, en «Empezar de nuevo», al pie del inicio. Antes de borrar, la
+5. Para repetir la demo, pulse **Borrar los datos**, en **Configuración**, al final del menú. Antes de borrar, la
    página pide confirmación con el nombre de la empresa.
 
 La sesión de prueba no consulta al SII, no crea una certificación y no descuenta cupos.
@@ -345,7 +345,9 @@ Además de las de [`node/README.md`](../README.md#configuración):
 ## Las pantallas
 
 Lo que la empresa ve después de traer sus datos: un tablero, las listas, las fichas, los documentos y un
-buscador. Es la interfaz del ERP ficticio, no la integración: muestra y busca lo que trajo el respaldo, sin crear
+buscador. Hablan de la empresa, como un ERP de verdad: la portabilidad es la primera entrada (el inicio vacío,
+el widget y el cartel de llegada), y de ahí en adelante lo que tiene que ver con la importación y la
+demostración está en Configuración. Es la interfaz del ERP ficticio, no la integración: muestra y busca lo que trajo el respaldo, sin crear
 ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles copiar](#los-archivos-y-cuáles-copiar)).
 
 | Ruta | Qué muestra |
@@ -360,7 +362,8 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 | `/productos/<código>` | La ficha: el precio en cada venta, los otros nombres con que aparece en los documentos, quién lo compra y sus movimientos |
 | `/ventas/<id>`, `/compras/<id>` | El documento: el PDF (con la página al ancho, sin las miniaturas del visor, y «Abrir el PDF» aparte; en un teléfono, solo el botón), la línea de tiempo, las referencias en los dos sentidos, su contraparte y sus productos enlazados, el detalle, los totales y el XML plegado. En una compra, a cuánto la empresa compra cada producto y a cuánto lo vende |
 | `/buscar?q=…` | Lo que calza con la consulta, por grupo: clientes, proveedores, productos, ventas y compras. Busca por nombre, RUT con o sin puntos, folio o código, sin importar tildes ni mayúsculas |
-| `/recorrido` | Traer empresa: el widget, el avance de la copia, «Esperando el aviso» y «Simular el aviso» |
+| `/recorrido` | Traer empresa: el widget, el avance de la copia, «Esperando el aviso» y «Simular el aviso». En el menú, cuenta como Configuración |
+| `/configuracion` | La empresa (razón social, RUT, giro y comuna); los datos desde el SII: cuántos hay de cada cosa, lo que no entra en las cifras del inicio en toda la historia, los documentos que el SII no entregó y cómo quedó el catálogo; «Traer de nuevo desde el SII», un recorrido en curso, una importación o un error; el modo de la demostración y «Borrar los datos» |
 
 Los filtros, el orden y la página van en la dirección, como `GET`:
 `/ventas?tipo=33&contraparte=22222222-2&mes=2026-05&orden=fecha&sentido=desc&pagina=2`. En ventas y compras,
@@ -408,8 +411,8 @@ vinieron los datos no es del tablero. Y no afirman lo que los documentos no dice
 - **No hay «pagado» ni «por cobrar».** El respaldo trae la forma de pago y el vencimiento, no los pagos: el
   tablero dice «Vendido a crédito» (las facturas a crédito, menos las notas de crédito que las corrigen,
   aunque la nota no traiga forma de pago) y el documento muestra su vencimiento, sin decir si se pagó.
-- **Si el respaldo trae `faltantes.json`**, el inicio dice cuántos documentos faltan y cuáles, y que las cifras
-  no los incluyen.
+- **Lo que no entra en la suma y lo que el SII no entregó** (`faltantes.json`) se dice en Configuración, con el
+  detalle, no en el tablero.
 - **Los nombres de un mismo producto** que trae el catálogo se ven en su ficha, en «También aparece como».
 - **«Lo compras a… y lo vendes a…»** compara solo las líneas de una compra cuyo nombre calza exacto con un
   producto del catálogo, y en pesos de los dos lados.

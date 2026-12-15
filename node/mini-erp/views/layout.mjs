@@ -40,7 +40,9 @@ const SECCIONES = [
       { ruta: '/compras', nombre: 'Compras', conteo: 'compras' },
     ],
   },
-  { grupo: 'Portabilidad', secciones: [{ ruta: '/recorrido', nombre: 'Traer empresa' }] },
+  // Configuración, al final y aparte: no es la operación. Traer la empresa vive ahí, y su página también
+  // la marca como la sección actual.
+  { ruta: '/configuracion', nombre: 'Configuración', tambien: ['/recorrido'], aparte: true },
 ];
 
 // Montos y fechas como se leen en Chile. Devuelven texto: se escapan al interpolar, como todo.
@@ -77,7 +79,8 @@ function enlaceDelMenu(seccion, actual, conteos) {
   const cuentaHtml = seccion.conteo && typeof conteos?.[seccion.conteo] === 'number'
     ? `<span class="menu-cuenta"><span class="solo-lectores">, </span>${escapar(numero(conteos[seccion.conteo]))}</span>`
     : '';
-  return `<li><a href="${escapar(seccion.ruta)}"${seccion.ruta === actual ? ' aria-current="page"' : ''}><span>${escapar(seccion.nombre)}</span>${cuentaHtml}</a></li>`;
+  const esLaActual = seccion.ruta === actual || (seccion.tambien ?? []).includes(actual);
+  return `<li${seccion.aparte ? ' class="menu-aparte"' : ''}><a href="${escapar(seccion.ruta)}"${esLaActual ? ' aria-current="page"' : ''}><span>${escapar(seccion.nombre)}</span>${cuentaHtml}</a></li>`;
 }
 
 function menuDe(actual, conteos) {
@@ -133,6 +136,7 @@ export function pagina(config, { titulo, actual, cuerpo: cuerpoHtml, scripts = [
           <a class="marca" href="/">
             <span class="marca-sello" aria-hidden="true">${escapar(Array.from(marca.nombre)[0].toUpperCase())}</span>
             <span class="marca-nombre">${escapar(marca.nombre)}</span>
+            <span class="insignia marca-demo">Demo</span>
           </a>
           <details class="menu-plegable">
             <summary>
@@ -146,7 +150,6 @@ export function pagina(config, { titulo, actual, cuerpo: cuerpoHtml, scripts = [
             ${menuDe(actual, conteos)}
           </ul>
         </nav>
-        <p class="lateral-pie"><span class="insignia">${config.modo === 'real' ? 'Modo real' : 'Modo prueba'}</span> Ejemplo de integración</p>
       </aside>
       <div class="columna">
         <header class="barra">

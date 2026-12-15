@@ -229,15 +229,15 @@ export function masVendidosDe(ventas, periodo, { tope = 5, nombres = new Map() }
     .map((p) => ({ codigo: p.codigo, nombre: nombres.get(p.codigo) ?? p.codigo, monto: p.monto, cantidad: p.cantidad }));
 }
 
-// Lo que no entra en las cifras del período, para decirlo al lado de ellas:
+// Lo que no entra en las cifras del período (o de toda la historia, sin período), para decirlo aparte:
 //   otrasMonedas  documentos de un tipo que suma, en otra moneda: [{ moneda, documentos, monto }] (monto en la suya)
 //   fueraDeSuma   documentos de un tipo que no suma (guías, facturas de compra, tipos desconocidos), en
 //                 cualquier moneda: [{ tipo, nombre, documentos }]
 // Cada documento cae en una sola de las dos.
-export function fueraDeLasCifras(documentos, periodo) {
+export function fueraDeLasCifras(documentos, periodo = null) {
   const monedas = new Map();
   const tipos = new Map();
-  for (const d of documentos.filter(enElPeriodo(periodo))) {
+  for (const d of periodo === null ? documentos : documentos.filter(enElPeriodo(periodo))) {
     if (!tipoDe(d.tipo_dte).suma) {
       if (!tipos.has(d.tipo_dte)) tipos.set(d.tipo_dte, { tipo: d.tipo_dte, nombre: TIPOS_DE_DTE[d.tipo_dte]?.nombre ?? d.tipo_dte_nombre ?? null, documentos: 0 });
       tipos.get(d.tipo_dte).documentos += 1;
