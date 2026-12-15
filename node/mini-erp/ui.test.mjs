@@ -146,7 +146,10 @@ test('al cerrar, el foco vuelve a donde estaba; el botón Esc y el fondo cierran
   assert.equal(documento.activeElement, boton);
 
   tecla(boton, '/');
-  documento.querySelector('.buscador-dialogo-cerrar').click();
+  // Su nombre empieza con lo que se ve escrito (WCAG 2.5.3): quien lo dicta en voz alta dice «Esc».
+  const cerrar = documento.querySelector('.buscador-dialogo-cerrar');
+  assert.ok(cerrar.getAttribute('aria-label').startsWith(`${cerrar.textContent}:`), cerrar.getAttribute('aria-label'));
+  cerrar.click();
   assert.equal(dialogoDe(documento).open, false);
   assert.equal(documento.activeElement, boton);
 

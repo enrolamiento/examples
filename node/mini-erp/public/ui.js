@@ -89,7 +89,7 @@
       'aria-autocomplete': 'list',
       'aria-controls': 'buscador-dialogo-lista',
     });
-    const cerrar = crear('button', { type: 'button', class: 'buscador-dialogo-cerrar', 'aria-label': 'Cerrar el buscador' }, 'Esc');
+    const cerrar = crear('button', { type: 'button', class: 'buscador-dialogo-cerrar', 'aria-label': 'Esc: cerrar el buscador' }, 'Esc');
     formularioDelDialogo.append(crear('label', { for: 'buscador-dialogo-q', class: 'solo-lectores' }, 'Buscar clientes, proveedores, productos o documentos'), campo, cerrar);
     const lista = crear('div', { id: 'buscador-dialogo-lista', role: 'listbox', 'aria-label': 'Resultados', class: 'buscador-dialogo-lista' });
     const estado = crear('p', { role: 'status', class: 'buscador-dialogo-estado' });
