@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { ErrorDeApi, ErrorDeAutenticacion, ErrorDeConfiguracion } from 'enrolamiento';
 import { SIN_RUT } from './config.mjs';
 import { leerCuerpo } from './notices.mjs';
+import { crearConsultas } from './queries.mjs';
 import { sinDirecciones } from './simulate.mjs';
 import { FORMA_DEL_ID } from './store.mjs';
 import {
@@ -57,6 +58,9 @@ export async function servirPublico(respuesta, [archivo, tipo]) {
 // cabeceras: las que se suman a cada página, o ninguna.
 export function crearErp({ config, almacen, receptor, simulador = null, sesiones, origenes, exigirOrigen = false, cabeceras = {} }) {
   const CSP = cspDe(config);
+  // La única puerta de las pantallas a los datos: el tablero, los conteos del menú y, más adelante, las
+  // listas y las fichas. Arma su índice una vez por juego de datos.
+  const consultas = crearConsultas(almacen);
 
   const html = (respuesta, status, contenido) =>
     respuesta
@@ -117,10 +121,11 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
   }
 
   // Una lista del respaldo. Sin nada importado, lleva al inicio, que invita a traer la empresa.
+  // vista recibe los datos y los conteos del menú.
   const lista = (nombre, vista) => (pedido, respuesta) => {
     const datos = almacen.leer(nombre);
     if (datos === null) redirigir(respuesta, '/');
-    else conDatos(respuesta, 200, vista(datos));
+    else conDatos(respuesta, 200, vista(datos, { conteos: consultas.conteos() }));
   };
 
   // Ventas y compras, y la carpeta del almacén donde están sus XML y PDF.
@@ -163,7 +168,7 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
     }
     const xml = almacen.archivo(sentido, id, 'xml');
     const hayPdf = almacen.archivo(sentido, id, 'pdf') !== null;
-    conDatos(respuesta, 200, paginaDocumento(config, libro, documento, { xml, hayPdf }));
+    conDatos(respuesta, 200, paginaDocumento(config, libro, documento, { xml, hayPdf, conteos: consultas.conteos() }));
   }
 
   // Un formulario de otro sitio puede apuntar a este ERP. El navegador manda su Origin en un POST: se acepta
@@ -196,8 +201,19 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
   }
 
   const RUTAS = {
-    // El inicio va sin guardar aunque esté vacío: muestra lo que hay en el almacén, que cambia.
-    'GET /': (pedido, respuesta) => conDatos(respuesta, 200, paginaInicio(config, almacen.resumen())),
+    // El inicio va sin guardar aunque esté vacío: muestra lo que hay en el almacén, que cambia. ?anio=
+    // elige el año de las cifras (uno sin documentos se ignora) y ?llego=1, al volver del recorrido, el
+    // cartel de llegada.
+    'GET /': (pedido, respuesta, url) =>
+      conDatos(
+        respuesta,
+        200,
+        paginaInicio(config, {
+          resumen: consultas.resumen({ anio: url.searchParams.get('anio') }),
+          estado: almacen.estado(),
+          llego: url.searchParams.get('llego') === '1',
+        }),
+      ),
     'GET /recorrido': (pedido, respuesta) => html(respuesta, 200, paginaRecorrido(config)),
     // El navegador pide un ícono por su cuenta. El ERP no tiene uno: 204 y sin un 404 en la consola.
     'GET /favicon.ico': (pedido, respuesta) => respuesta.writeHead(204, { 'Cache-Control': 'max-age=86400' }).end(),
@@ -208,11 +224,11 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
     'POST /sesion': crearSesion,
     'POST /webhooks/certificacion': recibirAviso,
     'POST /webhooks/respaldo': recibirAviso,
-    'GET /productos': lista('productos', (datos) => paginaProductos(config, datos)),
-    'GET /clientes': lista('clientes', (datos) => paginaContrapartes(config, 'clientes', datos)),
-    'GET /proveedores': lista('proveedores', (datos) => paginaContrapartes(config, 'proveedores', datos)),
-    'GET /ventas': lista('ventas', (datos) => paginaDocumentos(config, 'ventas', datos)),
-    'GET /compras': lista('compras', (datos) => paginaDocumentos(config, 'compras', datos)),
+    'GET /productos': lista('productos', (datos, opciones) => paginaProductos(config, datos, opciones)),
+    'GET /clientes': lista('clientes', (datos, opciones) => paginaContrapartes(config, 'clientes', datos, opciones)),
+    'GET /proveedores': lista('proveedores', (datos, opciones) => paginaContrapartes(config, 'proveedores', datos, opciones)),
+    'GET /ventas': lista('ventas', (datos, opciones) => paginaDocumentos(config, 'ventas', datos, opciones)),
+    'GET /compras': lista('compras', (datos, opciones) => paginaDocumentos(config, 'compras', datos, opciones)),
     'POST /reiniciar': reiniciar,
     // Borrar no va por GET: un enlace o una precarga del navegador no deben poder hacerlo.
     'GET /reiniciar': (pedido, respuesta) => texto(respuesta, 405, 'Use el botón «Borrar los datos» del inicio.', { Allow: 'POST' }),

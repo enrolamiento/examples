@@ -76,7 +76,7 @@ function referenciasDelDocumento(referencias = []) {
 
 // El detalle de una venta o una compra: encabezado, partes, líneas y totales, el PDF incrustado
 // (servido por este mismo origen) y el XML como texto. `xml` es el Buffer del almacén, o null.
-export function paginaDocumento(config, libro, documento, { xml, hayPdf }) {
+export function paginaDocumento(config, libro, documento, { xml, hayPdf, conteos = null }) {
   const { titulo, ruta } = LIBROS[libro];
   const base = `${ruta}/${documento.id}`;
   const nombre = `${nombreDelTipo(documento)} N° ${documento.folio}`;
@@ -90,6 +90,7 @@ export function paginaDocumento(config, libro, documento, { xml, hayPdf }) {
   return pagina(config, {
     titulo: nombre,
     actual: ruta,
+    conteos,
     cuerpo: `        <nav class="migas" aria-label="Ruta"><a href="${escapar(ruta)}">${escapar(titulo)}</a> <span aria-hidden="true">/</span> ${escapar(nombre)}</nav>
         <header class="encabezado encabezado-fila">
           <div>
