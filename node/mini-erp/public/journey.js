@@ -183,6 +183,9 @@ const A_MANO =
 // Al llegar, el inicio. Se va un momento después de pintar la marca verde, para que se vea; el enlace
 // sirve a quien no quiere esperar.
 const PAUSA_AL_LLEGAR = 1200;
+// El inicio con el cartel «Llegó tu empresa». La misma dirección para el enlace y para la ida sola: el
+// servidor muestra el cartel solo con llego=1, y ui.js se lo quita a la dirección para que no se repita.
+const INICIO_AL_LLEGAR = '/?llego=1';
 // Las líneas del CLI entran de a una, con esta pausa. Con movimiento reducido entran todas juntas.
 const PAUSA_ENTRE_LINEAS = 90;
 // Si se juntan más líneas que esto, entran todas de una: la pantalla no se queda atrás del comando.
@@ -353,15 +356,15 @@ function pintarSimulacion(simulacion) {
   panel.mensaje.dataset.estado = resultado.estado;
 }
 
-// Llegó: la marca verde, el enlace y, un momento después, el inicio.
+// Llegó: la marca verde, el enlace y, un momento después, el inicio con el cartel de llegada.
 function llegar(estado) {
   clearInterval(consulta);
   pintarFase('listo');
   pintarDetalle(estado.detalle, false);
   const ver = crear('a', 'boton recorrido-ver', `Ver la empresa en ${marca.nombre}`);
-  ver.href = '/';
+  ver.href = INICIO_AL_LLEGAR;
   acciones.append(ver);
-  setTimeout(() => location.assign('/'), PAUSA_AL_LLEGAR);
+  setTimeout(() => location.assign(INICIO_AL_LLEGAR), PAUSA_AL_LLEGAR);
 }
 
 async function consultarEstado() {

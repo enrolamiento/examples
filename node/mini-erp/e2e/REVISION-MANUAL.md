@@ -33,6 +33,7 @@ Con VoiceOver en Safari (macOS) o con NVDA en Firefox o Chrome (Windows). Anote 
 - [ ] El avance de la copia y la salida de «Simular el aviso» se anuncian sin robar el foco.
 - [ ] Al volver al inicio con `/?llego=1`, el cartel «Llegó tu empresa» se lee con los números finales (30
       documentos, 5 clientes, 4 proveedores, 12 productos), una sola vez y sin cifras a medio contar.
+- [ ] Al recargar o volver atrás después del cartel, el inicio se lee sin él.
 - [ ] «Cerrar» el cartel se anuncia como «Cerrar el aviso de llegada».
 - [ ] Las cifras del tablero se leen con su regla y su período.
 - [ ] El gráfico de ventas por mes se anuncia como imagen con su descripción, y «Ver los números» abre una tabla

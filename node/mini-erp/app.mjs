@@ -47,6 +47,15 @@ const TOPE_DE_LA_PAGINA = 20;
 // documentos, que se sirve desde este mismo origen. Sin 'unsafe-inline': las páginas no lo necesitan.
 export const cspDe = (config) => `default-src 'self'; script-src 'self' ${config.widget}; frame-src 'self' ${config.widget}; object-src 'none'`;
 
+// Si el inicio muestra el cartel «Llegó tu empresa»: solo con un único llego=1, exacto, y con el aviso en
+// listo. Otro valor (llego=0, llego=true, llego=1 repetido o junto a otro) no es el del recorrido. Y con el
+// aviso en otra fase el cartel mentiría: «importando» o «esperando» con datos es un respaldo nuevo que aún no
+// está, y «error» es uno que no llegó; lo que se ve son los datos de antes. Sin datos, la vista no lo muestra.
+export function llegoDelRecorrido(url, estado) {
+  const valores = url.searchParams.getAll('llego');
+  return valores.length === 1 && valores[0] === '1' && estado?.fase === 'listo';
+}
+
 export const json = (respuesta, status, cuerpo) =>
   respuesta
     .writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
@@ -282,16 +291,18 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
     // El inicio va sin guardar aunque esté vacío: muestra lo que hay en el almacén, que cambia. ?anio=
     // elige el año de las cifras (uno sin documentos se ignora) y ?llego=1, al volver del recorrido, el
     // cartel de llegada.
-    'GET /': (pedido, respuesta, url) =>
-      conDatos(
+    'GET /': (pedido, respuesta, url) => {
+      const estado = almacen.estado();
+      return conDatos(
         respuesta,
         200,
         paginaInicio(config, {
           resumen: consultas.resumen({ anio: url.searchParams.get('anio') }),
-          estado: almacen.estado(),
-          llego: url.searchParams.get('llego') === '1',
+          estado,
+          llego: llegoDelRecorrido(url, estado),
         }),
-      ),
+      );
+    },
     'GET /recorrido': (pedido, respuesta) => html(respuesta, 200, paginaRecorrido(config)),
     // El navegador pide un ícono por su cuenta. El ERP no tiene uno: 204 y sin un 404 en la consola.
     'GET /favicon.ico': (pedido, respuesta) => respuesta.writeHead(204, { 'Cache-Control': 'max-age=86400' }).end(),

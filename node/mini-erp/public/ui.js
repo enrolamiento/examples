@@ -1,5 +1,5 @@
 // Lo que el navegador le suma a las páginas del Mini ERP: el buscador ⌘K, las cifras que cuentan hasta
-// su valor, los botones de copiar y la confirmación antes de borrar. Es mejora progresiva: sin este
+// su valor, el cartel de llegada que no se repite, los botones de copiar y la confirmación antes de borrar. Es mejora progresiva: sin este
 // script todo funciona igual (el buscador es un formulario que lleva a /buscar, las cifras ya están
 // escritas en el HTML, el formulario de borrar envía). Si al navegador le falta algo (fetch, <dialog>,
 // el portapapeles), la mejora que lo necesita no se aplica, y las demás sí.
@@ -405,7 +405,42 @@
     }
   }
 
+  // ---- El cartel de llegada (M4). Sale solo con ?llego=1, la dirección a la que va el recorrido al llegar.
+  // Ya en pantalla, la dirección pierde el llego=1 sin recargar: recargar, o volver atrás desde otra página,
+  // pide el inicio sin cartel. El cartel visto sigue en pantalla hasta que se cierra o se sale.
+  // Sin history.replaceState la dirección queda como está, y el cartel igual se cierra con su enlace.
+  const sinLlego = () => {
+    const { pathname, search, hash } = typeof location === 'object' && location ? location : {};
+    // Sin URLSearchParams, o sin una ruta propia, el inicio a secas: el cartel sale solo en el inicio.
+    if (typeof URLSearchParams !== 'function' || rutaPropia(pathname) === null) return '/';
+    // Lo demás de la dirección (el ?anio= de las cifras, un #) se queda: recargar muestra lo mismo, sin el cartel.
+    const parametros = new URLSearchParams(typeof search === 'string' ? search : '');
+    parametros.delete('llego');
+    const resto = parametros.toString();
+    return `${pathname}${resto ? `?${resto}` : ''}${typeof hash === 'string' ? hash : ''}`;
+  };
+
+  function iniciarLlegada() {
+    if (typeof document.querySelector !== 'function') return;
+    const cartel = document.querySelector('[data-llegada]');
+    if (!cartel) return;
+    if (typeof history === 'object' && history && typeof history.replaceState === 'function') {
+      // Un navegador que no deja cambiar la dirección (un documento sin origen) no rompe lo demás.
+      try {
+        history.replaceState(history.state, '', sinLlego());
+      } catch {}
+    }
+    // Si el navegador devuelve esta misma página desde su caché (bfcache, al volver atrás), el cartel
+    // seguiría ahí aunque la dirección ya no lo pida: se oculta.
+    if (typeof addEventListener === 'function') {
+      addEventListener('pageshow', (evento) => {
+        if (evento?.persisted) cartel.hidden = true;
+      });
+    }
+  }
+
   iniciarBuscador();
+  iniciarLlegada();
   iniciarContadores();
   iniciarCopiar();
   iniciarConfirmar();

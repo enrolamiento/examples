@@ -531,7 +531,7 @@ test('si /estado no responde, el detalle lo dice y la consulta sigue', async () 
   assert.deepEqual(r.relojes.detenidos, []);
 });
 
-test('al llegar: la marca verde, el enlace y, un momento después, el inicio', async () => {
+test('al llegar: la marca verde, el enlace y, un momento después, el inicio con el cartel de llegada', async () => {
   const r = await esperando({ servidor: { estado: enPrueba() } });
   r.servidor.estado = { fase: 'listo', detalle: 'Respaldo importado: 20 ventas y 12 compras.', simulacion: enPrueba().simulacion };
   r.relojes.intervalos[0].fn();
@@ -542,20 +542,22 @@ test('al llegar: la marca verde, el enlace y, un momento después, el inicio', a
   assert.equal(r.$('#esperando-detalle').textContent, 'Respaldo importado: 20 ventas y 12 compras.');
   const ver = r.$('#esperando-acciones').hijos.at(-1);
   assert.equal(ver.etiqueta, 'a');
-  assert.equal(ver.href, '/');
+  // El enlace y la ida sola van al mismo lugar: el inicio con ?llego=1, que muestra el cartel.
+  assert.equal(ver.href, '/?llego=1');
   assert.equal(ver.textContent, 'Ver la empresa en Andes ERP');
   assert.deepEqual(r.navegacion, [], 'todavía no se va: primero se ve la marca');
   const ida = r.relojes.pendientes.find((p) => p.ms === 1200);
   assert.ok(ida);
   ida.fn();
-  assert.deepEqual(r.navegacion, ['/']);
+  assert.deepEqual(r.navegacion, ['/?llego=1']);
 });
 
-test('si ya estaba listo en la primera consulta, va al inicio sin armar el panel', async () => {
+test('si ya estaba listo en la primera consulta, va al inicio con el cartel sin armar el panel', async () => {
   const r = await esperando({ servidor: { estado: { fase: 'listo', detalle: null } } });
   assert.equal(r.$('#esperando-acciones').hijos.length, 1, 'solo el enlace');
+  assert.equal(r.$('#esperando-acciones').hijos[0].href, '/?llego=1');
   r.relojes.correr();
-  assert.deepEqual(r.navegacion, ['/']);
+  assert.deepEqual(r.navegacion, ['/?llego=1']);
 });
 
 test('journey.js no dibuja los pasos del widget ni un porcentaje', () => {

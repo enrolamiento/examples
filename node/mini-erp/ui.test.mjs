@@ -36,7 +36,9 @@ function reloj() {
 }
 
 // Corre ui.js sobre una página que arma `pagina(documento)`. Las opciones quitan APIs del navegador.
-function correr(pagina, { sinAbortController = false, sinFetch = false, sinDialogo = false, sinPortapapeles = false, sinAnimacion = false, sinMatchMedia = false, movimientoReducido = false, portapapelesFalla = false } = {}) {
+// direccion: { pathname, search, hash } de la página; con ella llegan también history (salvo sinHistorial),
+// URLSearchParams (salvo sinURLSearchParams) y los oyentes de la ventana (pageshow).
+function correr(pagina, { sinAbortController = false, sinFetch = false, sinDialogo = false, sinPortapapeles = false, sinAnimacion = false, sinMatchMedia = false, movimientoReducido = false, portapapelesFalla = false, direccion = null, sinHistorial = false, sinURLSearchParams = false, historialFalla = false } = {}) {
   const documento = crearDocumento({ sinDialogo });
   pagina?.(documento);
   const tiempo = reloj();
@@ -68,13 +70,31 @@ function correr(pagina, { sinAbortController = false, sinFetch = false, sinDialo
         pedidos.push(pedido);
       });
   }
+  const reemplazos = [];
+  const ventana = new Map();
+  if (direccion) {
+    Object.assign(contexto.location, direccion);
+    if (!sinHistorial) {
+      contexto.history = {
+        state: { de: 'antes' },
+        replaceState(estado, titulo, url) {
+          if (historialFalla) throw new Error('SecurityError');
+          reemplazos.push({ estado, titulo, url });
+        },
+      };
+    }
+    if (!sinURLSearchParams) contexto.URLSearchParams = URLSearchParams;
+    contexto.addEventListener = (tipo, oyente) => ventana.set(tipo, [...(ventana.get(tipo) ?? []), oyente]);
+  }
+  // Dispara un evento de la ventana (pageshow) con sus datos.
+  const enLaVentana = (tipo, datos = {}) => (ventana.get(tipo) ?? []).forEach((oyente) => oyente({ type: tipo, ...datos }));
   if (!sinAnimacion) contexto.requestAnimationFrame = (fn) => cuadros.push(fn);
   if (!sinMatchMedia) contexto.matchMedia = (consulta) => ({ matches: movimientoReducido && consulta.includes('prefers-reduced-motion: reduce') });
   vm.createContext(contexto);
   vm.runInContext(JS, contexto);
   // Corre los cuadros pedidos hasta ahora, todos con la misma hora.
   const cuadro = (ms) => cuadros.splice(0).forEach((fn) => fn(ms));
-  return { documento, contexto, tiempo, pedidos, copiados, cuadros, cuadro, navegaciones };
+  return { documento, contexto, tiempo, pedidos, copiados, cuadros, cuadro, navegaciones, reemplazos, enLaVentana };
 }
 
 // La página con el buscador del encabezado, como lo deja el layout.
@@ -458,6 +478,65 @@ test('con movimiento reducido, sin matchMedia o sin requestAnimationFrame, no cu
     assert.equal(cuadros.length, 0, JSON.stringify(opciones));
     assert.deepEqual(contadores(documento).map((e) => e.textContent), ['$2.185.049', '20', '-$1.500', '$9'], JSON.stringify(opciones));
   }
+});
+
+// ---- El cartel de llegada (M4): no se repite
+
+// El cartel como lo deja views/home.mjs, con una cifra que cuenta.
+const conCartel = (documento) => {
+  const cifra = documento.crear('span', { 'aria-hidden': 'true', 'data-contar': '30' }, '30');
+  documento.body.append(documento.crear('section', { class: 'llegada', 'data-llegada': '' }, documento.crear('h2', {}, 'Llegó tu empresa'), cifra, documento.crear('a', { href: '/' }, 'Cerrar')));
+};
+const cartelDe = (documento) => documento.querySelector('[data-llegada]');
+const AL_LLEGAR = { pathname: '/', search: '?llego=1', hash: '' };
+
+test('con el cartel en la página, la dirección pierde el ?llego=1 sin recargar, y el cartel se queda', () => {
+  const { documento, reemplazos, navegaciones, cuadros } = correr(conCartel, { direccion: AL_LLEGAR });
+  assert.deepEqual(reemplazos, [{ estado: { de: 'antes' }, titulo: '', url: '/' }], 'reemplaza, conservando el estado de la entrada');
+  assert.deepEqual(navegaciones, [], 'sin navegar');
+  assert.equal(cartelDe(documento).hidden, false, 'el cartel visto sigue en pantalla');
+  assert.equal(cuadros.length, 1, 'y sus cifras cuentan igual');
+});
+
+test('lo demás de la dirección se queda: el año de las cifras y el #', () => {
+  for (const [search, hash, esperada] of [
+    ['?anio=2025&llego=1', '', '/?anio=2025'],
+    ['?llego=1&anio=2025', '#cifras', '/?anio=2025#cifras'],
+    ['?llego=1&llego=1', '', '/'],
+    ['?llego=1', '#', '/#'],
+  ]) {
+    const { reemplazos } = correr(conCartel, { direccion: { pathname: '/', search, hash } });
+    assert.deepEqual(reemplazos.map((r) => r.url), [esperada], `${search}${hash}`);
+  }
+});
+
+test('sin el cartel, la dirección no se toca', () => {
+  for (const search of ['?llego=1', '']) {
+    const { reemplazos } = correr(conBuscador, { direccion: { pathname: '/', search, hash: '' } });
+    assert.deepEqual(reemplazos, [], search);
+  }
+});
+
+test('volver a esta página desde la caché del navegador (bfcache) oculta el cartel; una carga nueva no', () => {
+  const { documento, enLaVentana } = correr(conCartel, { direccion: AL_LLEGAR });
+  enLaVentana('pageshow', { persisted: false });
+  assert.equal(cartelDe(documento).hidden, false, 'la primera vez que se muestra, se queda');
+  enLaVentana('pageshow', { persisted: true });
+  assert.equal(cartelDe(documento).hidden, true, 'de vuelta desde la caché, ya no');
+});
+
+test('sin history.replaceState, si falla, o sin URLSearchParams: no lanza, y lo demás funciona', () => {
+  const sinHistorial = correr(conCartel, { direccion: AL_LLEGAR, sinHistorial: true });
+  assert.equal(cartelDe(sinHistorial.documento).hidden, false, 'el cartel queda, con su enlace para cerrarlo');
+  assert.equal(sinHistorial.cuadros.length, 1, 'las cifras cuentan igual');
+
+  const falla = correr(conCartel, { direccion: AL_LLEGAR, historialFalla: true });
+  assert.equal(falla.cuadros.length, 1, 'un replaceState que lanza no deja a las cifras sin contar');
+
+  // Sin URLSearchParams, o con una dirección rara, el inicio a secas.
+  assert.deepEqual(correr(conCartel, { direccion: AL_LLEGAR, sinURLSearchParams: true }).reemplazos.map((r) => r.url), ['/']);
+  assert.deepEqual(correr(conCartel, { direccion: { pathname: '//otro.example/x', search: '?llego=1', hash: '' } }).reemplazos.map((r) => r.url), ['/']);
+  assert.deepEqual(correr(conCartel, { direccion: { search: '?llego=1' } }).reemplazos.map((r) => r.url), ['/']);
 });
 
 // ---- Copiar (M6)
