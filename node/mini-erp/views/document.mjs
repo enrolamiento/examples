@@ -2,6 +2,7 @@
 // sentidos, las partes, las líneas y el XML plegado. Los datos llegan de queries.documento (app.mjs los
 // pide): esta vista no lee nada.
 
+import { nombreLegible } from './maestros.mjs';
 import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
 import { LIBROS, esGuia, nombreDelTipo } from './lists.mjs';
 import { botonCopiar, enlaceAFicha, regionDeAnuncios, rutConPuntos } from './records.mjs';
@@ -23,7 +24,7 @@ function parteDelDocumento(titulo, parte = {}) {
   ].filter(([, valor]) => valor);
   return `<div class="tarjeta parte">
             <h2 class="tarjeta-titulo">${escapar(titulo)}</h2>
-            <p class="parte-nombre">${escapar(parte.razon_social)}</p>
+            <p class="parte-nombre">${escapar(nombreLegible(parte.razon_social))}</p>
             <dl class="datos">
               ${datos.map(([clave, valor]) => `<div><dt>${escapar(clave)}</dt><dd>${escapar(valor)}</dd></div>`).join('\n              ')}
             </dl>
@@ -149,7 +150,7 @@ function enElErp(config, libro, documento, contraparte, lineas) {
   const itemsHtml = [];
   if (contraparte) {
     const verbo = libro === 'ventas' ? 'Le vendes' : 'Le compras';
-    itemsHtml.push(`<div><dt>${escapar(libro === 'ventas' ? 'Cliente' : 'Proveedor')}</dt><dd>${enlaceAFicha(contraparte.cual, contraparte.rut, contraparte.razon_social ?? contraparte.rut)}<span class="secundario">${escapar(`${verbo} desde el ${fecha(contraparte.primero)} · ${cuantos(contraparte.documentos, 'documento', 'documentos')}`)}</span></dd></div>`);
+    itemsHtml.push(`<div><dt>${escapar(libro === 'ventas' ? 'Cliente' : 'Proveedor')}</dt><dd>${enlaceAFicha(contraparte.cual, contraparte.rut, nombreLegible(contraparte.razon_social) ?? contraparte.rut)}<span class="secundario">${escapar(`${verbo} desde el ${fecha(contraparte.primero)} · ${cuantos(contraparte.documentos, 'documento', 'documentos')}`)}</span></dd></div>`);
   }
   for (const { linea, producto } of lineas) {
     if (!producto) continue;

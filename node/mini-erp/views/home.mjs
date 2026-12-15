@@ -7,6 +7,7 @@
 // datos (el respaldo, lo que no entra en la suma, el catálogo unido) no es del tablero. Y no afirma lo
 // que los documentos no dicen: no hay «pagado» ni «por cobrar».
 
+import { nombreLegible, nombreSinCodigo } from './maestros.mjs';
 import { barraProporcional, graficoDeBarras } from './charts.mjs';
 import { cuantos, escapar, monto, numero, pagina } from './layout.mjs';
 import { hrefDeFicha } from './records.mjs';
@@ -296,7 +297,7 @@ function primeros({ id, titulo, ver, items, vacia, regla }) {
             ${items
               .map(
                 (i) => {
-                  const contenidoHtml = `<span class="inicio-primero-fila"><span>${escapar(i.nombre)}</span><strong>${escapar(monto(i.monto))}</strong></span>
+                  const contenidoHtml = `<span class="inicio-primero-fila"><span>${escapar(i.nombre)}${i.detalle ? ` <span class="tenue mono">${escapar(i.detalle)}</span>` : ''}</span><strong>${escapar(monto(i.monto))}</strong></span>
                 ${barraProporcional(i.monto, maximo)}`;
                   return `<li>
               ${i.href === null ? `<div>${contenidoHtml}</div>` : `<a href="${escapar(i.href)}">
@@ -319,13 +320,13 @@ function primeros({ id, titulo, ver, items, vacia, regla }) {
 
 function paginaConDatos(config, resumen, { estado, llego }) {
   const empresa = resumen.empresa ?? {};
-  const razon = empresa.razon_social || 'Tu empresa';
+  const razon = nombreLegible(empresa.razon_social) || 'Tu empresa';
   const { periodo } = resumen;
   // Cada uno lleva a su ficha, con la misma dirección que sirve app.mjs (hrefDeFicha). Una clave que no
   // tendría ficha (un código con / o ..) queda sin enlace.
-  const clientes = resumen.mejoresClientes.map((c) => ({ nombre: c.razon_social ?? c.rut, monto: c.monto, href: hrefDeFicha('clientes', c.rut) }));
-  const proveedores = (resumen.mejoresProveedores ?? []).map((c) => ({ nombre: c.razon_social ?? c.rut, monto: c.monto, href: hrefDeFicha('proveedores', c.rut) }));
-  const productos = resumen.masVendidos.map((p) => ({ nombre: p.nombre ?? p.codigo, monto: p.monto, href: hrefDeFicha('productos', p.codigo) }));
+  const clientes = resumen.mejoresClientes.map((c) => ({ nombre: nombreLegible(c.razon_social) ?? c.rut, monto: c.monto, href: hrefDeFicha('clientes', c.rut) }));
+  const proveedores = (resumen.mejoresProveedores ?? []).map((c) => ({ nombre: nombreLegible(c.razon_social) ?? c.rut, monto: c.monto, href: hrefDeFicha('proveedores', c.rut) }));
+  const productos = resumen.masVendidos.map((p) => ({ nombre: nombreSinCodigo(p.nombre ?? p.codigo, p.codigo), detalle: p.codigo, monto: p.monto, href: hrefDeFicha('productos', p.codigo) }));
   const conAnio = periodo.anio !== null && periodo.anio !== undefined;
   // Lo que se sabe de la empresa, como lo diría su ERP: el giro y la comuna.
   const quien = [empresa.giro, empresa.comuna].filter((x) => typeof x === 'string' && x.trim() !== '').join(' · ');

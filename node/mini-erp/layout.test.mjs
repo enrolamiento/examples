@@ -18,7 +18,9 @@ test('el menú va en grupos, con un nombre que lo rotula para el lector de panta
   // Configuración, al final y aparte: no es la operación. Traer la empresa vive ahí.
   const enlaces = etiquetas(menu(html), 'a').map((a) => a.href);
   assert.deepEqual(enlaces, ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/guias', '/configuracion']);
-  assert.match(menu(html), /<li class="menu-aparte"><a href="\/configuracion"><span>Configuración<\/span><\/a><\/li>/);
+  // Cada sección con su ícono, decorativo: el nombre está al lado.
+  assert.equal((menu(html).match(/<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">/g) ?? []).length, 8);
+  assert.match(menu(html), /<li class="menu-aparte"><a href="\/configuracion">(?:<svg class="menu-icono"[^>]*>[\s\S]*?<\/svg>)?<span class="menu-texto">Configuración<\/span><\/a><\/li>/);
 });
 
 test('la página de traer la empresa marca Configuración como la sección actual', () => {
@@ -35,13 +37,13 @@ test('la sección actual, y solo esa, lleva aria-current', () => {
 test('sin conteos, el menú no muestra números; con conteos, cada sección dice cuántos hay', () => {
   assert.doesNotMatch(armar(), /menu-cuenta/);
   const html = armar({ conteos: { ventas: 1234, compras: 0, clientes: 5, proveedores: 4, productos: 12 } });
-  const cuenta = (ruta) => new RegExp(`<a href="${ruta}"[^>]*><span>[^<]+</span><span class="menu-cuenta"><span class="solo-lectores">, </span>([^<]+)</span></a>`).exec(html)?.[1];
+  const cuenta = (ruta) => new RegExp(`<a href="${ruta}"[^>]*>(?:<svg class="menu-icono"[^>]*>[\\s\\S]*?</svg>)?<span class="menu-texto">[^<]+</span><span class="menu-cuenta"><span class="solo-lectores">, </span>([^<]+)</span></a>`).exec(html)?.[1];
   assert.equal(cuenta('/ventas'), '1.234');
   assert.equal(cuenta('/compras'), '0');
   assert.equal(cuenta('/productos'), '12');
   // Inicio y Configuración no tienen conteo.
-  assert.match(html, /<a href="\/"><span>Inicio<\/span><\/a>/);
-  assert.match(html, /<a href="\/configuracion"><span>Configuración<\/span><\/a>/);
+  assert.match(html, /<a href="\/">(?:<svg class="menu-icono"[^>]*>[\s\S]*?<\/svg>)?<span class="menu-texto">Inicio<\/span><\/a>/);
+  assert.match(html, /<a href="\/configuracion">(?:<svg class="menu-icono"[^>]*>[\s\S]*?<\/svg>)?<span class="menu-texto">Configuración<\/span><\/a>/);
 });
 
 test('un conteo que no es un número no se muestra', () => {

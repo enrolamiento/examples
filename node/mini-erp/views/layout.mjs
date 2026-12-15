@@ -23,27 +23,43 @@ export function hojaDeMarca(marca) {
 }
 
 // El menú, en grupos. `conteo` es la clave de `conteos` que se muestra al lado, si viene.
+// Los íconos del menú: trazos de 24×24, decorativos (el nombre de la sección está al lado). Dibujados para
+// este ejemplo, con el grosor y las puntas redondeadas del sistema de shadcn.
+const ICONOS = {
+  inicio: '<path d="M3 11 12 4l9 7"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path>',
+  productos: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"></path><path d="M3 7.5 12 12l9-4.5M12 12v9"></path>',
+  clientes: '<circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"></path>',
+  proveedores: '<path d="M3 21V10l6 3v-3l6 3V5l6-2v18z"></path><path d="M3 21h18M17 9v.01M17 13v.01M17 17v.01"></path>',
+  ventas: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path>',
+  compras: '<circle cx="9" cy="20" r="1.3"></circle><circle cx="18" cy="20" r="1.3"></circle><path d="M2.5 4H5l2.3 11h11.2l2-8H6.2"></path>',
+  guias: '<path d="M2.5 6h11v10h-11z"></path><path d="M13.5 9.5h4l3 3.5v3h-7"></path><circle cx="6.5" cy="17.5" r="1.8"></circle><circle cx="17" cy="17.5" r="1.8"></circle>',
+  configuracion: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle>',
+};
+
+const iconoDelMenu = (nombre) =>
+  ICONOS[nombre] ? `<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONOS[nombre]}</svg>` : '';
+
 const SECCIONES = [
-  { ruta: '/', nombre: 'Inicio' },
+  { ruta: '/', nombre: 'Inicio', icono: 'inicio' },
   {
     grupo: 'Maestros',
     secciones: [
-      { ruta: '/productos', nombre: 'Productos', conteo: 'productos' },
-      { ruta: '/clientes', nombre: 'Clientes', conteo: 'clientes' },
-      { ruta: '/proveedores', nombre: 'Proveedores', conteo: 'proveedores' },
+      { ruta: '/productos', nombre: 'Productos', conteo: 'productos', icono: 'productos' },
+      { ruta: '/clientes', nombre: 'Clientes', conteo: 'clientes', icono: 'clientes' },
+      { ruta: '/proveedores', nombre: 'Proveedores', conteo: 'proveedores', icono: 'proveedores' },
     ],
   },
   {
     grupo: 'Libros',
     secciones: [
-      { ruta: '/ventas', nombre: 'Ventas', conteo: 'ventas' },
-      { ruta: '/compras', nombre: 'Compras', conteo: 'compras' },
-      { ruta: '/guias', nombre: 'Guías de despacho', conteo: 'guias' },
+      { ruta: '/ventas', nombre: 'Ventas', conteo: 'ventas', icono: 'ventas' },
+      { ruta: '/compras', nombre: 'Compras', conteo: 'compras', icono: 'compras' },
+      { ruta: '/guias', nombre: 'Guías de despacho', conteo: 'guias', icono: 'guias' },
     ],
   },
   // Configuración, al final y aparte: no es la operación. Traer la empresa vive ahí, y su página también
   // la marca como la sección actual.
-  { ruta: '/configuracion', nombre: 'Configuración', tambien: ['/recorrido'], aparte: true },
+  { ruta: '/configuracion', nombre: 'Configuración', tambien: ['/recorrido'], aparte: true, icono: 'configuracion' },
 ];
 
 // Montos y fechas como se leen en Chile. Devuelven texto: se escapan al interpolar, como todo.
@@ -81,7 +97,7 @@ function enlaceDelMenu(seccion, actual, conteos) {
     ? `<span class="menu-cuenta"><span class="solo-lectores">, </span>${escapar(numero(conteos[seccion.conteo]))}</span>`
     : '';
   const esLaActual = seccion.ruta === actual || (seccion.tambien ?? []).includes(actual);
-  return `<li${seccion.aparte ? ' class="menu-aparte"' : ''}><a href="${escapar(seccion.ruta)}"${esLaActual ? ' aria-current="page"' : ''}><span>${escapar(seccion.nombre)}</span>${cuentaHtml}</a></li>`;
+  return `<li${seccion.aparte ? ' class="menu-aparte"' : ''}><a href="${escapar(seccion.ruta)}"${esLaActual ? ' aria-current="page"' : ''}>${iconoDelMenu(seccion.icono)}<span class="menu-texto">${escapar(seccion.nombre)}</span>${cuentaHtml}</a></li>`;
 }
 
 function menuDe(actual, conteos) {
