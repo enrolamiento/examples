@@ -380,3 +380,20 @@ test('la línea de precios con datos raros: vacía, un punto, todos iguales y en
   // Con un texto hostil en la fecha, sale escapado.
   assert.ok(!lineaDePrecios([{ fecha: HOSTILES.etiqueta, precio: 1 }], { titulo: HOSTILES.atributo, id: 'p' }).includes('<script>'));
 });
+
+// El recorrido accesibilidad (e2e/) lo encontró en un teléfono: una caja que se corre de lado sin nada enfocable
+// adentro no se puede leer con el teclado. Cada caja de tabla de las fichas y el detalle del documento reciben el
+// foco y tienen nombre.
+test('las tablas de las fichas y el detalle del documento se pueden desplazar con el teclado', async () => {
+  const proveedor = (await pagina('/proveedores')).match(/href="(\/proveedores\/[^"]+)"/)[1];
+  const producto = (await pagina('/productos')).match(/href="(\/productos\/[^"]+)"/)[1];
+  for (const ruta of ['/clientes/22222222-2', proveedor, producto, '/ventas/11111111-1_33_1205']) {
+    const cajas = etiquetas(await pagina(ruta), 'div').filter((d) => /\btabla-(?:caja|marco)\b/.test(d.class ?? ''));
+    assert.ok(cajas.length > 0, ruta);
+    for (const caja of cajas) {
+      assert.equal(caja.tabindex, '0', `${ruta}: ${caja.class}`);
+      assert.equal(caja.role, 'region', `${ruta}: ${caja.class}`);
+      assert.ok(caja['aria-label'], `${ruta}: ${caja.class} sin nombre`);
+    }
+  }
+});

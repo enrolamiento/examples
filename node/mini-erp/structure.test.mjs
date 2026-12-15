@@ -132,6 +132,26 @@ test('G7: el ejemplo no ganó dependencias: el SDK y fflate, nada más', async (
   assert.equal(paquete.devDependencies, undefined);
 });
 
+test('G7: los recorridos en navegador (e2e/) tienen sus dependencias, fijadas, y npm test no los corre', async () => {
+  const paquete = JSON.parse(await leer('e2e/package.json'));
+  assert.equal(paquete.private, true);
+  assert.equal(paquete.dependencies, undefined, 'nada de e2e/ llega a quien instala el ejemplo');
+  assert.deepEqual(Object.keys(paquete.devDependencies).sort(), ['axe-core', 'playwright']);
+  for (const [nombre, version] of Object.entries(paquete.devDependencies)) assert.match(version, /^\d+\.\d+\.\d+$/, `${nombre} va en una versión exacta`);
+  const bloqueo = JSON.parse(await leer('e2e/package-lock.json'));
+  assert.deepEqual(bloqueo.packages[''].devDependencies, paquete.devDependencies, 'el package-lock.json está al día');
+  // node --test, sin argumentos, corre los archivos con estos nombres: los de e2e/ necesitan un navegador.
+  for (const archivo of await readdir(new URL('e2e/', AQUI))) {
+    assert.doesNotMatch(archivo, /(?:^|[.\-_])test(?:[.\-_]|$)/, `e2e/${archivo}: npm test lo correría`);
+  }
+});
+
+test('nada del ERP importa los recorridos en navegador', async () => {
+  for (const archivo of [...(await fuentesDe('./')), ...VISTAS, ...(await fuentesDe('testing/'))]) {
+    for (const modulo of importa(await leer(archivo))) assert.doesNotMatch(modulo, /e2e\//, `${archivo} importa ${modulo}`);
+  }
+});
+
 test('lo de testing/ es de las pruebas: nada del ERP lo importa', async () => {
   for (const archivo of [...(await fuentesDe('./')), ...VISTAS]) {
     for (const modulo of importa(await leer(archivo))) assert.doesNotMatch(modulo, /testing\//, `${archivo} importa ${modulo}`);

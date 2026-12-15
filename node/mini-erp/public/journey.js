@@ -84,9 +84,16 @@ async function empezar() {
   portabilidad.on('error', (e) => console.info(`El widget avisó un error: ${e.codigo}`));
   // Sirve para la pantalla. Lo que el ERP activa, lo activa el webhook certificacion.finalizada.
   portabilidad.on('completed', () => {
+    // Quien terminó con el teclado tiene el foco en el widget, que se oculta: el foco se iría a la nada y el
+    // próximo Tab empezaría desde arriba de la página. Pasa al título de la espera, que se lee y sigue en orden.
+    const conElFoco = typeof seccionWidget.contains === 'function' && seccionWidget.contains(document.activeElement);
     seccionWidget.hidden = true;
     bloqueAvance.hidden = true;
     esperando.hidden = false;
+    if (conElFoco && typeof tituloEspera.focus === 'function') {
+      tituloEspera.tabIndex = -1;
+      tituloEspera.focus();
+    }
     esperarAviso();
   });
   // La sesión vence a los 60 minutos: se pide otra para la misma empresa, sin reiniciar el guion, y el

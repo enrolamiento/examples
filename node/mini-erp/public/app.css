@@ -157,8 +157,11 @@
 
 @layer layout {
   /* «Saltar al contenido»: el primer foco de la página, visible solo al llegar a él. */
+  /* Fijo y no absoluto: con la página corrida (al volver con Atrás, que devuelve el desplazamiento), el primer
+     Tab lo muestra arriba de lo que se ve. Absoluto quedaba al tope del documento, y WebKit no se desplaza
+     hasta él: el foco quedaba fuera de la vista (lo encontró el recorrido solo_teclado). */
   .saltar {
-    position: absolute;
+    position: fixed;
     top: var(--espacio-2);
     left: var(--espacio-2);
     z-index: 20;
@@ -1013,11 +1016,12 @@
     font-weight: 600;
   }
 
+  /* El texto marcado va en el color pleno: el gris de apoyo sobre el fondo de la marca no llega a 4,5:1. */
   .buscador-opcion mark {
     padding: 0 1px;
     border-radius: 2px;
     background: color-mix(in srgb, var(--marca) 18%, #ffffff);
-    color: inherit;
+    color: var(--texto);
     font-weight: 600;
   }
 
