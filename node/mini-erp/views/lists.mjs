@@ -6,6 +6,7 @@
 // un orden fijo: la misma lista tiene una sola dirección.
 
 import { cuantos, escapar, fecha, monto, numero, pagina } from './layout.mjs';
+import { hrefDeFicha } from './records.mjs';
 
 export const LIBROS = {
   ventas: { titulo: 'Ventas', ruta: '/ventas', contraparte: 'receptor', rotulo: 'Cliente', verbo: 'emitidos', vacia: 'El respaldo no trae ventas.', fichas: '/clientes' },
@@ -220,16 +221,14 @@ function encabezadoDeLaLista(titulo, entrada, ruta, estado) {
         </header>`;
 }
 
-// La ficha de una contraparte o de un producto. La clave va codificada: un RUT o un código con / o ?
-// sigue siendo un solo segmento de la ruta.
-const fichaDe = (base, clave) => `${base}/${encodeURIComponent(clave)}`;
-const hayClave = (valor) => typeof valor === 'string' && valor !== '';
+// La fila de una lista: con enlace, la fila entera lo es (M2); sin él, una fila común.
+const fila = (href) => (href === null ? '<tr>' : '<tr class="fila-enlace">');
 
 // --- Ventas y compras -------------------------------------------------------------------------------
 
 // Ventas o compras. `lista`: la de queries.listar(libro, …). conteos: los del menú.
 export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) {
-  const { titulo, ruta, rotulo, verbo, vacia, fichas } = LIBROS[libro];
+  const { titulo, ruta, rotulo, verbo, vacia } = LIBROS[libro];
   const columnas = COLUMNAS.documentos.map((c) => (c.orden === 'contraparte' ? { ...c, titulo: rotulo } : c));
   const estado = estadoDe(lista, columnas);
   const filtrada = Object.keys(lista.filtros.activos).length > 0;
@@ -238,9 +237,11 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
   const filas = lista.filas.map((d) => {
     const parte = d.contraparte ?? {};
     const nombre = parte.razon_social ?? parte.rut ?? '—';
-    const contraparte = hayClave(parte.rut)
-      ? `<a href="${escapar(fichaDe(fichas, parte.rut))}">${escapar(nombre)}</a><span class="secundario mono">${escapar(parte.rut)}</span>`
-      : escapar(nombre);
+    // La ficha, con la misma dirección que sirve app.mjs (hrefDeFicha); un RUT sin su forma no tiene.
+    const ficha = hrefDeFicha(libro === 'ventas' ? 'clientes' : 'proveedores', parte.rut);
+    const contraparte = ficha !== null
+      ? `<a href="${escapar(ficha)}">${escapar(nombre)}</a><span class="secundario mono">${escapar(parte.rut)}</span>`
+      : `${escapar(nombre)}${typeof parte.rut === 'string' && parte.rut !== '' ? `<span class="secundario mono">${escapar(parte.rut)}</span>` : ''}`;
     const total = typeof d.total === 'number' ? signoDe(d) * d.total : null;
     const fuera = d.enSuma ? '' : '<span class="secundario">No entra en el total</span>';
     return `<tr class="fila-enlace">
@@ -296,9 +297,11 @@ export function paginaContrapartes(config, cual, lista, { conteos = null } = {})
   const filas = lista.filas.map((c) => {
     const giro = c.giro ? `<span class="secundario">${escapar(c.giro)}</span>` : '';
     const fechas = c.primero || c.ultimo ? `${fecha(c.primero)} · ${fecha(c.ultimo)}` : '—';
-    return `<tr class="fila-enlace">
+    const ficha = hrefDeFicha(cual, c.rut);
+    const nombre = escapar(c.razon_social ?? c.rut);
+    return `${fila(ficha)}
                 <td class="mono sin-corte">${escapar(c.rut)}</td>
-                <td><a class="estirar" href="${escapar(fichaDe(ruta, c.rut))}">${escapar(c.razon_social ?? c.rut)}</a>${giro}</td>
+                <td>${ficha === null ? nombre : `<a class="estirar" href="${escapar(ficha)}">${nombre}</a>`}${giro}</td>
                 <td class="sin-corte">${escapar(fechas)}</td>
                 <td class="num">${escapar(numero(c.documentos))}</td>
                 <td class="num${c.monto < 0 ? ' monto-negativo' : ''}">${escapar(monto(c.monto))}</td>
@@ -334,8 +337,10 @@ export function paginaProductos(config, lista, { conteos = null } = {}) {
   const filas = lista.filas.map((p) => {
     const alias = (Array.isArray(p.alias) ? p.alias : []).filter((a) => a !== p.nombre);
     const nombre = p.nombre || p.codigo;
-    const enlace = hayClave(p.codigo) ? `<a class="estirar" href="${escapar(fichaDe(ruta, p.codigo))}">${escapar(nombre)}</a>` : escapar(nombre);
-    return `<tr class="fila-enlace">
+    // Un código con / o .. no tiene ficha (claveDeFicha): la fila queda sin enlace.
+    const ficha = hrefDeFicha('productos', p.codigo);
+    const enlace = ficha === null ? escapar(nombre) : `<a class="estirar" href="${escapar(ficha)}">${escapar(nombre)}</a>`;
+    return `${fila(ficha)}
                 <td class="mono">${escapar(p.codigo)}</td>
                 <td>${enlace}${alias.length ? `<span class="secundario">También: ${escapar(alias.join(' · '))}</span>` : ''}</td>
                 <td><span class="etiqueta">${escapar(TIPO_DE_PRODUCTO[p.tipo] ?? p.tipo ?? '—')}</span></td>

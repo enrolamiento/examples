@@ -228,6 +228,12 @@ test('un código de producto con comillas, HTML o espacios tiene su ficha y sale
   }
   assert.ok(!hrefs(lista).some((h) => h.startsWith('/productos/A')));
   assert.ok(lista.includes('Artículo 3'));
+
+  // Lo más vendido del inicio usa la misma dirección: los tres primeros enlazan a su ficha y el de / no.
+  const inicio = await pagina('/', sitio);
+  for (const codigo of codigos.slice(0, 3)) assert.ok(hrefs(inicio).includes(hrefDeFicha('productos', codigo)), codigo);
+  assert.ok(!hrefs(inicio).some((h) => h.startsWith('/productos/A')));
+  assert.ok(inicio.includes('Artículo 3'));
 });
 
 test('las listas enlazan cada contraparte y cada producto a su ficha', async () => {

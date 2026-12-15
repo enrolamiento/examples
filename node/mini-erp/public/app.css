@@ -2083,7 +2083,9 @@
     list-style: none;
   }
 
-  .inicio-primeros a {
+  /* Con ficha, un enlace; sin ella (una clave que no la tendría), un <div> con el mismo aspecto. */
+  .inicio-primeros li > a,
+  .inicio-primeros li > div {
     display: grid;
     gap: 5px;
     color: var(--texto);

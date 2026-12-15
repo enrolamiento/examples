@@ -9,6 +9,7 @@
 
 import { barraProporcional, graficoDeBarras } from './charts.mjs';
 import { cuantos, escapar, monto, numero, pagina } from './layout.mjs';
+import { hrefDeFicha } from './records.mjs';
 
 // Lo que trajo el respaldo, en este orden: cada uno un enlace a su lista.
 const CIFRAS = [
@@ -331,12 +332,15 @@ function primeros({ id, titulo, ver, items, vacia, regla }) {
       : `<ol class="inicio-primeros">
             ${items
               .map(
-                (i) => `<li>
-              <a href="${escapar(i.href)}">
-                <span class="inicio-primero-fila"><span>${escapar(i.nombre)}</span><strong>${escapar(monto(i.monto))}</strong></span>
-                ${barraProporcional(i.monto, maximo)}
-              </a>
-            </li>`,
+                (i) => {
+                  const contenido = `<span class="inicio-primero-fila"><span>${escapar(i.nombre)}</span><strong>${escapar(monto(i.monto))}</strong></span>
+                ${barraProporcional(i.monto, maximo)}`;
+                  return `<li>
+              ${i.href === null ? `<div>${contenido}</div>` : `<a href="${escapar(i.href)}">
+                ${contenido}
+              </a>`}
+            </li>`;
+                },
               )
               .join('\n            ')}
           </ol>`;
@@ -395,9 +399,10 @@ function paginaConDatos(config, resumen, { estado, llego }) {
               </a>
             </li>`,
   ).join('\n            ');
-  // Cada uno lleva a su ficha. El RUT y el código van codificados: un código con / no arma otra ruta.
-  const clientes = resumen.mejoresClientes.map((c) => ({ nombre: c.razon_social ?? c.rut, monto: c.monto, href: `/clientes/${encodeURIComponent(c.rut)}` }));
-  const productos = resumen.masVendidos.map((p) => ({ nombre: p.nombre ?? p.codigo, monto: p.monto, href: `/productos/${encodeURIComponent(p.codigo)}` }));
+  // Cada uno lleva a su ficha, con la misma dirección que sirve app.mjs (hrefDeFicha). Una clave que no
+  // tendría ficha (un código con / o ..) queda sin enlace.
+  const clientes = resumen.mejoresClientes.map((c) => ({ nombre: c.razon_social ?? c.rut, monto: c.monto, href: hrefDeFicha('clientes', c.rut) }));
+  const productos = resumen.masVendidos.map((p) => ({ nombre: p.nombre ?? p.codigo, monto: p.monto, href: hrefDeFicha('productos', p.codigo) }));
   const conAnio = periodo.anio !== null && periodo.anio !== undefined;
   // Cada bloque repite de qué período es: se lee suelto, sin mirar el encabezado.
   const periodoCorto = conAnio ? `Año ${periodo.anio}` : `De ${mesLargo(periodo.desde)} a ${mesLargo(periodo.hasta)}`;

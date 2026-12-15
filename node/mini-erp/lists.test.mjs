@@ -177,10 +177,19 @@ test('cada fila lleva al documento y a la ficha de su contraparte o producto, co
   assert.ok(etiquetas((await pedir(sitio, '/clientes')).cuerpo, 'a').some((a) => a.href === '/clientes/22222222-2' && a.class === 'estirar'));
   assert.match((await pedir(sitio, '/clientes')).cuerpo, /<tr class="fila-enlace">/);
 
-  // Un código con / o ? sigue siendo un solo segmento.
-  const lista = { filas: [{ codigo: 'A/B?x=1', nombre: 'Raro', tipo: 'producto', monto: 0 }], pagina: 1, paginas: 1, total: 1, porPagina: 50, pie: { monto: 0 }, filtros: { activos: {}, opciones: {} }, orden: { campo: 'nombre', sentido: 'asc' } };
+  // Un código con ? o & sigue siendo un solo segmento. Uno con / no tiene ficha (claveDeFicha: app.mjs
+  // responde 404 a /productos/A%2FB), así que su fila va sin enlace.
+  const lista = {
+    filas: [
+      { codigo: 'A?x=1&y', nombre: 'Raro', tipo: 'producto', monto: 0 },
+      { codigo: 'A/B', nombre: 'Con barra', tipo: 'producto', monto: 0 },
+    ],
+    pagina: 1, paginas: 1, total: 2, porPagina: 50, pie: { monto: 0 }, filtros: { activos: {}, opciones: {} }, orden: { campo: 'nombre', sentido: 'asc' },
+  };
   const html = paginaProductos({ modo: 'prueba', marca: { nombre: 'Andes ERP', color: '#1D4ED8' } }, lista);
-  assert.ok(etiquetas(html, 'a').some((a) => a.href === '/productos/A%2FB%3Fx%3D1'));
+  assert.ok(etiquetas(html, 'a').some((a) => a.href === '/productos/A%3Fx%3D1%26y'));
+  assert.ok(!etiquetas(html, 'a').some((a) => a.href?.startsWith('/productos/A%2FB')));
+  assert.match(html, /Con barra/);
 });
 
 test('el pie suma lo filtrado, no la página, y dice qué documentos no entran', async () => {
