@@ -1,0 +1,1286 @@
+[
+  {
+    "caso": "estado: vacío",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "vacio",
+      "detalle": null,
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "estado: esperando",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "esperando",
+      "detalle": null,
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "estado: esperando, con detalle",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "esperando",
+      "detalle": "El respaldo sigue armándose: llega en el aviso respaldo.finalizado.",
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "estado: importando",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "importando",
+      "detalle": null,
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "estado: error, sin la dirección del detalle",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "error",
+      "detalle": "No se pudo bajar [dirección]: venció.",
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "estado: listo",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "listo",
+      "detalle": "Respaldo importado: 20 ventas y 10 compras.",
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "estado: con datos y sin estado anotado",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "listo",
+      "detalle": null
+    },
+    "api": []
+  },
+  {
+    "caso": "estado: modo real, sin la simulación",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "vacio",
+      "detalle": null
+    },
+    "api": []
+  },
+  {
+    "caso": "estado: modo real, esperando",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "esperando",
+      "detalle": null
+    },
+    "api": []
+  },
+  {
+    "caso": "simular: desde otro sitio",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/simular",
+      "origen": "ajeno"
+    },
+    "status": 403,
+    "cabeceras": {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": null,
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": "Solo se simula el aviso desde el propio ERP.",
+    "api": []
+  },
+  {
+    "caso": "simular: empieza",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/simular",
+      "origen": "propio"
+    },
+    "status": 202,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "corriendo": true
+    },
+    "api": []
+  },
+  {
+    "caso": "simular: estado mientras corre",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "vacio",
+      "detalle": null,
+      "simulacion": {
+        "corriendo": true,
+        "lineas": [
+          "Firmando el aviso certificacion.finalizada con ENROLAMIENTO_WEBHOOK_SECRETO…"
+        ],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "simular: ya corre",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/simular",
+      "origen": null
+    },
+    "status": 409,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "YA_CORRE",
+      "mensaje": "El aviso ya se está simulando."
+    },
+    "api": []
+  },
+  {
+    "caso": "simular: estado al terminar",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "vacio",
+      "detalle": null,
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [
+          "Firmando el aviso certificacion.finalizada con ENROLAMIENTO_WEBHOOK_SECRETO…",
+          "El receptor descargó el respaldo."
+        ],
+        "termino": true,
+        "codigo": 0
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "simular: por GET no existe",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/simular",
+      "origen": null
+    },
+    "status": 404,
+    "cabeceras": {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": null,
+      "content-security-policy": "default-src 'self'; script-src 'self' https://widget.enrolamiento.cl; frame-src 'self' https://widget.enrolamiento.cl; object-src 'none'",
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": "(una página HTML)",
+    "api": []
+  },
+  {
+    "caso": "simular: modo real, no existe",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/simular",
+      "origen": "propio"
+    },
+    "status": 404,
+    "cabeceras": {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": null,
+      "content-security-policy": "default-src 'self'; script-src 'self' https://widget.enrolamiento.cl; frame-src 'self' https://widget.enrolamiento.cl; object-src 'none'",
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": "(una página HTML)",
+    "api": []
+  },
+  {
+    "caso": "sesión: éxito",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "client_secret": "wst_de_prueba"
+    },
+    "api": [
+      {
+        "metodo": "POST",
+        "ruta": "/v1/portabilidad/sesiones",
+        "autorizacion": "Basic (el usuario y la APIKey de prueba)",
+        "cuerpo": {
+          "rut": "11111111-1",
+          "prueba": true,
+          "escenario": "camino_feliz"
+        }
+      }
+    ]
+  },
+  {
+    "caso": "sesión: estado después",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "esperando",
+      "detalle": null,
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "sesión: el navegador no elige el RUT ni el escenario",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion?rut=22222222-2&escenario=conflicto",
+      "origen": "propio"
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "client_secret": "wst_de_prueba"
+    },
+    "api": [
+      {
+        "metodo": "POST",
+        "ruta": "/v1/portabilidad/sesiones",
+        "autorizacion": "Basic (el usuario y la APIKey de prueba)",
+        "cuerpo": {
+          "rut": "11111111-1",
+          "prueba": true,
+          "escenario": "camino_feliz"
+        }
+      }
+    ]
+  },
+  {
+    "caso": "sesión: renovar, sin escenario",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion?seguir=1",
+      "origen": "propio"
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "client_secret": "wst_de_prueba"
+    },
+    "api": [
+      {
+        "metodo": "POST",
+        "ruta": "/v1/portabilidad/sesiones",
+        "autorizacion": "Basic (el usuario y la APIKey de prueba)",
+        "cuerpo": {
+          "rut": "11111111-1",
+          "prueba": true
+        }
+      }
+    ]
+  },
+  {
+    "caso": "sesión: desde otro sitio",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion",
+      "origen": "ajeno"
+    },
+    "status": 403,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "OTRO_ORIGEN",
+      "mensaje": "Solo se crea la sesión desde el propio ERP."
+    },
+    "api": []
+  },
+  {
+    "caso": "sesión: por GET no existe",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/sesion",
+      "origen": null
+    },
+    "status": 404,
+    "cabeceras": {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": null,
+      "content-security-policy": "default-src 'self'; script-src 'self' https://widget.enrolamiento.cl; frame-src 'self' https://widget.enrolamiento.cl; object-src 'none'",
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": "(una página HTML)",
+    "api": []
+  },
+  {
+    "caso": "sesión: credenciales rechazadas",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion",
+      "origen": "propio"
+    },
+    "status": 502,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "CREDENCIALES_RECHAZADAS",
+      "mensaje": "La API rechazó las credenciales: revise ENROLAMIENTO_USUARIO y ENROLAMIENTO_APIKEY en el .env y reinicie el Mini ERP."
+    },
+    "api": [
+      {
+        "metodo": "POST",
+        "ruta": "/v1/portabilidad/sesiones",
+        "autorizacion": "Basic (el usuario y la APIKey de prueba)",
+        "cuerpo": {
+          "rut": "11111111-1",
+          "prueba": true,
+          "escenario": "camino_feliz"
+        }
+      }
+    ]
+  },
+  {
+    "caso": "sesión: widget no habilitado",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion",
+      "origen": "propio"
+    },
+    "status": 502,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "WIDGET_NO_HABILITADO",
+      "mensaje": "El widget no está habilitado para su cuenta."
+    },
+    "api": [
+      {
+        "metodo": "POST",
+        "ruta": "/v1/portabilidad/sesiones",
+        "autorizacion": "Basic (el usuario y la APIKey de prueba)",
+        "cuerpo": {
+          "rut": "11111111-1",
+          "prueba": true,
+          "escenario": "camino_feliz"
+        }
+      }
+    ]
+  },
+  {
+    "caso": "sesión: otro error de la API",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion",
+      "origen": "propio"
+    },
+    "status": 502,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "FUNCION_NO_CONTRATADA",
+      "mensaje": "La API respondió FUNCION_NO_CONTRATADA. Mire la consola del servidor."
+    },
+    "api": [
+      {
+        "metodo": "POST",
+        "ruta": "/v1/portabilidad/sesiones",
+        "autorizacion": "Basic (el usuario y la APIKey de prueba)",
+        "cuerpo": {
+          "rut": "11111111-1",
+          "prueba": true,
+          "escenario": "camino_feliz"
+        }
+      }
+    ]
+  },
+  {
+    "caso": "sesión: sin credenciales",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion",
+      "origen": "propio"
+    },
+    "status": 500,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "SIN_CREDENCIALES",
+      "mensaje": "Faltan las credenciales en el servidor: defina ENROLAMIENTO_USUARIO y ENROLAMIENTO_APIKEY en el .env."
+    },
+    "api": []
+  },
+  {
+    "caso": "sesión: sin credenciales, el estado no cambia",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "vacio",
+      "detalle": null
+    },
+    "api": []
+  },
+  {
+    "caso": "sesión: modo real",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion",
+      "origen": "propio"
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "client_secret": "wst_de_prueba"
+    },
+    "api": [
+      {
+        "metodo": "POST",
+        "ruta": "/v1/portabilidad/sesiones",
+        "autorizacion": "Basic (el usuario y la APIKey de prueba)",
+        "cuerpo": {
+          "rut": "22222222-2",
+          "prueba": false
+        }
+      }
+    ]
+  },
+  {
+    "caso": "sesión: modo real sin un RUT válido",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/sesion",
+      "origen": "propio"
+    },
+    "status": 500,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "SIN_RUT",
+      "mensaje": "Falta MINI_ERP_RUT en el .env, o no es un RUT válido. En modo real es el RUT de la empresa que trae sus datos, con guion y dígito verificador. Defínalo y reinicie el Mini ERP."
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: firma válida, evento de prueba",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "recibido": true
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: firma de otro secreto",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 400,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "FIRMA_INVALIDA",
+      "mensaje": "La cabecera X-Enrolamiento-Firma no corresponde al cuerpo y a X-Enrolamiento-Fecha: revise el secreto y que el cuerpo sea el crudo, sin modificar."
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: cuerpo cambiado después de firmar",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 400,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "FIRMA_INVALIDA",
+      "mensaje": "La cabecera X-Enrolamiento-Firma no corresponde al cuerpo y a X-Enrolamiento-Fecha: revise el secreto y que el cuerpo sea el crudo, sin modificar."
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: firma vencida",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 400,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "FIRMA_INVALIDA",
+      "mensaje": "La cabecera X-Enrolamiento-Fecha (2026-01-01T00:00:00.000Z) difiere <segundos> s del reloj de este servidor; la tolerancia es de 300 s. Si la entrega es reciente, revise que el reloj esté sincronizado (NTP); si no, puede ser una entrega repetida."
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: sin firma",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 400,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "FIRMA_INVALIDA",
+      "mensaje": "Falta la cabecera X-Enrolamiento-Fecha: la entrega no viene firmada por Enrolamiento."
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: cuerpo enorme",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null,
+      "cuerpo": "(1048577 bytes)"
+    },
+    "status": 413,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "AVISO_DEMASIADO_GRANDE"
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: una ruta que no existe",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/otra",
+      "origen": null
+    },
+    "status": 404,
+    "cabeceras": {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": null,
+      "content-security-policy": "default-src 'self'; script-src 'self' https://widget.enrolamiento.cl; frame-src 'self' https://widget.enrolamiento.cl; object-src 'none'",
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": "(una página HTML)",
+    "api": []
+  },
+  {
+    "caso": "aviso: por GET no existe",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 404,
+    "cabeceras": {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": null,
+      "content-security-policy": "default-src 'self'; script-src 'self' https://widget.enrolamiento.cl; frame-src 'self' https://widget.enrolamiento.cl; object-src 'none'",
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": "(una página HTML)",
+    "api": []
+  },
+  {
+    "caso": "aviso: estado sin cambios",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "esperando",
+      "detalle": null,
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: certificacion.finalizada con el respaldo listo",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "recibido": true
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: estado al terminar de importar",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "listo",
+      "detalle": "Respaldo importado: 20 ventas y 10 compras.",
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: la misma entrega otra vez",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "recibido": true
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: respaldo.finalizado del mismo respaldo",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/respaldo",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "recibido": true
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: estado después de las dos rutas",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "listo",
+      "detalle": "Respaldo importado: 20 ventas y 10 compras.",
+      "simulacion": {
+        "corriendo": false,
+        "lineas": [],
+        "termino": false,
+        "codigo": null
+      }
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: lo que se descargó",
+    "descargas": [
+      "https://api.enrolamiento.cl/v1/respaldos/3f9c2a7e5b1d4c08a6e2f0b9d7c41e53/descargar"
+    ]
+  },
+  {
+    "caso": "aviso: sin el secreto de certificación",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 503,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "SIN_SECRETO",
+      "mensaje": "Falta ENROLAMIENTO_WEBHOOK_SECRETO en el .env: el secreto de firma de su suscripción de prueba (Mi cuenta › Webhooks › De prueba). Con «Simular el aviso» sirve cualquier texto. Defínalo y reinicie el Mini ERP."
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: sin el secreto de respaldo, la ruta no existe",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/respaldo",
+      "origen": null
+    },
+    "status": 404,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "NO_EXISTE"
+    },
+    "api": []
+  },
+  {
+    "caso": "aviso: modo real sin el secreto de certificación",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/webhooks/certificacion",
+      "origen": null
+    },
+    "status": 503,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "error": "SIN_SECRETO",
+      "mensaje": "Falta ENROLAMIENTO_WEBHOOK_SECRETO en el .env: el secreto de firma de su suscripción real (Mi cuenta › Webhooks › Reales). Defínalo y reinicie el Mini ERP."
+    },
+    "api": []
+  },
+  {
+    "caso": "reiniciar: por GET",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/reiniciar",
+      "origen": null
+    },
+    "status": 405,
+    "cabeceras": {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": null,
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": "POST",
+      "location": null
+    },
+    "cuerpo": "Use el botón «Borrar los datos» del inicio.",
+    "api": []
+  },
+  {
+    "caso": "reiniciar: desde otro sitio",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/reiniciar",
+      "origen": "ajeno"
+    },
+    "status": 403,
+    "cabeceras": {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": null,
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": "Solo se borran los datos desde el propio ERP.",
+    "api": []
+  },
+  {
+    "caso": "reiniciar: estado sin borrar",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "listo",
+      "detalle": "Respaldo importado: 20 ventas y 10 compras."
+    },
+    "api": []
+  },
+  {
+    "caso": "reiniciar: desde el propio ERP",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/reiniciar",
+      "origen": "propio"
+    },
+    "status": 303,
+    "cabeceras": {
+      "content-type": null,
+      "cache-control": null,
+      "content-security-policy": null,
+      "x-content-type-options": null,
+      "allow": null,
+      "location": "/"
+    },
+    "cuerpo": "",
+    "api": []
+  },
+  {
+    "caso": "reiniciar: estado después",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "vacio",
+      "detalle": null
+    },
+    "api": []
+  },
+  {
+    "caso": "reiniciar: sin Origin, como curl",
+    "pedido": {
+      "metodo": "POST",
+      "ruta": "/reiniciar",
+      "origen": null
+    },
+    "status": 303,
+    "cabeceras": {
+      "content-type": null,
+      "cache-control": null,
+      "content-security-policy": null,
+      "x-content-type-options": null,
+      "allow": null,
+      "location": "/"
+    },
+    "cuerpo": "",
+    "api": []
+  },
+  {
+    "caso": "reiniciar: estado después de curl",
+    "pedido": {
+      "metodo": "GET",
+      "ruta": "/estado",
+      "origen": null
+    },
+    "status": 200,
+    "cabeceras": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "content-security-policy": null,
+      "x-content-type-options": "nosniff",
+      "allow": null,
+      "location": null
+    },
+    "cuerpo": {
+      "fase": "vacio",
+      "detalle": null
+    },
+    "api": []
+  }
+]
