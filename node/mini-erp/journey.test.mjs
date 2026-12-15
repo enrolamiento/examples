@@ -254,6 +254,22 @@ test('completed oculta el avance, y un progress atrasado no lo vuelve a mostrar'
   assert.equal($('#avance').hidden, true);
 });
 
+// El recorrido en navegador solo_teclado (e2e/) lo encontró: al ocultarse el widget, el foco quedaba en la nada.
+test('completed con el foco en el widget lo pasa al título de la espera; sin el foco ahí, no lo mueve', async () => {
+  for (const enElWidget of [true, false]) {
+    const { $, contexto, emitir } = await recorrido();
+    const iframe = { etiqueta: 'iframe' };
+    contexto.document.activeElement = enElWidget ? iframe : contexto.document.body;
+    $('#widget').contains = (otro) => otro === iframe;
+    let enfocado = 0;
+    const titulo = contexto.document.querySelector('#esperando h2');
+    titulo.focus = () => (enfocado += 1);
+    emitir('completed', { tipo: 'completed' });
+    assert.equal(enfocado, enElWidget ? 1 : 0, enElWidget ? 'con el foco en el widget, pasa al título' : 'con el foco en otra parte, no se toca');
+    if (enElWidget) assert.equal(titulo.tabIndex, -1, 'el título recibe el foco sin entrar al orden del Tab');
+  }
+});
+
 test('la sesión renovada no oculta el avance: el recorrido sigue', async () => {
   const { $, emitir } = await recorrido();
   emitir('progress', { tipo: 'progress', avance: avance() });
