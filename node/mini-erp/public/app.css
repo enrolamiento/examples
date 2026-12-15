@@ -2231,12 +2231,13 @@
     font-size: 0.9rem;
   }
 
-  /* Los gráficos mínimos de las fichas. */
-  .grafico {
+  /* Los gráficos mínimos de las fichas (views/records.mjs). Llevan prefijo propio: .grafico y .grafico-barra
+     son los de views/charts.mjs, con otro marcado (la barra es un <g>, no un <rect>). */
+  .ficha-grafico {
     margin: 0;
   }
 
-  .grafico-svg {
+  .ficha-grafico-svg {
     display: block;
     width: 100%;
     height: auto;
@@ -2244,32 +2245,32 @@
     overflow: visible;
   }
 
-  .grafico-barra {
+  .ficha-grafico-barra {
     fill: var(--marca);
   }
 
-  .grafico-barra-negativa {
+  .ficha-grafico-barra-negativa {
     fill: var(--peligro);
   }
 
-  .grafico-base {
+  .ficha-grafico-base {
     stroke: var(--borde);
     stroke-width: 1;
   }
 
-  .grafico-eje {
+  .ficha-grafico-eje {
     fill: var(--texto-tenue);
     font-size: 11px;
   }
 
-  .grafico-linea {
+  .ficha-grafico-linea {
     fill: none;
     stroke: var(--marca);
     stroke-width: 2;
     stroke-linejoin: round;
   }
 
-  .grafico-punto {
+  .ficha-grafico-punto {
     fill: var(--superficie);
     stroke: var(--marca);
     stroke-width: 2;
@@ -2655,16 +2656,16 @@
   }
 
   /* ==== Fase 3: Fichas y documento (movimiento) ==== */
-  .grafico-barra {
+  .ficha-grafico-barra {
     transition: opacity var(--duracion) var(--curva);
   }
 
-  .grafico-columna:hover .grafico-barra {
+  .ficha-grafico-columna:hover .ficha-grafico-barra {
     opacity: 0.8;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .grafico-barra {
+    .ficha-grafico-barra {
       transition: none;
     }
   }

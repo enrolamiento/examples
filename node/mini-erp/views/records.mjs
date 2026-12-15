@@ -85,16 +85,16 @@ export function barrasPorMes(porMes, { titulo, id }) {
   const barras = meses.map((m, i) => {
     const valor = finito(m.monto);
     const alto = maximo > 0 && valor > 0 ? Math.max(2, r2((valor / maximo) * ALTO)) : 0;
-    return `<g class="grafico-columna">
-              <rect class="grafico-barra${valor < 0 ? ' grafico-barra-negativa' : ''}" x="${i * PASO + (PASO - ANCHO_BARRA) / 2}" y="${r2(ALTO - alto)}" width="${ANCHO_BARRA}" height="${alto}" rx="3"><title>${escapar(`${mesCorto(m.mes)} ${String(m.mes ?? '').slice(0, 4)}: ${monto(valor)}`)}</title></rect>
-              <text class="grafico-eje" x="${i * PASO + PASO / 2}" y="${ALTO + 16}" text-anchor="middle">${escapar(mesCorto(m.mes))}</text>
+    return `<g class="ficha-grafico-columna">
+              <rect class="ficha-grafico-barra${valor < 0 ? ' ficha-grafico-barra-negativa' : ''}" x="${i * PASO + (PASO - ANCHO_BARRA) / 2}" y="${r2(ALTO - alto)}" width="${ANCHO_BARRA}" height="${alto}" rx="3"><title>${escapar(`${mesCorto(m.mes)} ${String(m.mes ?? '').slice(0, 4)}: ${monto(valor)}`)}</title></rect>
+              <text class="ficha-grafico-eje" x="${i * PASO + PASO / 2}" y="${ALTO + 16}" text-anchor="middle">${escapar(mesCorto(m.mes))}</text>
             </g>`;
   });
-  return `<figure class="grafico">
-            <svg class="grafico-svg" viewBox="0 0 ${ancho} ${ALTO + 22}" role="img" aria-labelledby="${escapar(id)}-titulo ${escapar(id)}-desc" preserveAspectRatio="xMidYMid meet">
+  return `<figure class="ficha-grafico">
+            <svg class="ficha-grafico-svg" viewBox="0 0 ${ancho} ${ALTO + 22}" role="img" aria-labelledby="${escapar(id)}-titulo ${escapar(id)}-desc" preserveAspectRatio="xMidYMid meet">
               <title id="${escapar(id)}-titulo">${escapar(titulo)}</title>
               <desc id="${escapar(id)}-desc">${escapar(descripcion)}</desc>
-              <line class="grafico-base" x1="0" y1="${ALTO}" x2="${ancho}" y2="${ALTO}"></line>
+              <line class="ficha-grafico-base" x1="0" y1="${ALTO}" x2="${ancho}" y2="${ALTO}"></line>
               ${barras.join('\n              ')}
             </svg>
           </figure>`;
@@ -114,12 +114,12 @@ export function lineaDePrecios(precios, { titulo, id, moneda = 'CLP' }) {
   const descripcion = puntos.length === 0
     ? 'Sin ventas con precio.'
     : `${cuantos(puntos.length, 'venta', 'ventas')}; mínimo ${monto(minimo, moneda)}, máximo ${monto(maximo, moneda)}. ${puntos.map((p) => `${fecha(p.fecha)}: ${monto(p.precio, moneda)}`).join('; ')}`;
-  const trazo = puntos.length > 1 ? `<polyline class="grafico-linea" points="${puntos.map((p, i) => `${x(i)},${y(p.precio)}`).join(' ')}"></polyline>` : '';
+  const trazo = puntos.length > 1 ? `<polyline class="ficha-grafico-linea" points="${puntos.map((p, i) => `${x(i)},${y(p.precio)}`).join(' ')}"></polyline>` : '';
   const marcas = puntos.map(
-    (p, i) => `<circle class="grafico-punto" cx="${x(i)}" cy="${y(p.precio)}" r="4"><title>${escapar(`${fecha(p.fecha)}: ${monto(p.precio, moneda)}`)}</title></circle>`,
+    (p, i) => `<circle class="ficha-grafico-punto" cx="${x(i)}" cy="${y(p.precio)}" r="4"><title>${escapar(`${fecha(p.fecha)}: ${monto(p.precio, moneda)}`)}</title></circle>`,
   );
-  return `<figure class="grafico">
-            <svg class="grafico-svg" viewBox="0 0 ${ANCHO} ${ALTO}" role="img" aria-labelledby="${escapar(id)}-titulo ${escapar(id)}-desc" preserveAspectRatio="xMidYMid meet">
+  return `<figure class="ficha-grafico">
+            <svg class="ficha-grafico-svg" viewBox="0 0 ${ANCHO} ${ALTO}" role="img" aria-labelledby="${escapar(id)}-titulo ${escapar(id)}-desc" preserveAspectRatio="xMidYMid meet">
               <title id="${escapar(id)}-titulo">${escapar(titulo)}</title>
               <desc id="${escapar(id)}-desc">${escapar(descripcion)}</desc>
               ${trazo}

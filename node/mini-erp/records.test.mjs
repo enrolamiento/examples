@@ -80,7 +80,7 @@ test('la ficha de un producto: precios, la línea de precios, sus otros nombres,
   assert.equal(textoDe(html, 'h1'), 'Cemento 25 kg');
   for (const texto of ['PRD-008', 'se vende por SAC', '$5.390', '$5.190 · $5.390', '140 SAC', '$740.600', 'CEMENTO SACO 25KG', 'unió estos nombres']) assert.ok(html.includes(texto), texto);
   // La línea de precios: tres ventas, tres puntos, con su descripción.
-  const grafico = /<figure class="grafico">([\s\S]*?)<\/figure>/.exec(html)[1];
+  const grafico = /<figure class="ficha-grafico">([\s\S]*?)<\/figure>/.exec(html)[1];
   assert.equal(cuantas(grafico, 'circle'), 3);
   assert.equal(cuantas(grafico, 'polyline'), 1);
   assert.doesNotMatch(html, /NaN/);
