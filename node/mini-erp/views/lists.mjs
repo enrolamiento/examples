@@ -4,7 +4,7 @@ import { cuantos, encabezadoDeLista, escapar, fecha, monto, numero, pagina, tabl
 
 // Productos: el catálogo normalizado del respaldo. Los alias son los otros nombres con que aparece
 // el mismo producto en los documentos.
-export function paginaProductos(config, datos) {
+export function paginaProductos(config, datos, { conteos = null } = {}) {
   const filas = datos.items.map((p) => {
     const alias = (p.alias ?? []).filter((a) => a !== p.nombre);
     return `<tr>
@@ -17,6 +17,7 @@ export function paginaProductos(config, datos) {
   return pagina(config, {
     titulo: 'Productos',
     actual: '/productos',
+    conteos,
     cuerpo: `${encabezadoDeLista('Productos', `${cuantos(datos.items.length, 'producto o servicio', 'productos y servicios')} de ${datos.empresa?.razon_social ?? 'la empresa'}.`)}
 ${tabla(
   [{ titulo: 'Código' }, { titulo: 'Nombre' }, { titulo: 'Tipo' }, { titulo: 'Precio último', numerica: true }],
@@ -32,7 +33,7 @@ const CONTRAPARTES = {
 };
 
 // Clientes o proveedores. El monto total ya resta las notas de crédito.
-export function paginaContrapartes(config, cual, datos) {
+export function paginaContrapartes(config, cual, datos, { conteos = null } = {}) {
   const { titulo, ruta, singular, plural, vacia } = CONTRAPARTES[cual];
   const filas = datos.items.map(
     (c) => `<tr>
@@ -45,6 +46,7 @@ export function paginaContrapartes(config, cual, datos) {
   return pagina(config, {
     titulo,
     actual: ruta,
+    conteos,
     cuerpo: `${encabezadoDeLista(titulo, `${cuantos(datos.items.length, singular, plural)}, con los documentos de cada uno y su monto neto de notas de crédito.`)}
 ${tabla(
   [{ titulo: 'RUT' }, { titulo: 'Razón social' }, { titulo: 'Documentos', numerica: true }, { titulo: 'Monto total', numerica: true }],
@@ -66,7 +68,7 @@ const masNuevoPrimero = (items) =>
 export const nombreDelTipo = (d) => d.tipo_dte_nombre || `Documento tipo ${d.tipo_dte}`;
 
 // Ventas o compras: una fila por documento, con el folio como acceso al detalle.
-export function paginaDocumentos(config, libro, datos) {
+export function paginaDocumentos(config, libro, datos, { conteos = null } = {}) {
   const { titulo, ruta, contraparte, rotulo, verbo, vacia } = LIBROS[libro];
   const filas = masNuevoPrimero(datos.items).map((d) => {
     const parte = d[contraparte] ?? {};
@@ -81,6 +83,7 @@ export function paginaDocumentos(config, libro, datos) {
   return pagina(config, {
     titulo,
     actual: ruta,
+    conteos,
     cuerpo: `${encabezadoDeLista(titulo, `${cuantos(datos.items.length, `documento ${verbo.slice(0, -1)}`, `documentos ${verbo}`)}, del más nuevo al más antiguo.`)}
 ${tabla(
   [{ titulo: 'Tipo' }, { titulo: 'Folio', numerica: true }, { titulo: 'Fecha' }, { titulo: rotulo }, { titulo: 'Total', numerica: true }],

@@ -16,9 +16,12 @@ const abiertos = [];
 
 // TODO(oleada 2): /buscar todavía no existe. El buscador del encabezado ya apunta ahí (sin JavaScript es un
 // formulario GET), y la Fase 4 agrega la ruta: entonces se saca de esta lista y el rastreo la revisa como
-// a todas.
+// a todas. Lo mismo las fichas (/clientes/<rut>, /proveedores/<rut>, /productos/<código>): el inicio ya las
+// enlaza desde los mejores clientes y lo más vendido, y las agrega la Fase 3.
 const TODAVIA_NO_EXISTEN = ['/buscar'];
-const rastrear = (origen, opciones = {}) => rastrearTodo(origen, { omitir: TODAVIA_NO_EXISTEN, ...opciones });
+const FICHA = /^\/(?:clientes|proveedores|productos)\/[^/]+$/;
+const todaviaNoExiste = (ruta) => TODAVIA_NO_EXISTEN.includes(ruta) || FICHA.test(ruta);
+const rastrear = (origen, opciones = {}) => rastrearTodo(origen, { omitir: todaviaNoExiste, ...opciones });
 
 // Las rutas que muestran datos de la empresa: ni el navegador ni un proxy las guardan.
 const CON_DATOS = /^\/(?:(?:ventas|compras|clientes|proveedores|productos|buscar)(?:[/.]|$))?$/;
@@ -56,6 +59,12 @@ function revisar(ruta, pagina, empresa = null) {
   assert.ok(textoDe(pagina.html, 'h1'), `${donde}: el <h1> está vacío`);
   for (const marco of etiquetas(pagina.html, 'iframe')) assert.ok(marco.title, `${donde}: un <iframe> sin title`);
   for (const imagen of etiquetas(pagina.html, 'img')) assert.ok(Object.hasOwn(imagen, 'alt'), `${donde}: una <img> sin alt`);
+  // Todo gráfico se describe; un SVG que no es un gráfico es decorativo y se oculta al lector de pantalla.
+  for (const svg of etiquetas(pagina.html, 'svg')) {
+    if (svg.role === 'img') assert.ok(svg['aria-label'] || svg['aria-labelledby'], `${donde}: un gráfico sin texto alternativo`);
+    else assert.equal(svg['aria-hidden'], 'true', `${donde}: un <svg> que no es gráfico ni decorativo`);
+  }
+  assert.doesNotMatch(pagina.html, /="[^"]*(?:NaN|Infinity)[^"]*"/, `${donde}: un atributo con NaN o Infinity`);
   for (const crudo of CRUDOS) assert.ok(!pagina.html.includes(crudo), `${donde}: llegó sin escapar ${JSON.stringify(crudo)}`);
 
   // El marco: «Saltar al contenido» es el primer enlace y lleva al <main>; el buscador funciona sin
@@ -85,17 +94,22 @@ const RESPALDOS = {
   'un tipo de documento desconocido': () => respaldoDe('tipo_desconocido'),
   'una nota de crédito a un folio ausente': () => respaldoDe('nc_a_folio_ausente'),
   'un respaldo al azar': () => armarRespaldo(descripcionAlAzar(2026)),
+  'cinco años de historia': () => respaldoDe('varios_anios'),
+  'guías de despacho': () => respaldoDe('con_guias'),
+  'el catálogo sin normalizar': () => respaldoDe('catalogo_sin_normalizar'),
+  'solo notas de crédito': () => respaldoDe('solo_notas_de_credito'),
 };
 
 for (const [nombre, zip] of Object.entries(RESPALDOS)) {
   test(`con ${nombre}, toda página que se alcanza desde el inicio cumple las reglas del sitio`, async () => {
     const sitio = await sitioCon({ zip: zip() });
-    const paginas = await rastrear(sitio.url);
+    // También el inicio al volver del recorrido, con el cartel de llegada: nada lo enlaza.
+    const paginas = await rastrear(sitio.url, { desde: ['/', '/?llego=1'] });
     const { empresa } = sitio.almacen.resumen();
     for (const [ruta, pagina] of paginas) revisar(ruta, pagina, empresa);
 
     // El rastreo llegó a todo: las cinco listas, el recorrido y el detalle de cada documento.
-    for (const ruta of ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/recorrido', '/public/app.css', '/marca.css']) {
+    for (const ruta of ['/', '/?llego=1', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/recorrido', '/public/app.css', '/marca.css']) {
       assert.ok(paginas.has(ruta), `el rastreo no llegó a ${ruta}`);
     }
     for (const libro of ['ventas', 'compras']) {
@@ -106,6 +120,13 @@ for (const [nombre, zip] of Object.entries(RESPALDOS)) {
     assert.equal(new Set(titulos).size, titulos.length, 'hay dos páginas con el mismo <title>');
   });
 }
+
+test('sin datos, cada estado del inicio cumple las reglas del sitio', async () => {
+  for (const estado of [null, { fase: 'esperando' }, { fase: 'importando' }, { fase: 'error', detalle: '<script>hostil1()</script>' }]) {
+    const sitio = await sitioCon({ zip: null, estado });
+    for (const [ruta, pagina] of await rastrear(sitio.url, { desde: ['/', '/?llego=1'] })) revisar(ruta, pagina);
+  }
+});
 
 test('con el ERP vacío, el rastreo ve el inicio, el recorrido y que las listas llevan al inicio', async () => {
   const sitio = await sitioCon({ zip: null });

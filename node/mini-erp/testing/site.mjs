@@ -106,13 +106,15 @@ export function enLinea(html) {
 // Parte de `desde` y sigue cada enlace, cada formulario GET y cada recurso (hoja de estilo, script, marco
 // e imagen) del mismo origen, sin ejecutar JavaScript: lo que ve un navegador con JavaScript apagado.
 // Devuelve un Map de ruta → { status, tipo, cabeceras, html (si es una página), desde (quién la enlaza) }.
-// `omitir`: rutas (sin la query) que no se piden, porque todavía no existen; quien llama dice por qué.
+// `omitir`: rutas (sin la query) que no se piden, porque todavía no existen; quien llama dice por qué. Una
+// lista, o una función que recibe la ruta sin la query y dice si se omite.
 export async function rastrear(origen, { desde = ['/'], tope = 2000, omitir = [] } = {}) {
+  const omitida = typeof omitir === 'function' ? omitir : (ruta) => omitir.includes(ruta);
   const vistas = new Map();
   const cola = desde.map((ruta) => [ruta, null]);
   while (cola.length > 0) {
     const [ruta, quien] = cola.shift();
-    if (vistas.has(ruta) || omitir.includes(ruta.split('?')[0])) continue;
+    if (vistas.has(ruta) || omitida(ruta.split('?')[0])) continue;
     if (vistas.size >= tope) throw new Error(`El rastreo pasó de ${tope} páginas: hay enlaces que no terminan.`);
     const respuesta = await fetch(`${origen}${ruta}`, { redirect: 'manual' });
     const tipo = respuesta.headers.get('content-type') ?? '';
