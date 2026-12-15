@@ -205,12 +205,20 @@ async function armarErp(m, api, { env = {}, simulador = null } = {}) {
 function pedir(origen, metodo, ruta, { cabeceras = {}, cuerpo } = {}) {
   return new Promise((listo, fallo) => {
     const { hostname, port } = new URL(origen);
-    const pedido = request({ host: hostname, port, path: ruta, method: metodo, headers: cabeceras }, (respuesta) => {
+    // Una conexión nueva por pedido (agent: false). Tras el 413 del cuerpo enorme el ERP cierra la conexión;
+    // en Node 22.12 el agente por omisión podía reusar ese socket para el pedido siguiente, que fallaba con
+    // «socket hang up». Y un error del socket que llega después de la respuesta entera ya no cambia nada.
+    let respondio = false;
+    const pedido = request({ host: hostname, port, path: ruta, method: metodo, headers: cabeceras, agent: false }, (respuesta) => {
       const trozos = [];
       respuesta.on('data', (trozo) => trozos.push(trozo));
-      respuesta.on('end', () => listo({ status: respuesta.statusCode, cabeceras: respuesta.headers, texto: Buffer.concat(trozos).toString('utf8') }));
+      respuesta.on('error', (error) => respondio || fallo(error));
+      respuesta.on('end', () => {
+        respondio = true;
+        listo({ status: respuesta.statusCode, cabeceras: respuesta.headers, texto: Buffer.concat(trozos).toString('utf8') });
+      });
     });
-    pedido.once('error', fallo);
+    pedido.on('error', (error) => respondio || fallo(error));
     pedido.end(cuerpo);
   });
 }

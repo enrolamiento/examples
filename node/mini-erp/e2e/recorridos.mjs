@@ -455,8 +455,13 @@ const sinJavascript = {
     await t.capturar('ficha');
 
     // «Borrar los datos» envía sin preguntar: sin JavaScript no hay diálogo.
+    // Ya se está en '/': esperar la ruta no espera nada. Se espera el GET / que sigue al 303 del POST
+    // /reiniciar, y que esa página cargue; si no, en WebKit se leía el <h1> de la página anterior.
     await t.ir('/');
+    const inicioNuevo = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/' && r.request().redirectedFrom()?.method() === 'POST');
     await page.getByRole('button', { name: 'Borrar los datos' }).click();
+    await inicioNuevo;
+    await page.waitForLoadState('load');
     await t.esperarRuta('/');
     t.igual(await h1(t), 'Trae tu empresa desde el facturador gratuito', 'borrado, el inicio vuelve a estar vacío');
   },
