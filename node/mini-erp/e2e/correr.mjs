@@ -156,7 +156,12 @@ async function recorrer(nombreNav, browser, pantalla, rec) {
     // Cada violación de CSP llega acá aunque la página navegue, también desde el iframe del widget.
     await page.exposeFunction('__violacionCsp', (v) => violaciones.push(v));
     await page.addInitScript(() => {
-      document.addEventListener('securitypolicyviolation', (e) => window.__violacionCsp(`${e.violatedDirective} ${e.blockedURI} ${e.sample}`));
+      // Con el elemento que la causó (para un atributo style, el evento llega a él): sin eso, una violación
+      // que provoca el navegador al dibujar algo no dice qué fue.
+      document.addEventListener('securitypolicyviolation', (e) => {
+        const quien = e.target instanceof Element ? `<${e.target.tagName.toLowerCase()}${e.target.id ? `#${e.target.id}` : ''}${e.target.className && typeof e.target.className === 'string' ? `.${e.target.className.trim().split(/\s+/).join('.')}` : ''}>` : String(e.target?.nodeName ?? '');
+        window.__violacionCsp(`${e.violatedDirective} ${e.blockedURI} ${e.sample} en ${quien} (${location.pathname})`);
+      });
     });
   }
 
