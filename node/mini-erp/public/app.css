@@ -2019,8 +2019,7 @@
     font-weight: 560;
   }
 
-  /* Lo que no entra en las cifras y lo que falta: avisos con su lista. */
-  .inicio-fuera,
+  /* Lo que falta: un aviso con su lista. */
   .inicio-faltantes {
     display: grid;
     justify-content: stretch;
@@ -2029,13 +2028,11 @@
     background: var(--aviso-suave);
   }
 
-  .inicio-fuera h2,
   .inicio-faltantes h2 {
     color: var(--aviso);
     font-size: 0.95rem;
   }
 
-  .inicio-fuera ul,
   .inicio-faltantes ul {
     margin: 0;
     padding-left: 1.2em;

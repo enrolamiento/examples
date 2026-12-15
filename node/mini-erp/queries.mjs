@@ -30,6 +30,7 @@ import {
   fueraDeLasCifras,
   masVendidosDe,
   mejoresClientesDe,
+  mejoresProveedoresDe,
   mesDe,
   monedaDe,
   nombreDelMes,
@@ -177,6 +178,20 @@ function hoyLocal() {
   return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
 }
 
+// El giro y la comuna de la empresa: los del documento más nuevo en que aparece (como emisor de una venta
+// o receptor de una compra). El encabezado del ERP los muestra; el respaldo no los trae aparte.
+function giroYComunaDe(ventas, compras, rut) {
+  let elegido = null;
+  for (const [documentos, lado] of [[ventas, 'emisor'], [compras, 'receptor']]) {
+    for (const d of documentos) {
+      const parte = d?.[lado];
+      if (!parte || parte.rut !== rut || (!parte.giro && !parte.comuna)) continue;
+      if (elegido === null || String(d.fecha_emision ?? '') > elegido.fecha) elegido = { fecha: String(d.fecha_emision ?? ''), parte };
+    }
+  }
+  return { giro: elegido?.parte.giro ?? null, comuna: elegido?.parte.comuna ?? null };
+}
+
 // El índice de un juego de datos: los documentos con su contraparte, los mapas por id, RUT y código, las
 // referencias en los dos sentidos y los agregados que no dependen del pedido. Se arma de una vez.
 function armarIndice(leer, { catalogo: modoDelCatalogo, topeDeFichas }) {
@@ -224,7 +239,7 @@ function armarIndice(leer, { catalogo: modoDelCatalogo, topeDeFichas }) {
 
   const indice = {
     hayDatos,
-    empresa: empresaDe ? { rut: empresaDe.rut ?? null, razon_social: empresaDe.razon_social ?? null } : null,
+    empresa: empresaDe ? { rut: empresaDe.rut ?? null, razon_social: empresaDe.razon_social ?? null, ...giroYComunaDe(itemsDe('ventas'), itemsDe('compras'), empresaDe.rut) } : null,
     libros,
     maestros,
     productos: { filas: filasDeProductos, porCodigo: new Map(filasDeProductos.map((p) => [p.codigo, p])) },
@@ -315,6 +330,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
     const compras = i.libros.compras.documentos;
     const periodo = periodoDe([...ventas, ...compras], { anio, hoy: hoyDelPedido });
     const nombresDeClientes = new Map(i.maestros.clientes.filas.map((c) => [c.rut, c.razon_social]));
+    const nombresDeProveedores = new Map(i.maestros.proveedores.filas.map((c) => [c.rut, c.razon_social]));
     const nombresDeProductos = new Map(i.productos.filas.map((p) => [p.codigo, p.nombre]));
     const fuera = fueraDeLasCifras([...ventas, ...compras], periodo);
     return {
@@ -326,6 +342,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null, enlaceDeF
       cifras: cifrasDe({ ventas, compras }, periodo),
       porMes: porMesDe({ ventas, compras }, periodo),
       mejoresClientes: mejoresClientesDe(ventas, periodo, { nombres: nombresDeClientes }),
+      mejoresProveedores: mejoresProveedoresDe(compras, periodo, { nombres: nombresDeProveedores }),
       masVendidos: masVendidosDe(ventas, periodo, { nombres: nombresDeProductos }),
       otrasMonedas: fuera.otrasMonedas,
       fueraDeSuma: fuera.fueraDeSuma,

@@ -79,7 +79,11 @@ test('la ficha de un proveedor agrupa sus líneas por nombre y enlaza sus compra
 test('la ficha de un producto: precios, la línea de precios, sus otros nombres, quién lo compra y sus movimientos', async () => {
   const html = await pagina('/productos/PRD-008');
   assert.equal(textoDe(html, 'h1'), 'Cemento 25 kg');
-  for (const texto of ['PRD-008', 'se vende por SAC', '$5.390', '$5.190 · $5.390', '140 SAC', '$740.600', 'CEMENTO SACO 25KG', 'unió estos nombres']) assert.ok(html.includes(texto), texto);
+  for (const texto of ['PRD-008', 'se vende por SAC', '$5.390', '$5.190 · $5.390', '140 SAC', '$740.600', 'CEMENTO SACO 25KG', 'También aparece como']) assert.ok(html.includes(texto), texto);
+  // Los otros nombres, sin repetir el del producto ni decir de dónde salieron.
+  const otros = /<ul class="ficha-alias">([\s\S]*?)<\/ul>/.exec(html)[1];
+  assert.ok(!otros.includes('<li>Cemento 25 kg</li>'));
+  assert.doesNotMatch(html, /respaldo|unió/);
   // La línea de precios: tres ventas, tres puntos, con su descripción.
   const grafico = /<figure class="ficha-grafico">([\s\S]*?)<\/figure>/.exec(html)[1];
   assert.equal(cuantas(grafico, 'circle'), 3);
@@ -336,7 +340,7 @@ test('el documento: el PDF primero, la línea de tiempo y las referencias en los
   const nota = tiempo.indexOf('href="/ventas/11111111-1_61_51"');
   const vence = tiempo.indexOf('Vencimiento');
   assert.ok(emitida >= 0 && nota > emitida && vence > nota, 'el orden de la línea de tiempo');
-  assert.ok(tiempo.includes('el respaldo no dice si se pagó'));
+  assert.doesNotMatch(tiempo, /respaldo/);
   assert.doesNotMatch(html, /\bpagad[oa]\b|por cobrar|utilidad/i);
   assert.ok(html.includes('Con nota de crédito'));
   assert.ok(html.includes('Se refieren a este'));
@@ -369,7 +373,7 @@ test('una referencia a un folio que no está se nombra sin enlace', async () => 
   });
   const html = await pagina(`/ventas/11111111-1_61_7`, sitio);
   assert.ok(html.includes('Factura N° 99999'));
-  assert.ok(html.includes('no está en el respaldo'));
+  assert.ok(html.includes('(no registrado)'));
   assert.ok(!hrefs(html).some((h) => h.includes('99999')));
 });
 

@@ -78,7 +78,7 @@ const NOTAS_DE_CREDITO = [61, 112];
 // Una referencia como enlace a su documento si está en el respaldo, o como texto si no.
 function documentoReferido(r, rutaDelLibro) {
   const texto = `${tipoCorto(r.tipo)} N° ${r.folio ?? '—'}`;
-  return r.id ? `<a href="${escapar(hrefDeDocumento(rutaDelLibro, r.id))}">${escapar(texto)}</a>` : `${escapar(texto)} <span class="tenue">(no está en el respaldo)</span>`;
+  return r.id ? `<a href="${escapar(hrefDeDocumento(rutaDelLibro, r.id))}">${escapar(texto)}</a>` : `${escapar(texto)} <span class="tenue">(no registrado)</span>`;
 }
 
 // Las referencias en los dos sentidos: a qué documentos se refiere este, y cuáles se refieren a él (una
@@ -131,7 +131,7 @@ function lineaDeTiempo(libro, documento, refiereA, referidoPor, contraparte) {
       detalle: `${fecha(r.fecha)} · ${NOTAS_DE_CREDITO.includes(Number(r.tipo)) ? 'resta de este documento' : 'se refiere a este documento'}`,
     })),
     ...(documento.fecha_vencimiento
-      ? [{ fecha: documento.fecha_vencimiento, titulo: 'Vencimiento', detalle: `${fecha(documento.fecha_vencimiento)} · el respaldo no dice si se pagó` }]
+      ? [{ fecha: documento.fecha_vencimiento, titulo: 'Vencimiento', detalle: fecha(documento.fecha_vencimiento) }]
       : []),
   ];
   const ordenable = (f) => (typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : '9999');
@@ -235,7 +235,7 @@ export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiere
               <h2 class="tarjeta-titulo" id="doc-pdf">PDF</h2>
               ${hayPdf ? `<a class="boton boton-chico pdf-abrir" href="${escapar(base)}/pdf" target="_blank" rel="noopener">Abrir el PDF<span class="solo-lectores"> en otra pestaña</span></a>` : ''}
             </div>
-            ${hayPdf ? `<iframe class="pdf" src="${escapar(`${base}/pdf${VISOR_DE_PDF}`)}" title="${escapar(`PDF de ${nombre}`)}"></iframe>` : '<p class="tenue">El respaldo no trae el PDF de este documento.</p>'}
+            ${hayPdf ? `<iframe class="pdf" src="${escapar(`${base}/pdf${VISOR_DE_PDF}`)}" title="${escapar(`PDF de ${nombre}`)}"></iframe>` : '<p class="tenue">Este documento no tiene PDF.</p>'}
           </section>
           <div class="documento-lado">
           ${lineaDeTiempo(libro, documento, ida, referidoPor, contraparte)}
@@ -265,7 +265,7 @@ export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiere
             <summary>XML del SII <span class="tenue">· para el desarrollador</span></summary>
             <pre class="xml"><code>${escapar(textoDelXml(xml))}</code></pre>
           </details>`
-            : '<p class="tenue">El respaldo no trae el XML de este documento.</p>'}
+            : '<p class="tenue">Este documento no tiene XML.</p>'}
         </section>`,
   });
 }

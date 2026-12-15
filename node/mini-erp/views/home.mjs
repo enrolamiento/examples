@@ -2,23 +2,14 @@
 // con error, y con datos (el tablero de la empresa). Todo sale de queries.resumen() y del estado del aviso:
 // esta vista no lee nada por su cuenta.
 //
-// Las cifras dicen siempre de qué período son y con qué regla se sumaron. Y no afirman lo que el respaldo
-// no sabe: no hay «pagado» ni «por cobrar», los documentos que faltan se nombran, el catálogo ordenado se
-// muestra solo si el catálogo llegó normalizado, y lo que no entra en la suma (otra moneda, guías, tipos
-// desconocidos) se cuenta aparte.
+// El tablero habla de la empresa, como un ERP: sus ventas, compras, IVA, clientes, proveedores y
+// productos, del período elegido (dicho una vez, arriba, con la regla de la suma). De dónde vinieron los
+// datos (el respaldo, lo que no entra en la suma, el catálogo unido) no es del tablero. Y no afirma lo
+// que los documentos no dicen: no hay «pagado» ni «por cobrar».
 
 import { barraProporcional, graficoDeBarras } from './charts.mjs';
 import { cuantos, escapar, monto, numero, pagina } from './layout.mjs';
 import { hrefDeFicha } from './records.mjs';
-
-// Lo que trajo el respaldo, en este orden: cada uno un enlace a su lista.
-const CIFRAS = [
-  { clave: 'productos', ruta: '/productos', rotulo: 'Productos y servicios' },
-  { clave: 'clientes', ruta: '/clientes', rotulo: 'Clientes' },
-  { clave: 'proveedores', ruta: '/proveedores', rotulo: 'Proveedores' },
-  { clave: 'ventas', ruta: '/ventas', rotulo: 'Ventas' },
-  { clave: 'compras', ruta: '/compras', rotulo: 'Compras' },
-];
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const FORMA_DEL_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -226,8 +217,8 @@ function selectorDeAnio(periodo) {
 `;
 }
 
-// Las cuatro cifras del período, cada una con su regla.
-function cifrasDelPeriodo(resumen, periodoCorto) {
+// Las cuatro cifras del período, cada una con su regla. El período se dice una vez, arriba.
+function cifrasDelPeriodo(resumen) {
   const { cifras } = resumen;
   const tarjetas = [
     { titulo: 'Ventas', valor: monto(cifras.ventas), regla: 'Facturas, boletas y notas de débito, menos las notas de crédito.', ver: ['/ventas', 'Ver ventas'] },
@@ -237,7 +228,7 @@ function cifrasDelPeriodo(resumen, periodoCorto) {
       valor: monto(cifras.ivaDebito - cifras.ivaCredito),
       regla: `Débito ${monto(cifras.ivaDebito)} · crédito ${monto(cifras.ivaCredito)}. No considera remanentes de otros períodos.`,
     },
-    { titulo: 'Vendido a crédito', valor: monto(cifras.aCredito), regla: 'Ventas con forma de pago crédito. El respaldo no dice si se pagó.' },
+    { titulo: 'Vendido a crédito', valor: monto(cifras.aCredito), regla: 'Facturas con forma de pago crédito, menos sus notas de crédito.' },
   ];
   return `        <ul class="rejilla-4 inicio-cifras">
           ${tarjetas
@@ -245,33 +236,11 @@ function cifrasDelPeriodo(resumen, periodoCorto) {
               (t) => `<li class="tarjeta inicio-cifra">
             <h2 class="tarjeta-titulo">${escapar(t.titulo)}</h2>
             <p class="cifra">${escapar(t.valor)}</p>
-            <p class="cifra-etiqueta">${escapar(`${periodoCorto}. ${t.regla}`)}</p>${t.ver ? `\n            <a class="inicio-ver" href="${escapar(t.ver[0])}">${escapar(t.ver[1])}</a>` : ''}
+            <p class="cifra-etiqueta">${escapar(t.regla)}</p>${t.ver ? `\n            <a class="inicio-ver" href="${escapar(t.ver[0])}">${escapar(t.ver[1])}</a>` : ''}
           </li>`,
             )
             .join('\n          ')}
         </ul>
-`;
-}
-
-// Lo que no entra en las cifras, dicho al lado de ellas: otras monedas y tipos que no suman.
-function fueraDeLasCifras(resumen) {
-  const lineas = [
-    ...resumen.otrasMonedas.map(
-      (m) =>
-        `${cuantos(m.documentos, 'documento', 'documentos')} en ${m.moneda} (${monto(m.monto, m.moneda)}) no ${m.documentos === 1 ? 'entra' : 'entran'} en las cifras: solo se suman pesos.`,
-    ),
-    ...resumen.fueraDeSuma.map(
-      (t) =>
-        `${cuantos(t.documentos, 'documento', 'documentos')} de tipo ${t.nombre ?? `${t.tipo}, que no se conoce,`} no ${t.documentos === 1 ? 'suma' : 'suman'}: no se cuenta como venta ni como compra.`,
-    ),
-  ];
-  if (lineas.length === 0) return '';
-  return `        <section class="aviso inicio-fuera" aria-labelledby="fuera-titulo">
-          <h2 id="fuera-titulo">Fuera de las cifras</h2>
-          <ul>
-            ${lineas.map((l) => `<li>${escapar(l)}</li>`).join('\n            ')}
-          </ul>
-        </section>
 `;
 }
 
@@ -301,7 +270,7 @@ function faltantes(resumen) {
 }
 
 // Ventas por mes: el gráfico y, para quien no lo ve, los números en una tabla plegada.
-function ventasPorMes(resumen, enElPeriodo) {
+function ventasPorMes(resumen) {
   const barras = resumen.porMes.map((m) => ({ etiqueta: mesCorto(m.mes), titulo: mesLargo(m.mes), valor: m.ventas }));
   const filasHtml = resumen.porMes.map(
     (m) => `<tr><th scope="row">${escapar(mesLargo(m.mes))}</th><td class="num">${escapar(monto(m.ventas))}</td><td class="num">${escapar(monto(m.compras))}</td></tr>`,
@@ -311,7 +280,7 @@ function ventasPorMes(resumen, enElPeriodo) {
             <h2 id="por-mes-titulo">Ventas por mes</h2>
             <a href="/ventas">Ver ventas</a>
           </div>
-          <p class="cifra-etiqueta">${escapar(enElPeriodo)} Los meses sin documentos van en cero.</p>
+          <p class="cifra-etiqueta">Neto de notas de crédito. Un mes sin ventas va en cero.</p>
           ${graficoDeBarras(barras, { descripcion: 'Ventas por mes', formato: (v) => monto(v) })}
           <details class="inicio-datos">
             <summary>Ver los números</summary>
@@ -358,21 +327,6 @@ function primeros({ id, titulo, ver, items, vacia, regla }) {
         </section>`;
 }
 
-// El catálogo ordenado: solo si llegó normalizado. Sin normalizar no hay nada ordenado que mostrar, y
-// decirlo sería falso.
-function catalogo(resumen) {
-  const c = resumen.catalogo;
-  if (!c?.normalizado) return '';
-  return `        <section class="tarjeta inicio-bloque inicio-catalogo" aria-labelledby="catalogo-titulo">
-          <div class="inicio-bloque-cabeza">
-            <h2 id="catalogo-titulo">Catálogo ordenado solo</h2>
-            <a href="/productos">Ver productos</a>
-          </div>
-          <p>Los documentos nombraban los productos de ${escapar(numero(c.productos + c.alias))} formas distintas. Quedaron
-            ${escapar(cuantos(c.productos, 'producto', 'productos'))}, y ${escapar(cuantos(c.reunidos, 'de ellos reúne', 'de ellos reúnen'))} más de un nombre.</p>
-        </section>`;
-}
-
 // «Empezar de nuevo»: un POST a /reiniciar que funciona sin JavaScript. Con ui.js, pide confirmación en un
 // <dialog> con el nombre de la empresa. La ruta sigue exigiendo el Origin del propio ERP.
 function zonaDeReinicio(config, razon) {
@@ -395,21 +349,14 @@ function paginaConDatos(config, resumen, { estado, llego }) {
   const empresa = resumen.empresa ?? {};
   const razon = empresa.razon_social || 'Tu empresa';
   const { periodo } = resumen;
-  const cuentasHtml = CIFRAS.map(
-    (c) => `<li>
-              <a class="cifra" href="${escapar(c.ruta)}">
-                <span class="cifra-numero">${escapar(numero(resumen.conteos[c.clave]))}</span>
-                <span class="cifra-rotulo">${escapar(c.rotulo)}</span>
-              </a>
-            </li>`,
-  ).join('\n            ');
   // Cada uno lleva a su ficha, con la misma dirección que sirve app.mjs (hrefDeFicha). Una clave que no
   // tendría ficha (un código con / o ..) queda sin enlace.
   const clientes = resumen.mejoresClientes.map((c) => ({ nombre: c.razon_social ?? c.rut, monto: c.monto, href: hrefDeFicha('clientes', c.rut) }));
+  const proveedores = (resumen.mejoresProveedores ?? []).map((c) => ({ nombre: c.razon_social ?? c.rut, monto: c.monto, href: hrefDeFicha('proveedores', c.rut) }));
   const productos = resumen.masVendidos.map((p) => ({ nombre: p.nombre ?? p.codigo, monto: p.monto, href: hrefDeFicha('productos', p.codigo) }));
   const conAnio = periodo.anio !== null && periodo.anio !== undefined;
-  // Cada bloque repite de qué período es: se lee suelto, sin mirar el encabezado.
-  const periodoCorto = conAnio ? `Año ${periodo.anio}` : `De ${mesLargo(periodo.desde)} a ${mesLargo(periodo.hasta)}`;
+  // Lo que se sabe de la empresa, como lo diría su ERP: el giro y la comuna.
+  const quien = [empresa.giro, empresa.comuna].filter((x) => typeof x === 'string' && x.trim() !== '').join(' · ');
   return pagina(config, {
     // Cada variante dice cuál es en el título: el cartel y cada año son páginas distintas para el navegador.
     titulo: `${llego ? 'Llegó tu empresa' : 'Inicio'}${conAnio ? `, ${periodo.anio}` : ''}`,
@@ -418,23 +365,17 @@ function paginaConDatos(config, resumen, { estado, llego }) {
     cuerpo: `${avisoDelEstado(estado)}${llego ? cartelDeLlegada(config, resumen, razon) : ''}        <header class="encabezado">
           <p class="sobretitulo">RUT ${escapar(empresa.rut ?? '—')}</p>
           <h1>${escapar(razon)}</h1>
-          <p class="entrada">Datos traídos del respaldo del facturador gratuito del SII.</p>
+          ${quien ? `<p class="entrada">${escapar(quien)}</p>` : ''}
         </header>
 ${selectorDeAnio(periodo)}        <p class="inicio-periodo"><strong>${escapar(textoDelPeriodo(periodo))}</strong> · ${escapar(cuantos(resumen.cifras.documentos, 'documento', 'documentos'))} · ${escapar(REGLA)}</p>
-${faltantes(resumen)}${cifrasDelPeriodo(resumen, periodoCorto)}${fueraDeLasCifras(resumen)}        <div class="rejilla-2">
-${ventasPorMes(resumen, `${periodoCorto}.`)}
-${primeros({ id: 'clientes-titulo', titulo: 'Mejores clientes', ver: ['/clientes', 'Ver clientes'], items: clientes, vacia: 'No hay ventas en pesos en el período.', regla: `${periodoCorto}, por monto vendido, neto de notas de crédito.` })}
+${faltantes(resumen)}${cifrasDelPeriodo(resumen)}        <div class="rejilla-2">
+${ventasPorMes(resumen)}
+${primeros({ id: 'clientes-titulo', titulo: 'Mejores clientes', ver: ['/clientes', 'Ver clientes'], items: clientes, vacia: 'No hay ventas en pesos en el período.', regla: 'Por monto vendido, neto de notas de crédito.' })}
         </div>
         <div class="rejilla-2">
-${primeros({ id: 'productos-titulo', titulo: 'Lo que más vende', ver: ['/productos', 'Ver productos'], items: productos, vacia: 'No hay ventas con código de producto en el período.', regla: `${periodoCorto}, por monto de las líneas de venta con código de producto.` })}
-${catalogo(resumen)}
+${primeros({ id: 'productos-titulo', titulo: 'Lo que más vende', ver: ['/productos', 'Ver productos'], items: productos, vacia: 'No hay ventas con código de producto en el período.', regla: 'Por monto de las líneas de venta con código de producto.' })}
+${primeros({ id: 'proveedores-titulo', titulo: 'Mejores proveedores', ver: ['/proveedores', 'Ver proveedores'], items: proveedores, vacia: 'No hay compras en pesos en el período.', regla: 'Por monto comprado, neto de notas de crédito.' })}
         </div>
-        <section class="inicio-respaldo" aria-labelledby="respaldo-titulo">
-          <h2 id="respaldo-titulo">Lo que trajo el respaldo</h2>
-          <ul class="cifras">
-            ${cuentasHtml}
-          </ul>
-        </section>
 ${zonaDeReinicio(config, razon)}`,
   });
 }

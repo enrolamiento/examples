@@ -159,14 +159,14 @@ test('cada venta y cada compra de la lista lleva a su detalle', async () => {
   assert.ok((await pagina('/compras')).html.includes(`href="/compras/${COMPRA}"`));
 });
 
-test('el inicio con datos muestra la empresa, cuántos hay de cada cosa y lleva a cada lista', async () => {
+test('el inicio con datos muestra la empresa, y el menú cuántos hay de cada cosa y lleva a cada lista', async () => {
   const { respuesta, html } = await pagina('/');
   assert.equal(respuesta.status, 200);
   assert.ok(html.includes('Ferretería El Faro SpA'));
   assert.ok(html.includes(RUT));
   assert.ok(!html.includes('Trae tu empresa desde el facturador gratuito'));
   for (const { ruta, cuantas } of LISTAS) {
-    assert.match(html, new RegExp(`<a [^>]*href="${ruta}"[^>]*>\\s*<span class="cifra-numero">${cuantas}</span>`), ruta);
+    assert.match(html, new RegExp(`<a href="${ruta}"><span>[^<]+</span><span class="menu-cuenta"><span class="solo-lectores">, </span>${cuantas}</span></a>`), ruta);
   }
   assert.match(html, /<form [^>]*method="post"[^>]*action="\/reiniciar"/);
   assert.doesNotMatch(html, SIN_SCRIPTS_NI_ESTILOS_EN_LINEA);

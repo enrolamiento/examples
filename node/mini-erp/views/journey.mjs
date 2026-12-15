@@ -112,7 +112,7 @@ export function paginaNoEncontrada(config) {
     cuerpo: `        <section class="tarjeta no-encontrada">
           <p class="no-encontrada-codigo" aria-hidden="true">404</p>
           <h1>Esta página no existe</h1>
-          <p class="entrada">Puede que el documento ya no esté en el respaldo, o que el enlace esté mal escrito. Prueba buscándolo.</p>
+          <p class="entrada">Puede que el enlace esté mal escrito. Prueba buscándolo.</p>
           <form class="no-encontrada-buscar" role="search" aria-label="Buscar lo que no encontraste" action="/buscar" method="get">
             <label class="solo-lectores" for="buscar-no-encontrada">Buscar</label>
             <svg class="no-encontrada-lupa" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>

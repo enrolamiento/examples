@@ -103,12 +103,26 @@ const enElPeriodo = (periodo) => (d) => {
   return mes !== null && mes >= periodo.desde && mes <= periodo.hasta;
 };
 
+// Si una venta cuenta como vendida a crédito. Una factura o nota de débito, por su forma de pago (2). Una
+// nota de crédito casi nunca trae forma de pago: resta de lo vendido a crédito si corrige una venta a
+// crédito; si no se encuentra la venta que corrige, por su propia forma de pago. Antes una nota de crédito
+// restaba de las ventas y no de lo vendido a crédito, y lo vendido a crédito podía pasar a las ventas.
+function aCreditoDe(ventas) {
+  const porId = new Map(ventas.map((d) => [d.id, d]));
+  return (d) => {
+    if (tipoDe(d.tipo_dte).signo > 0) return d.forma_pago === 2;
+    const corregidas = (Array.isArray(d.referencias) ? d.referencias : []).map((r) => porId.get(idReferido(d, r))).filter(Boolean);
+    return corregidas.length > 0 ? corregidas.some((v) => v.forma_pago === 2) : d.forma_pago === 2;
+  };
+}
+
 // Cifras de un período: ventas y compras netas de notas de crédito, IVA débito y crédito, lo vendido a
-// crédito (forma de pago 2: el respaldo no dice si se pagó) y cuántos documentos hay en el período.
-// Solo suman los documentos que entran en la suma (tabla de tipos, en pesos).
+// crédito (forma de pago 2, neto de las notas de crédito que lo corrigen) y cuántos documentos hay en el
+// período. Solo suman los documentos que entran en la suma (tabla de tipos, en pesos).
 export function cifrasDe({ ventas, compras }, periodo) {
   const cifras = { ventas: 0, compras: 0, ivaDebito: 0, ivaCredito: 0, aCredito: 0, documentos: 0 };
   const dentro = enElPeriodo(periodo);
+  const esACredito = aCreditoDe(ventas);
   for (const [lista, total, iva] of [[ventas, 'ventas', 'ivaDebito'], [compras, 'compras', 'ivaCredito']]) {
     for (const d of lista) {
       if (!dentro(d)) continue;
@@ -117,7 +131,7 @@ export function cifrasDe({ ventas, compras }, periodo) {
       const signo = tipoDe(d.tipo_dte).signo;
       cifras[total] += signo * totalDe(d);
       cifras[iva] += signo * ivaDe(d);
-      if (total === 'ventas' && d.forma_pago === 2) cifras.aCredito += signo * totalDe(d);
+      if (total === 'ventas' && esACredito(d)) cifras.aCredito += signo * totalDe(d);
     }
   }
   return cifras;
@@ -168,8 +182,17 @@ const porMontoYClave = (clave) => (a, b) => b.monto - a.monto || String(a[clave]
 
 // Los mejores clientes del período: los que más compraron (neto de notas de crédito, en pesos).
 // nombres: rut → razón social de clientes.json, que manda sobre la del documento.
-export function mejoresClientesDe(ventas, periodo, { tope = 5, nombres = new Map() } = {}) {
-  const suyos = porContraparte(ventas.filter(enElPeriodo(periodo)).filter(entraEnLaSuma), 'receptor');
+export function mejoresClientesDe(ventas, periodo, opciones) {
+  return mejoresDe(ventas, 'receptor', periodo, opciones);
+}
+
+// Los mejores proveedores del período: a los que más se les compró (neto de notas de crédito, en pesos).
+export function mejoresProveedoresDe(compras, periodo, opciones) {
+  return mejoresDe(compras, 'emisor', periodo, opciones);
+}
+
+function mejoresDe(documentos, lado, periodo, { tope = 5, nombres = new Map() } = {}) {
+  const suyos = porContraparte(documentos.filter(enElPeriodo(periodo)).filter(entraEnLaSuma), lado);
   return [...suyos.values()]
     .filter((c) => c.monto > 0)
     .sort(porMontoYClave('rut'))

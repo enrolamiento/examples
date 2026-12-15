@@ -57,10 +57,36 @@ test('con el respaldo de ejemplo: las cifras que conoce la empresa', () => {
   assert.equal(cifras.ivaDebito, 336_899);
   assert.equal(cifras.ivaCredito, 573_344);
   assert.equal(cifras.documentos, 30);
-  // Vendido a crédito: las ventas con forma de pago 2, netas de sus notas de crédito.
-  const aMano = ejemplo.ventas.filter((d) => d.forma_pago === 2).reduce((s, d) => s + (NOTAS_DE_CREDITO.includes(d.tipo_dte) ? -1 : 1) * d.totales.total, 0);
+  // Vendido a crédito: las facturas con forma de pago 2, menos las notas de crédito que corrigen una de
+  // ellas. Las notas del ejemplo dicen forma de pago 1 (contado): manda la factura que corrigen, no la nota.
+  const creditoPorFolio = new Map(ejemplo.ventas.filter((d) => !NOTAS_DE_CREDITO.includes(d.tipo_dte)).map((d) => [`${d.tipo_dte}/${d.folio}`, d.forma_pago === 2]));
+  const notas = ejemplo.ventas.filter((d) => NOTAS_DE_CREDITO.includes(d.tipo_dte));
+  assert.ok(notas.length > 0 && notas.every((n) => n.forma_pago !== 2), 'el ejemplo tiene notas de crédito que no dicen crédito');
+  const aMano =
+    ejemplo.ventas.filter((d) => !NOTAS_DE_CREDITO.includes(d.tipo_dte) && d.forma_pago === 2).reduce((s, d) => s + d.totales.total, 0) -
+    notas.filter((n) => n.referencias.some((r) => creditoPorFolio.get(`${Number(r.tipo_doc)}/${Number(r.folio)}`))).reduce((s, n) => s + n.totales.total, 0);
   assert.equal(cifras.aCredito, aMano);
-  assert.equal(cifras.aCredito, 1_757_029);
+  assert.equal(cifras.aCredito, 1_695_268);
+  // Lo vendido a crédito nunca pasa de las ventas.
+  assert.ok(cifras.aCredito <= cifras.ventas);
+});
+
+test('lo vendido a crédito resta la nota de crédito que corrige una venta a crédito, aunque la nota no traiga forma de pago', () => {
+  const emisor = { rut: '11111111-1' };
+  const doc = (tipo, folio, total, extra = {}) => ({ id: `11111111-1_${tipo}_${folio}`, tipo_dte: tipo, folio, fecha_emision: '2026-05-10', emisor, receptor: { rut: '22222222-2' }, totales: { total, iva: 0 }, ...extra });
+  const ventas = [
+    doc(33, 1, 1000, { forma_pago: 2 }),
+    doc(33, 2, 500, { forma_pago: 1 }),
+    // Corrige la factura a crédito, sin forma de pago, como las del facturador gratuito: resta.
+    doc(61, 7, 300, { referencias: [{ tipo_doc: '33', folio: '1' }] }),
+    // Corrige la de contado: no resta de lo vendido a crédito.
+    doc(61, 8, 100, { referencias: [{ tipo_doc: 33, folio: 2 }] }),
+    // No se encuentra lo que corrige: manda su propia forma de pago.
+    doc(61, 9, 50, { forma_pago: 2, referencias: [{ tipo_doc: 33, folio: 999 }] }),
+  ];
+  const cifras = cifrasDe({ ventas, compras: [] }, { desde: '2026-01', hasta: '2026-12', anio: 2026 });
+  assert.equal(cifras.ventas, 1000 + 500 - 300 - 100 - 50);
+  assert.equal(cifras.aCredito, 1000 - 300 - 50);
 });
 
 test('con el respaldo de ejemplo: los seis meses con documentos, dentro de doce', () => {
