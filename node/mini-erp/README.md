@@ -358,7 +358,7 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 | `/ventas.csv` y las demás listas con `.csv` | La lista entera, con los mismos filtros y el mismo orden, para abrir en Excel |
 | `/clientes/<RUT>`, `/proveedores/<RUT>` | La ficha: el total, desde cuándo y la última venta o compra, la actividad por mes, el contacto, sus documentos y sus productos |
 | `/productos/<código>` | La ficha: el precio en cada venta, los otros nombres con que aparece en los documentos, quién lo compra y sus movimientos |
-| `/ventas/<id>`, `/compras/<id>` | El documento: el PDF, la línea de tiempo, las referencias en los dos sentidos, su contraparte y sus productos enlazados, el detalle, los totales y el XML plegado. En una compra, a cuánto la empresa compra cada producto y a cuánto lo vende |
+| `/ventas/<id>`, `/compras/<id>` | El documento: el PDF (con la página al ancho, sin las miniaturas del visor, y «Abrir el PDF» aparte; en un teléfono, solo el botón), la línea de tiempo, las referencias en los dos sentidos, su contraparte y sus productos enlazados, el detalle, los totales y el XML plegado. En una compra, a cuánto la empresa compra cada producto y a cuánto lo vende |
 | `/buscar?q=…` | Lo que calza con la consulta, por grupo: clientes, proveedores, productos, ventas y compras. Busca por nombre, RUT con o sin puntos, folio o código, sin importar tildes ni mayúsculas |
 | `/recorrido` | Traer empresa: el widget, el avance de la copia, «Esperando el aviso» y «Simular el aviso» |
 

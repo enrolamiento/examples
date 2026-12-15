@@ -193,7 +193,9 @@ test('el detalle de una venta trae tipo, folio, partes, líneas, total, el PDF i
     assert.ok(html.includes(texto), texto);
   }
   assert.equal(filas(html), 2);
-  assert.match(html, new RegExp(`<iframe [^>]*src="/ventas/${VENTA}/pdf"`));
+  // El visor abre sin miniaturas y con la página al ancho; el PDF también se abre aparte (en un teléfono, es la única forma).
+  assert.match(html, new RegExp(`<iframe [^>]*src="/ventas/${VENTA}/pdf#navpanes=0&amp;pagemode=none&amp;view=FitH&amp;zoom=page-width"`));
+  assert.match(html, new RegExp(`<a [^>]*href="/ventas/${VENTA}/pdf" target="_blank" rel="noopener">Abrir el PDF<span class="solo-lectores"> en otra pestaña`));
   assert.match(html, new RegExp(`<a [^>]*href="/ventas/${VENTA}/pdf"[^>]*download`));
   assert.match(html, new RegExp(`<a [^>]*href="/ventas/${VENTA}/xml"[^>]*download`));
   // El XML, como texto: escapado, nunca como marcado.
@@ -217,7 +219,7 @@ test('el detalle de una compra muestra al proveedor y su PDF', async () => {
   assert.equal(respuesta.status, 200);
   assert.ok(html.includes('Distribuidora Ferretera Los Andes Ltda.'));
   assert.ok(html.includes('$375.564'));
-  assert.match(html, new RegExp(`<iframe [^>]*src="/compras/${COMPRA}/pdf"`));
+  assert.match(html, new RegExp(`<iframe [^>]*src="/compras/${COMPRA}/pdf#navpanes=0&amp;`));
   assert.match(html, /<a href="\/compras" aria-current="page"/);
 });
 
