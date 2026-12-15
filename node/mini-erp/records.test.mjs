@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { crearConsultas } from './queries.mjs';
-import { CLIENTES, CRUDOS, HOSTILES, armarRespaldo, descripcionAlAzar, linea } from './testing/backups.mjs';
+import { strFromU8, strToU8, zipSync } from 'fflate';
+import { CLIENTES, CRUDOS, HOSTILES, archivosDelRespaldo, armarRespaldo, descripcionAlAzar, linea } from './testing/backups.mjs';
 import { cuantas, enLinea, etiquetas, levantarSitio, textoDe } from './testing/site.mjs';
 import { barrasPorMes, claveDeFicha, hrefDeFicha, lineaDePrecios, rutConPuntos } from './views/records.mjs';
 
@@ -95,6 +96,29 @@ test('con el catálogo sin normalizar, la ficha no dice que unió nombres', asyn
   const sitio = await sitioCon({ zip: armarRespaldo({ catalogo: 'sin_normalizar', ventas: [{ folio: 1, contraparte: CLIENTES[0], lineas: [linea('Cemento 25 kg', 2, 5290)] }] }) });
   const html = await pagina('/productos/PRD-0001', sitio);
   assert.ok(!html.includes('unió estos nombres'));
+});
+
+test('la ficha de un producto vendido en pesos y en dólares dice cada precio en su moneda', async () => {
+  // El generador anota en productos.json las monedas ordenadas (['CAD', 'CLP'] si se vendió en las dos):
+  // la primera no es la de cada venta. Un movimiento en dólares no se lee en pesos, y la línea de precios
+  // (solo ventas en pesos) no se lee en la otra moneda.
+  const archivos = archivosDelRespaldo({ ventas: [
+    { folio: 1, fecha: '2026-05-02', contraparte: CLIENTES[0], lineas: [linea('Martillo', 2, 9490, { codigo: 'MAR-1' })] },
+    { tipo: 110, folio: 2, fecha: '2026-05-03', moneda: 'USD', contraparte: CLIENTES[1], lineas: [linea('Martillo', 100, 12.5, { codigo: 'MAR-1' })] },
+  ] });
+  const ruta = Object.keys(archivos).find((nombre) => nombre.endsWith('/productos.json'));
+  const productos = JSON.parse(strFromU8(archivos[ruta]));
+  productos.items[0].monedas = ['CAD', 'CLP'];
+  archivos[ruta] = strToU8(JSON.stringify(productos));
+  const sitio = await sitioCon({ zip: Buffer.from(zipSync(archivos)) });
+  const html = await pagina('/productos/MAR-1', sitio);
+  const movimientos = /id="ficha-movimientos"[\s\S]*?<\/tbody>/.exec(html)[0];
+  assert.match(movimientos, /<td class="num">USD 12,5<\/td>/, 'el precio de la venta en dólares, en dólares');
+  assert.match(movimientos, /<td class="num">\$9\.490<\/td>/, 'el precio de la venta en pesos, en pesos');
+  assert.doesNotMatch(movimientos, /\$12,5/);
+  const precios = /id="ficha-precios"[\s\S]*?<\/section>/.exec(html)[0];
+  assert.match(precios, /\$9\.490/);
+  assert.doesNotMatch(precios, /CAD|USD/, 'la línea de precios es solo de ventas en pesos');
 });
 
 test('la ficha cuenta los documentos que no entran en el total, no su monto', async () => {

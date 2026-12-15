@@ -298,7 +298,7 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
                   <td><a class="estirar" href="${escapar(`/${m.libro}/${m.id}`)}">${escapar(nombreCorto(m))}</a><span class="secundario">${escapar(fecha(m.fecha_emision))}</span>${m.enSuma ? '' : '<span class="secundario">No entra en el total</span>'}</td>
                   <td>${m.contraparte?.rut ? enlaceAFicha('clientes', m.contraparte.rut, m.contraparte.razon_social ?? m.contraparte.rut) : escapar(m.contraparte?.razon_social ?? '—')}</td>
                   <td class="num">${escapar(numero(m.signo * m.cantidad))}</td>
-                  <td class="num">${escapar(monto(m.precio, moneda))}</td>
+                  <td class="num">${escapar(monto(m.precio, m.moneda ?? moneda))}</td>
                 </tr>`,
   );
   const filasClientes = (ficha.clientes ?? []).map(
@@ -332,9 +332,9 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
           <section class="tarjeta seccion" aria-labelledby="ficha-precios">
             <h2 class="tarjeta-titulo" id="ficha-precios">Precio en cada venta</h2>
             ${precios.length
-              ? `${lineaDePrecios(precios, { titulo: `Precio de ${nombre} en cada venta`, id: 'grafico-precios', moneda })}
+              ? `${lineaDePrecios(precios, { titulo: `Precio de ${nombre} en cada venta`, id: 'grafico-precios', moneda: 'CLP' })}
             <ol class="ficha-precios">
-              ${precios.map((x) => `<li><a href="${escapar(`/ventas/${x.documento}`)}">${escapar(`${fecha(x.fecha)} · folio ${x.folio ?? '—'}`)}</a> <span class="mono">${escapar(monto(x.precio, moneda))}</span></li>`).join('\n              ')}
+              ${precios.map((x) => `<li><a href="${escapar(`/ventas/${x.documento}`)}">${escapar(`${fecha(x.fecha)} · folio ${x.folio ?? '—'}`)}</a> <span class="mono">${escapar(monto(x.precio))}</span></li>`).join('\n              ')}
             </ol>`
               : '<p class="tenue">No hay ventas en pesos con su precio.</p>'}
           </section>

@@ -448,7 +448,8 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
         const enSuma = suma && monedaDe(d) === 'CLP';
         const cantidad = Number.isFinite(linea.cantidad) ? linea.cantidad : 0;
         const monto = Number.isFinite(linea.monto) ? linea.monto : 0;
-        movimientos.push({ libro: 'ventas', id: d.id, tipo_dte: d.tipo_dte, tipo_dte_nombre: d.tipo_dte_nombre ?? null, folio: d.folio, fecha_emision: d.fecha_emision, contraparte: d.contraparte, linea: linea.linea, cantidad, precio: linea.precio_unitario ?? null, monto, signo, enSuma });
+        movimientos.push({ libro: 'ventas', id: d.id, tipo_dte: d.tipo_dte, tipo_dte_nombre: d.tipo_dte_nombre ?? null, folio: d.folio, fecha_emision: d.fecha_emision, contraparte: d.contraparte, linea: linea.linea, cantidad, precio: linea.precio_unitario ?? null, moneda: monedaDe(d), monto, signo, enSuma });
+        // Solo en pesos: la línea de precios no mezcla monedas.
         if (enSuma && signo > 0 && Number.isFinite(linea.precio_unitario)) precios.push({ fecha: d.fecha_emision, precio: linea.precio_unitario, documento: d.id, tipo: d.tipo_dte, folio: d.folio });
         if (enSuma && d.contraparte.rut !== null) {
           if (!clientes.has(d.contraparte.rut)) clientes.set(d.contraparte.rut, { rut: d.contraparte.rut, razon_social: d.contraparte.razon_social, cantidad: 0, monto: 0 });
