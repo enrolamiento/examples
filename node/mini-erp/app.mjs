@@ -27,6 +27,7 @@ import {
 const PUBLICOS = {
   '/public/app.css': ['./public/app.css', 'text/css; charset=utf-8'],
   '/public/journey.js': ['./public/journey.js', 'text/javascript; charset=utf-8'],
+  '/public/ui.js': ['./public/ui.js', 'text/javascript; charset=utf-8'],
 };
 
 // Lo propio, más el script y el iframe del widget. 'self' en frame-src es para el PDF de los

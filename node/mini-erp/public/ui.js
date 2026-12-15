@@ -1,0 +1,410 @@
+// Lo que el navegador le suma a las páginas del Mini ERP: el buscador ⌘K, las cifras que cuentan hasta
+// su valor, los botones de copiar y la confirmación antes de borrar. Es mejora progresiva: sin este
+// script todo funciona igual (el buscador es un formulario que lleva a /buscar, las cifras ya están
+// escritas en el HTML, el formulario de borrar envía). Si al navegador le falta algo (fetch, <dialog>,
+// el portapapeles), la mejora que lo necesita no se aplica, y las demás sí.
+//
+// Es un script clásico con defer, envuelto en una función: así no deja nombres globales que choquen
+// con los de journey.js, que comparte la página. Nunca arma HTML con texto: todo dato entra como nodo
+// de texto, aunque el servidor ya lo haya escapado.
+
+(function () {
+  'use strict';
+
+  if (typeof document !== 'object' || !document || !document.body) return;
+
+  const ESPERA_AL_TECLEAR = 120;
+  const DURACION_DEL_CONTEO = 600;
+  const DURACION_DEL_COPIADO = 1500;
+
+  function crear(etiqueta, atributos, texto) {
+    const elemento = document.createElement(etiqueta);
+    for (const [nombre, valor] of Object.entries(atributos ?? {})) elemento.setAttribute(nombre, valor);
+    if (texto !== undefined) elemento.textContent = texto;
+    return elemento;
+  }
+
+  const sePuedeUsarDialogo = (dialogo) => typeof dialogo?.showModal === 'function' && typeof dialogo.close === 'function';
+
+  // Dónde estaba el foco, para devolverlo al cerrar un diálogo.
+  const devolverFoco = (elemento) => {
+    if (elemento && typeof elemento.focus === 'function') elemento.focus();
+  };
+
+  // Una región aria-live para lo que pasa sin cambiar de página (copiar). La página trae una con
+  // data-anuncio; si no, se crea.
+  function anunciar(texto) {
+    let region = document.querySelector('[data-anuncio]');
+    if (!region) {
+      region = crear('p', { class: 'solo-lectores', 'aria-live': 'polite', 'data-anuncio': '' });
+      document.body.append(region);
+    }
+    region.textContent = texto;
+  }
+
+  // Un texto con el tramo [inicio, fin) dentro de un <mark>, como nodos de texto. Un tramo que no
+  // calza con el texto se ignora: se muestra el texto entero, sin marca.
+  function conMarca(padre, valor, tramo) {
+    const texto = valor === null || valor === undefined ? '' : String(valor);
+    const valido =
+      Array.isArray(tramo) && tramo.length === 2 && Number.isInteger(tramo[0]) && Number.isInteger(tramo[1]) && tramo[0] >= 0 && tramo[0] < tramo[1] && tramo[1] <= texto.length;
+    if (!valido) {
+      padre.append(document.createTextNode(texto));
+      return;
+    }
+    const marca = document.createElement('mark');
+    marca.textContent = texto.slice(tramo[0], tramo[1]);
+    padre.append(document.createTextNode(texto.slice(0, tramo[0])), marca, document.createTextNode(texto.slice(tramo[1])));
+  }
+
+  // Solo enlaces del propio ERP: una ruta que empieza con una barra, y no con dos.
+  const rutaPropia = (href) => (typeof href === 'string' && href.startsWith('/') && !href.startsWith('//') ? href : null);
+
+  // Mientras se escribe en un campo, «/» es una barra, no el atajo del buscador.
+  const escribiendo = (elemento) => Boolean(elemento) && (elemento.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(String(elemento.tagName ?? '').toUpperCase()));
+
+  // ---- El buscador (M8): el formulario del encabezado, mejorado a un <dialog> con resultados al teclear.
+  function iniciarBuscador() {
+    const formulario = document.querySelector('[data-buscador]');
+    if (!formulario || typeof fetch !== 'function') return;
+    const dialogo = document.createElement('dialog');
+    if (!sePuedeUsarDialogo(dialogo)) return;
+
+    const accion = formulario.getAttribute('action') || '/buscar';
+    const campoDelEncabezado = formulario.querySelector('input[name="q"]');
+
+    dialogo.className = 'buscador-dialogo';
+    dialogo.setAttribute('aria-label', 'Buscar');
+    // Un formulario de verdad: Enter sin un resultado elegido lleva a la página de resultados.
+    const formularioDelDialogo = crear('form', { role: 'search', action: accion, method: 'get', class: 'buscador-dialogo-campo' });
+    const campo = crear('input', {
+      id: 'buscador-dialogo-q',
+      name: 'q',
+      type: 'search',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      placeholder: 'Nombre, RUT con o sin puntos, folio o producto',
+      role: 'combobox',
+      'aria-expanded': 'false',
+      'aria-autocomplete': 'list',
+      'aria-controls': 'buscador-dialogo-lista',
+    });
+    const cerrar = crear('button', { type: 'button', class: 'buscador-dialogo-cerrar', 'aria-label': 'Cerrar el buscador' }, 'Esc');
+    formularioDelDialogo.append(crear('label', { for: 'buscador-dialogo-q', class: 'solo-lectores' }, 'Buscar clientes, proveedores, productos o documentos'), campo, cerrar);
+    const lista = crear('div', { id: 'buscador-dialogo-lista', role: 'listbox', 'aria-label': 'Resultados', class: 'buscador-dialogo-lista' });
+    const estado = crear('p', { role: 'status', class: 'buscador-dialogo-estado' });
+    dialogo.append(formularioDelDialogo, lista, estado);
+    document.body.append(dialogo);
+
+    let opciones = [];
+    let activa = -1;
+    let espera = null;
+    // Cada pedido lleva un número; solo pinta el último. Una respuesta lenta de «ro» no pisa la de «rob».
+    let pedido = 0;
+    let controlador = null;
+    let pendiente = false;
+    let anterior = null;
+
+    function olvidarPedidos() {
+      clearTimeout(espera);
+      espera = null;
+      pedido += 1;
+      if (controlador) controlador.abort();
+      controlador = null;
+      pendiente = false;
+      return pedido;
+    }
+
+    function activar(indice) {
+      if (opciones[activa]) opciones[activa].setAttribute('aria-selected', 'false');
+      activa = indice;
+      const opcion = opciones[activa];
+      if (!opcion) {
+        campo.removeAttribute('aria-activedescendant');
+        return;
+      }
+      opcion.setAttribute('aria-selected', 'true');
+      campo.setAttribute('aria-activedescendant', opcion.id);
+      if (typeof opcion.scrollIntoView === 'function') opcion.scrollIntoView({ block: 'nearest' });
+    }
+
+    function limpiar(texto) {
+      lista.replaceChildren();
+      opciones = [];
+      activar(-1);
+      campo.setAttribute('aria-expanded', 'false');
+      estado.textContent = texto;
+    }
+
+    function opcionDe(resultado) {
+      const href = rutaPropia(resultado?.href);
+      if (!href) return null;
+      const opcion = crear('a', { id: `buscador-opcion-${opciones.length}`, href, role: 'option', 'aria-selected': 'false', tabindex: '-1', class: 'buscador-opcion' });
+      const texto = crear('span', { class: 'buscador-opcion-texto' });
+      conMarca(texto, resultado.texto, resultado.coincidencia);
+      const detalle = crear('span', { class: 'buscador-opcion-detalle' });
+      conMarca(detalle, resultado.detalle, resultado.coincidenciaDetalle);
+      opcion.append(texto, detalle);
+      opciones.push(opcion);
+      return opcion;
+    }
+
+    function pintar(datos, q) {
+      limpiar('');
+      const grupos = Array.isArray(datos?.grupos) ? datos.grupos : [];
+      grupos.forEach((grupo, i) => {
+        const caja = crear('div', { role: 'group', 'aria-labelledby': `buscador-grupo-${i}`, class: 'buscador-grupo' });
+        caja.append(crear('p', { id: `buscador-grupo-${i}`, class: 'buscador-grupo-titulo' }, String(grupo?.titulo ?? '')));
+        let alguna = false;
+        for (const resultado of Array.isArray(grupo?.resultados) ? grupo.resultados : []) {
+          const opcion = opcionDe(resultado);
+          if (opcion) {
+            caja.append(opcion);
+            alguna = true;
+          }
+        }
+        if (alguna) lista.append(caja);
+      });
+      if (opciones.length === 0) {
+        estado.textContent = `Nada con «${q}». Busca por nombre, RUT con o sin puntos, folio o producto.`;
+        return;
+      }
+      // Al final, la página con todo: el diálogo muestra pocos por grupo.
+      const todos = crear('a', { id: `buscador-opcion-${opciones.length}`, href: `${accion}?q=${encodeURIComponent(q)}`, role: 'option', 'aria-selected': 'false', tabindex: '-1', class: 'buscador-opcion buscador-opcion-todos' }, `Ver todos los resultados de «${q}»`);
+      opciones.push(todos);
+      lista.append(todos);
+      campo.setAttribute('aria-expanded', 'true');
+      const total = Number.isInteger(datos?.total) ? datos.total : opciones.length - 1;
+      estado.textContent = `${total === 1 ? '1 resultado' : `${total} resultados`}. Flechas para elegir y Enter para abrir.`;
+      activar(0);
+    }
+
+    function buscarAhora(q) {
+      const numero = olvidarPedidos();
+      pendiente = true;
+      estado.textContent = 'Buscando…';
+      const ajustes = { headers: { accept: 'application/json' } };
+      if (typeof AbortController === 'function') {
+        controlador = new AbortController();
+        ajustes.signal = controlador.signal;
+      }
+      Promise.resolve()
+        .then(() => fetch(`${accion}?q=${encodeURIComponent(q)}&formato=json`, ajustes))
+        .then((respuesta) => (respuesta?.ok ? respuesta.json() : Promise.reject(new Error('El buscador no respondió.'))))
+        .then(
+          (datos) => {
+            if (numero !== pedido) return;
+            pendiente = false;
+            pintar(datos, q);
+          },
+          () => {
+            if (numero !== pedido) return;
+            pendiente = false;
+            limpiar('No se pudo buscar. Presiona Enter para ver los resultados en una página.');
+          },
+        );
+    }
+
+    function abrir() {
+      if (dialogo.open) {
+        campo.focus();
+        return;
+      }
+      anterior = document.activeElement;
+      const escrito = campoDelEncabezado?.value ?? '';
+      if (escrito.trim()) campo.value = escrito;
+      dialogo.showModal();
+      campo.focus();
+      if (campo.value.trim()) buscarAhora(campo.value.trim());
+      else limpiar('Escribe un nombre, un RUT, un folio o un producto.');
+    }
+
+    function ir(href) {
+      if (typeof location === 'object' && location && typeof location.assign === 'function') location.assign(href);
+    }
+
+    document.addEventListener('keydown', (evento) => {
+      if (evento.defaultPrevented || evento.isComposing) return;
+      const tecla = String(evento.key ?? '');
+      if (tecla.toLowerCase() === 'k' && (evento.metaKey || evento.ctrlKey) && !evento.altKey && !evento.shiftKey) {
+        evento.preventDefault();
+        abrir();
+      } else if (tecla === '/' && !evento.metaKey && !evento.ctrlKey && !evento.altKey && !dialogo.open && !escribiendo(evento.target)) {
+        evento.preventDefault();
+        abrir();
+      }
+    });
+
+    // Un clic en el campo del encabezado abre el diálogo; con el teclado, el campo sigue siendo un campo.
+    if (campoDelEncabezado) campoDelEncabezado.addEventListener('click', abrir);
+
+    campo.addEventListener('input', () => {
+      const q = campo.value.trim();
+      olvidarPedidos();
+      if (!q) {
+        limpiar('Escribe un nombre, un RUT, un folio o un producto.');
+        return;
+      }
+      pendiente = true;
+      espera = setTimeout(() => buscarAhora(q), ESPERA_AL_TECLEAR);
+    });
+
+    campo.addEventListener('keydown', (evento) => {
+      if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+        if (opciones.length === 0) return;
+        evento.preventDefault();
+        const paso = evento.key === 'ArrowDown' ? 1 : -1;
+        activar((activa + paso + opciones.length) % opciones.length);
+      } else if (evento.key === 'Enter' && !pendiente && opciones[activa]) {
+        // Con una búsqueda en camino, los resultados de la pantalla son de otra consulta: Enter
+        // envía el formulario y lleva a la página de resultados de lo escrito.
+        evento.preventDefault();
+        ir(opciones[activa].getAttribute('href'));
+      }
+    });
+
+    cerrar.addEventListener('click', () => dialogo.close());
+    // Un clic en el fondo (fuera de la caja) cierra; Esc lo cierra el propio <dialog>.
+    dialogo.addEventListener('click', (evento) => {
+      if (evento.target === dialogo) dialogo.close();
+    });
+    dialogo.addEventListener('close', () => {
+      olvidarPedidos();
+      devolverFoco(anterior);
+      anterior = null;
+    });
+  }
+
+  // ---- Las cifras que cuentan (M4). El valor real está en un .solo-lectores; el que cuenta es un
+  // gemelo aria-hidden con data-contar. Cuenta una vez, y no cuenta con movimiento reducido.
+  const conMiles = (numero) => String(numero).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  function iniciarContadores() {
+    if (typeof document.querySelectorAll !== 'function') return;
+    const elementos = [...document.querySelectorAll('[data-contar]')];
+    if (elementos.length === 0 || typeof requestAnimationFrame !== 'function' || typeof matchMedia !== 'function') return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    for (const elemento of elementos) {
+      if (elemento.dataset.contado) continue;
+      elemento.dataset.contado = 'si';
+      const final = Number(elemento.dataset.contar);
+      const escrito = String(elemento.textContent ?? '');
+      // El número se toma del texto ya escrito: lo de antes y lo de después (el $, el signo, la
+      // unidad) se dejan como están, y se cuenta solo la magnitud.
+      const primero = escrito.search(/\d/);
+      let ultimo = -1;
+      for (let i = escrito.length - 1; i >= 0; i -= 1) {
+        if (escrito[i] >= '0' && escrito[i] <= '9') {
+          ultimo = i;
+          break;
+        }
+      }
+      if (!Number.isSafeInteger(final) || primero < 0) continue;
+      const antes = escrito.slice(0, primero);
+      const despues = escrito.slice(ultimo + 1);
+      const magnitud = Math.abs(final);
+      let inicio = null;
+      const cuadro = (ahora) => {
+        if (inicio === null) inicio = ahora;
+        const avance = Math.min(1, (ahora - inicio) / DURACION_DEL_CONTEO);
+        if (avance >= 1) {
+          elemento.textContent = escrito;
+          return;
+        }
+        // Rápido al principio y lento al llegar, como las transiciones del CSS.
+        elemento.textContent = `${antes}${conMiles(Math.round(magnitud * (1 - (1 - avance) ** 3)))}${despues}`;
+        requestAnimationFrame(cuadro);
+      };
+      elemento.textContent = `${antes}0${despues}`;
+      requestAnimationFrame(cuadro);
+    }
+  }
+
+  // ---- Copiar (M6). Los botones vienen ocultos del servidor (sin JS no hacen nada) y se muestran si
+  // hay portapapeles. Al copiar dicen «Copiado» un momento y lo anuncian.
+  function iniciarCopiar() {
+    if (typeof document.querySelectorAll !== 'function') return;
+    const botones = [...document.querySelectorAll('[data-copiar]')];
+    const portapapeles = typeof navigator === 'object' && navigator ? navigator.clipboard : null;
+    if (botones.length === 0 || typeof portapapeles?.writeText !== 'function') return;
+
+    for (const boton of botones) {
+      const rotulo = boton.textContent;
+      let vuelta = null;
+      boton.hidden = false;
+      boton.addEventListener('click', () => {
+        const texto = boton.dataset.copiar ?? '';
+        Promise.resolve()
+          .then(() => portapapeles.writeText(texto))
+          .then(
+            () => {
+              boton.textContent = 'Copiado';
+              boton.classList.add('copiado');
+              anunciar(`Copiado: ${texto}`);
+              clearTimeout(vuelta);
+              vuelta = setTimeout(() => {
+                boton.textContent = rotulo;
+                boton.classList.remove('copiado');
+              }, DURACION_DEL_COPIADO);
+            },
+            () => anunciar('No se pudo copiar. Selecciónalo y cópialo a mano.'),
+          );
+      });
+    }
+  }
+
+  // ---- Confirmar antes de enviar (M12): form[data-confirmar="¿…?"] pregunta en un <dialog>. Sin
+  // <dialog>, o sin este script, el formulario envía como siempre.
+  function iniciarConfirmar() {
+    if (typeof document.querySelectorAll !== 'function') return;
+    for (const formulario of document.querySelectorAll('form[data-confirmar]')) {
+      let dialogo = null;
+      let anterior = null;
+      let confirmado = false;
+
+      const armar = () => {
+        const nuevo = document.createElement('dialog');
+        if (!sePuedeUsarDialogo(nuevo)) return null;
+        nuevo.className = 'confirmacion';
+        nuevo.setAttribute('role', 'alertdialog');
+        nuevo.setAttribute('aria-label', 'Confirmar');
+        const pregunta = crear('p', { class: 'confirmacion-texto' }, formulario.dataset.confirmar ?? '');
+        const enviar = [...formulario.querySelectorAll('button')].find((b) => !['button', 'reset'].includes(b.getAttribute('type')));
+        const rotulo = formulario.dataset.confirmarBoton || enviar?.textContent?.trim() || 'Confirmar';
+        const cancelar = crear('button', { type: 'button', class: 'boton', autofocus: '' }, 'Cancelar');
+        const aceptar = crear('button', { type: 'button', class: 'boton boton-peligro' }, rotulo);
+        const acciones = crear('div', { class: 'confirmacion-acciones' });
+        acciones.append(cancelar, aceptar);
+        nuevo.append(pregunta, acciones);
+        cancelar.addEventListener('click', () => nuevo.close());
+        aceptar.addEventListener('click', () => {
+          confirmado = true;
+          nuevo.close();
+          if (typeof formulario.requestSubmit === 'function') formulario.requestSubmit();
+          else formulario.submit();
+          confirmado = false;
+        });
+        nuevo.addEventListener('close', () => {
+          if (!confirmado) devolverFoco(anterior);
+        });
+        document.body.append(nuevo);
+        return nuevo;
+      };
+
+      formulario.addEventListener('submit', (evento) => {
+        if (confirmado) return;
+        dialogo ??= armar();
+        if (!dialogo) return;
+        evento.preventDefault();
+        anterior = evento.submitter ?? document.activeElement;
+        dialogo.showModal();
+      });
+    }
+  }
+
+  iniciarBuscador();
+  iniciarContadores();
+  iniciarCopiar();
+  iniciarConfirmar();
+})();
