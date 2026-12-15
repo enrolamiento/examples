@@ -1,9 +1,9 @@
-// El detalle de una venta o una compra: el PDF primero, su línea de tiempo, sus referencias en los dos
+// El detalle de una venta, una compra o una guía de despacho: el PDF primero, su línea de tiempo, sus referencias en los dos
 // sentidos, las partes, las líneas y el XML plegado. Los datos llegan de queries.documento (app.mjs los
 // pide): esta vista no lee nada.
 
 import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
-import { LIBROS, nombreDelTipo } from './lists.mjs';
+import { LIBROS, esGuia, nombreDelTipo } from './lists.mjs';
 import { botonCopiar, enlaceAFicha, regionDeAnuncios, rutConPuntos } from './records.mjs';
 
 // El XML como texto, en la codificación que declara: los DTE del SII suelen venir en ISO-8859-1. Se
@@ -195,7 +195,9 @@ const VISOR_DE_PDF = '#navpanes=0&pagemode=none&view=FitH&zoom=page-width';
 // Buffer del XML, o null; `hayPdf`: si el respaldo trae el PDF. Lo demás sale de queries.documento: sus
 // referencias en los dos sentidos, la contraparte y el producto de cada línea.
 export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiereA = null, referidoPor = [], contraparte = null, lineas = [], conteos = null }) {
-  const { titulo, ruta } = LIBROS[libro];
+  const { ruta } = LIBROS[libro];
+  // Una guía de despacho vive en su propio libro: las migas y el menú llevan a Guías de despacho.
+  const deLaLista = esGuia(documento) ? LIBROS.guias : LIBROS[libro];
   const base = hrefDeDocumento(ruta, documento.id);
   const nombre = `${nombreDelTipo(documento)} N° ${documento.folio}`;
   const moneda = documento.moneda;
@@ -208,23 +210,22 @@ export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiere
     documento.estado_sii ? `<span class="insignia${/acept/i.test(documento.estado_sii) ? ' insignia-exito' : ''}">${escapar(documento.estado_sii)}</span>` : '',
     corregida ? '<span class="insignia insignia-aviso">Con nota de crédito</span>' : '',
   ].filter(Boolean);
+  // Copiar el folio y el RUT van junto a esos datos; arriba a la derecha, solo las descargas.
   const accionesHtml = [
-    botonCopiar(String(documento.folio ?? ''), 'folio'),
-    rutContraparte ? botonCopiar(rutContraparte, 'RUT') : '',
     xml ? `<a class="boton" href="${escapar(base)}/xml" download="${escapar(documento.id)}.xml">Descargar XML</a>` : '',
     hayPdf ? `<a class="boton boton-primario" href="${escapar(base)}/pdf" download="${escapar(documento.id)}.pdf">Descargar PDF</a>` : '',
   ].filter(Boolean);
   const emitido = libro === 'compras' ? 'Recibido, emitido el' : 'Emitido el';
   return pagina(config, {
     titulo: nombre,
-    actual: ruta,
+    actual: deLaLista.ruta,
     conteos,
-    migas: [{ texto: titulo, href: ruta }, { texto: nombre }],
+    migas: [{ texto: deLaLista.titulo, href: deLaLista.ruta }, { texto: nombre }],
     cuerpo: `${regionDeAnuncios()}        <header class="encabezado encabezado-fila">
           <div>
-            <p class="sobretitulo">${escapar(nombreDelTipo(documento))} · tipo ${escapar(documento.tipo_dte)}${rutContraparte ? ` · ${escapar(libro === 'ventas' ? 'cliente' : 'proveedor')} <span class="mono">${escapar(rutConPuntos(rutContraparte))}</span>` : ''}</p>
-            <h1>Folio ${escapar(documento.folio)} · ${escapar(monto(documento.totales?.total, moneda))}</h1>
-            <p class="entrada">${escapar(emitido)} ${escapar(fecha(documento.fecha_emision))}${documento.fecha_vencimiento ? escapar(` · vence el ${fecha(documento.fecha_vencimiento)}`) : ''}</p>
+            <p class="sobretitulo">Tipo ${escapar(documento.tipo_dte)}${rutContraparte ? ` · ${escapar(libro === 'ventas' ? 'cliente' : 'proveedor')} <span class="mono">${escapar(rutConPuntos(rutContraparte))}</span> ${botonCopiar(rutContraparte, 'RUT')}` : ''}</p>
+            <h1>${escapar(nombre)}</h1>
+            <p class="entrada"><strong class="documento-total">${escapar(monto(documento.totales?.total, moneda))}</strong> · ${escapar(emitido.toLowerCase())} ${escapar(fecha(documento.fecha_emision))}${documento.fecha_vencimiento ? escapar(` · vence el ${fecha(documento.fecha_vencimiento)}`) : ''} ${botonCopiar(String(documento.folio ?? ''), 'folio')}</p>
             ${insigniasHtml.length ? `<p class="documento-insignias">${insigniasHtml.join(' ')}</p>` : ''}
           </div>
           <div class="acciones">${accionesHtml.join('')}</div>

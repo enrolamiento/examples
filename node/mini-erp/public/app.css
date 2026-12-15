@@ -321,7 +321,7 @@
   .barra {
     display: flex;
     align-items: center;
-    max-width: 1120px;
+    max-width: 1480px;
     padding: 24px 40px 0;
   }
 
@@ -374,8 +374,16 @@
     flex-direction: column;
     gap: 20px;
     width: 100%;
-    max-width: 1120px;
+    max-width: 1480px;
     padding: 24px 40px 56px;
+  }
+
+  /* Las páginas de lectura (Configuración, el inicio sin datos, traer la empresa) conservan un ancho
+     cómodo para leer; las de trabajo (tablero, listas, fichas, documentos) usan la pantalla. */
+  .contenido:has(.config-datos),
+  .contenido:has(.inicio-como),
+  .contenido:has(.recorrido-hueso) {
+    max-width: 1120px;
   }
 
   .migas {
@@ -2038,6 +2046,49 @@
     font-weight: 600;
   }
 
+  /* El tablero: el gráfico y los mejores clientes arriba, lo que más vende y los mejores proveedores
+     abajo. En una pantalla ancha, el gráfico se lleva más ancho; más angosta, de a dos; en un teléfono,
+     uno debajo del otro. */
+  .inicio-rejilla {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .inicio-rejilla > :nth-child(1) {
+    grid-column: span 7;
+  }
+
+  .inicio-rejilla > :nth-child(2) {
+    grid-column: span 5;
+  }
+
+  .inicio-rejilla > :nth-child(n + 3) {
+    grid-column: span 6;
+  }
+
+  @media (max-width: 1180px) {
+    .inicio-rejilla > :nth-child(n) {
+      grid-column: span 6;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .inicio-rejilla > :nth-child(n) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Cuánto cambió una cifra respecto del mismo período un año antes, o qué parte es de otra. Sin verde
+     ni rojo: que las compras suban no es bueno ni malo. */
+  .cifra-cambio {
+    margin: 0;
+    color: var(--texto);
+    font-size: 0.85rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* Las cuatro cifras del período. */
   .inicio-cifras {
     margin: 0;
@@ -2167,6 +2218,12 @@
     width: 100%;
     height: auto;
     overflow: visible;
+  }
+
+  /* En el tablero el gráfico va en una columna ancha: con su alto proporcional quedaba más alto que la
+     tarjeta de al lado. */
+  .inicio-bloque .grafico {
+    max-height: 240px;
   }
 
   .grafico-cero {
@@ -2654,6 +2711,12 @@
 
   .tabla-caja-lista thead th:last-child {
     border-top-right-radius: var(--radio);
+  }
+
+  /* En una ficha, la tabla de documentos va dentro de su tarjeta, de borde a borde: sin esquinas propias. */
+  .seccion .tabla-caja-lista thead th:first-child,
+  .seccion .tabla-caja-lista thead th:last-child {
+    border-radius: 0;
   }
 
   @media (max-width: 760px) {

@@ -19,7 +19,7 @@ const mesLargo = (mes) => (FORMA_DEL_MES.test(mes ?? '') ? `${MESES[Number(mes.s
 const mesCorto = (mes) => (FORMA_DEL_MES.test(mes ?? '') ? MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3) : String(mes ?? ''));
 
 // Lo que se suma, dicho una vez para todas las cifras.
-const REGLA = 'Montos con IVA, solo en pesos; las notas de crédito restan.';
+const REGLA = 'Con IVA, en pesos; las notas de crédito restan.';
 
 // Inicio. resumen: el de queries.resumen(), o null sin datos. estado: el del aviso ({ fase, detalle }).
 // llego: si se vuelve del recorrido (/?llego=1); con datos, muestra el cartel de llegada.
@@ -184,10 +184,25 @@ function cartelDeLlegada(config, resumen, razon) {
 `;
 }
 
+// Un período corto: «ene–dic 2026», o «jun 2025 – may 2026» si cruza un año.
+function periodoCorto({ desde, hasta }) {
+  const [a, b] = [String(desde ?? ''), String(hasta ?? '')];
+  if (a.slice(0, 4) === b.slice(0, 4)) return `${mesCorto(a)}–${mesCorto(b)} ${a.slice(0, 4)}`;
+  return `${mesCorto(a)} ${a.slice(0, 4)} – ${mesCorto(b)} ${b.slice(0, 4)}`;
+}
+
 // El período de las cifras, dicho en palabras.
 function textoDelPeriodo(periodo) {
   if (periodo.anio !== null && periodo.anio !== undefined) return `Año ${periodo.anio}`;
-  return `Últimos 12 meses con datos: ${mesLargo(periodo.desde)} a ${mesLargo(periodo.hasta)}`;
+  return `Últimos 12 meses: ${periodoCorto(periodo)}`;
+}
+
+// Una variación como «+12 % vs. ene–dic 2025», con su clase para el color. null si no se puede comparar.
+function cambio(fraccion, anterior) {
+  if (fraccion === null || fraccion === undefined || anterior === null) return null;
+  const redondeado = Math.round(fraccion * 100);
+  const signo = redondeado > 0 ? '+' : redondeado < 0 ? '−' : '';
+  return { texto: `${signo}${Math.abs(redondeado)} % vs. ${periodoCorto(anterior)}`, clase: redondeado > 0 ? 'sube' : redondeado < 0 ? 'baja' : 'igual' };
 }
 
 // El selector de año, con enlaces GET: funciona sin JavaScript, se comparte y la tecla Atrás hace lo esperado.
@@ -210,22 +225,32 @@ function selectorDeAnio(periodo) {
 // Las cuatro cifras del período, cada una con su regla. El período se dice una vez, arriba.
 function cifrasDelPeriodo(resumen) {
   const { cifras } = resumen;
+  const comparacion = resumen.comparacion ?? null;
+  const anterior = comparacion?.periodo ?? null;
+  // Lo vendido a crédito como parte de las ventas: un monto casi igual al de las ventas no dice nada solo.
+  const parteACredito = cifras.ventas > 0 && cifras.aCredito >= 0 ? Math.round((cifras.aCredito / cifras.ventas) * 100) : null;
   const tarjetas = [
-    { titulo: 'Ventas', valor: monto(cifras.ventas), regla: 'Facturas, boletas y notas de débito, menos las notas de crédito.', ver: ['/ventas', 'Ver ventas'] },
-    { titulo: 'Compras', valor: monto(cifras.compras), regla: 'Lo que te facturaron tus proveedores, menos las notas de crédito.', ver: ['/compras', 'Ver compras'] },
+    { titulo: 'Ventas', valor: monto(cifras.ventas), cambio: cambio(comparacion?.ventas, anterior), regla: 'Facturas, boletas y notas de débito, menos las notas de crédito.', ver: ['/ventas', 'Ver ventas'] },
+    { titulo: 'Compras', valor: monto(cifras.compras), cambio: cambio(comparacion?.compras, anterior), regla: 'Lo que te facturaron tus proveedores, menos las notas de crédito.', ver: ['/compras', 'Ver compras'] },
     {
       titulo: 'IVA débito menos crédito',
       valor: monto(cifras.ivaDebito - cifras.ivaCredito),
       regla: `Débito ${monto(cifras.ivaDebito)} · crédito ${monto(cifras.ivaCredito)}. No considera remanentes de otros períodos.`,
     },
-    { titulo: 'Vendido a crédito', valor: monto(cifras.aCredito), regla: 'Facturas con forma de pago crédito, menos sus notas de crédito.' },
+    {
+      titulo: 'Vendido a crédito',
+      valor: monto(cifras.aCredito),
+      cambio: parteACredito === null ? null : { texto: `${parteACredito} % de las ventas`, clase: 'igual' },
+      regla: 'Facturas con forma de pago crédito, menos sus notas de crédito.',
+    },
   ];
   return `        <ul class="rejilla-4 inicio-cifras">
           ${tarjetas
             .map(
               (t) => `<li class="tarjeta inicio-cifra">
             <h2 class="tarjeta-titulo">${escapar(t.titulo)}</h2>
-            <p class="cifra">${escapar(t.valor)}</p>
+            <p class="cifra">${escapar(t.valor)}</p>${t.cambio ? `
+            <p class="cifra-cambio cifra-cambio-${escapar(t.cambio.clase)}">${escapar(t.cambio.texto)}</p>` : ''}
             <p class="cifra-etiqueta">${escapar(t.regla)}</p>${t.ver ? `\n            <a class="inicio-ver" href="${escapar(t.ver[0])}">${escapar(t.ver[1])}</a>` : ''}
           </li>`,
             )
@@ -315,11 +340,9 @@ function paginaConDatos(config, resumen, { estado, llego }) {
           ${quien ? `<p class="entrada">${escapar(quien)}</p>` : ''}
         </header>
 ${selectorDeAnio(periodo)}        <p class="inicio-periodo"><strong>${escapar(textoDelPeriodo(periodo))}</strong> · ${escapar(cuantos(resumen.cifras.documentos, 'documento', 'documentos'))} · ${escapar(REGLA)}</p>
-${cifrasDelPeriodo(resumen)}        <div class="rejilla-2">
+${cifrasDelPeriodo(resumen)}        <div class="inicio-rejilla">
 ${ventasPorMes(resumen)}
 ${primeros({ id: 'clientes-titulo', titulo: 'Mejores clientes', ver: ['/clientes', 'Ver clientes'], items: clientes, vacia: 'No hay ventas en pesos en el período.', regla: 'Por monto vendido, neto de notas de crédito.' })}
-        </div>
-        <div class="rejilla-2">
 ${primeros({ id: 'productos-titulo', titulo: 'Lo que más vende', ver: ['/productos', 'Ver productos'], items: productos, vacia: 'No hay ventas con código de producto en el período.', regla: 'Por monto de las líneas de venta con código de producto.' })}
 ${primeros({ id: 'proveedores-titulo', titulo: 'Mejores proveedores', ver: ['/proveedores', 'Ver proveedores'], items: proveedores, vacia: 'No hay compras en pesos en el período.', regla: 'Por monto comprado, neto de notas de crédito.' })}
         </div>

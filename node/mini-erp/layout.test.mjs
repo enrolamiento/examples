@@ -17,7 +17,7 @@ test('el menú va en grupos, con un nombre que lo rotula para el lector de panta
   assert.equal(new Set(grupos.map((g) => g[1])).size, 2, 'cada grupo con su id');
   // Configuración, al final y aparte: no es la operación. Traer la empresa vive ahí.
   const enlaces = etiquetas(menu(html), 'a').map((a) => a.href);
-  assert.deepEqual(enlaces, ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/configuracion']);
+  assert.deepEqual(enlaces, ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/guias', '/configuracion']);
   assert.match(menu(html), /<li class="menu-aparte"><a href="\/configuracion"><span>Configuración<\/span><\/a><\/li>/);
 });
 

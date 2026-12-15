@@ -352,10 +352,11 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 
 | Ruta | Qué muestra |
 |---|---|
-| `/` | El inicio. Sin datos, la invitación a traer la empresa y «Cómo funciona». Mientras espera el aviso o importa, qué falta y dónde seguirlo; si la importación falló, el motivo y qué hacer. Con datos, el tablero de la empresa: su giro y comuna; ventas, compras, IVA débito menos crédito y lo vendido a crédito; las ventas por mes, los mejores clientes, lo que más vende y los mejores proveedores |
+| `/` | El inicio. Sin datos, la invitación a traer la empresa y «Cómo funciona». Mientras espera el aviso o importa, qué falta y dónde seguirlo; si la importación falló, el motivo y qué hacer. Con datos, el tablero de la empresa: su giro y comuna; ventas y compras, con cuánto cambiaron respecto del mismo período un año antes (si los datos lo cubren entero); IVA débito menos crédito; lo vendido a crédito, también como parte de las ventas; las ventas por mes, los mejores clientes, lo que más vende y los mejores proveedores |
 | `/?anio=2025` | Las cifras de un año. El selector de año aparece solo con más de un año de historia, y un año sin documentos se ignora |
 | `/?llego=1` | El tablero con el cartel «Llegó tu empresa», que se cierra con un enlace. El recorrido va acá al llegar el aviso. Solo con `llego=1` exacto y el aviso en «listo»: otro valor, o un aviso que espera, importa o falló, muestra el inicio de siempre. Sin datos, el estado que corresponde |
-| `/ventas`, `/compras` | Los libros, de a 50 por página. Se filtran por tipo de documento, contraparte y mes, se ordenan por columna, y al pie va el total de lo filtrado, no solo de la página |
+| `/ventas`, `/compras` | Los libros, de a 50 por página, sin las guías de despacho. Se filtran por tipo de documento, contraparte y mes, se ordenan por columna, y al pie va el total de lo filtrado, no solo de la página |
+| `/guias` | Las guías de despacho, emitidas y recibidas: trasladan mercadería, no son venta ni compra, así que no suman. Se filtran por emitidas o recibidas, contraparte y mes; el detalle de cada una sigue en `/ventas/<id>` o `/compras/<id>` |
 | `/clientes`, `/proveedores`, `/productos` | Los maestros, paginados y ordenables. Los productos se filtran por producto o servicio |
 | `/ventas.csv` y las demás listas con `.csv` | La lista entera, con los mismos filtros y el mismo orden, para abrir en Excel |
 | `/clientes/<RUT>`, `/proveedores/<RUT>` | La ficha: el total, desde cuándo y la última venta o compra, la actividad por mes, el contacto, sus documentos y sus productos |

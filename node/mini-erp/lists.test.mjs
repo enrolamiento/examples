@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { BOM } from './csv.mjs';
 import { crearConsultas } from './queries.mjs';
-import { CRUDOS, respaldoDe } from './testing/backups.mjs';
+import { CLIENTES, CRUDOS, PROVEEDORES, armarRespaldo, linea, respaldoDe } from './testing/backups.mjs';
 import { etiquetas, levantarSitio, sinEntidades, textoDe } from './testing/site.mjs';
 import { direccion } from './views/lists.mjs';
 import { conMarca } from './views/search.mjs';
@@ -258,7 +258,8 @@ test('el pie suma lo filtrado, no la página, y dice qué documentos no entran',
   assert.match(conDolares, /2 documentos en USD no entran en el total/);
   assert.match(conDolares, /No entra en el total/);
   const guias = await sitioCon('con_guias', () => respaldoDe('con_guias'));
-  assert.match(sinEntidades((await pedir(guias, '/ventas')).cuerpo), /1 documento de tipo «Guía de Despacho Electrónica» no entra en el total/);
+  // Las guías de despacho no están en Ventas: tienen su propio libro, que dice que no suman.
+  assert.doesNotMatch(sinEntidades((await pedir(guias, '/ventas')).cuerpo), /Guía de Despacho/);
   // Clientes: la nota también, sobre los documentos de sus ventas.
   assert.match(sinEntidades((await pedir(monedas, '/clientes')).cuerpo), /2 documentos en USD no entran en el total/);
 });
@@ -408,4 +409,79 @@ test('escala: con 20.000 documentos, una página trae 50 filas y pesa menos de 1
   const { respuesta, cuerpo } = await pedir(sitio, '/ventas.csv');
   assert.equal(respuesta.headers.get('transfer-encoding'), 'chunked', 'el CSV se escribe por partes, sin largo conocido');
   assert.equal(leerCsv(cuerpo).length - 1, consultas.listar('ventas', {}).total);
+});
+
+// --- Guías de despacho -------------------------------------------------------------------------------
+
+// Una guía emitida, una recibida, una venta y una compra.
+const conGuias = () =>
+  sitioCon('guias_emitidas_y_recibidas', () =>
+    armarRespaldo({
+      ventas: [
+        { tipo: 52, folio: 10, fecha: '2026-05-04', contraparte: CLIENTES[0], lineas: [linea('Cemento 25 kg', 40, 5290)] },
+        { folio: 11, fecha: '2026-05-05', contraparte: CLIENTES[0], lineas: [linea('Cemento 25 kg', 40, 5290)] },
+      ],
+      compras: [
+        { tipo: 52, folio: 70, fecha: '2026-05-06', contraparte: PROVEEDORES[0], lineas: [linea('Cemento 25 kg', 100, 3900)] },
+        { folio: 71, fecha: '2026-05-07', contraparte: PROVEEDORES[0], lineas: [linea('Cemento 25 kg', 100, 3900)] },
+      ],
+    }),
+  );
+
+test('las guías de despacho van en su propio libro: ni en ventas ni en compras, ni en sus conteos', async () => {
+  const sitio = await conGuias();
+  const consultas = crearConsultas(sitio.almacen);
+  assert.deepEqual([consultas.conteos().ventas, consultas.conteos().compras, consultas.conteos().guias], [1, 1, 2]);
+  assert.deepEqual(consultas.listar('ventas', {}).filas.map((d) => d.folio), [11]);
+  assert.deepEqual(consultas.listar('compras', {}).filas.map((d) => d.folio), [71]);
+  // Del más nuevo al más antiguo, cada una con si se emitió o se recibió y el libro de su detalle.
+  assert.deepEqual(consultas.listar('guias', {}).filas.map((d) => [d.folio, d.lado, d.libro]), [[70, 'recibidas', 'compras'], [10, 'emitidas', 'ventas']]);
+  // Filtrar por emitidas o recibidas; un valor desconocido se ignora.
+  assert.deepEqual(consultas.listar('guias', { lado: 'emitidas' }).filas.map((d) => d.folio), [10]);
+  assert.equal(consultas.listar('guias', { lado: 'otras' }).total, 2);
+  assert.deepEqual(consultas.listar('guias', {}).filtros.opciones.lado, [{ valor: 'emitidas', texto: 'Emitidas', cuantos: 1 }, { valor: 'recibidas', texto: 'Recibidas', cuantos: 1 }]);
+  // El detalle de una guía y la ficha del cliente las siguen viendo.
+  assert.ok(consultas.ficha('clientes', CLIENTES[0].rut).documentos.filas.some((d) => d.tipo_dte === 52));
+});
+
+test('la página de guías: emitidas y recibidas, cada folio a su detalle, sin sumar, y su CSV', async () => {
+  const sitio = await conGuias();
+  const { respuesta, cuerpo } = await pedir(sitio, '/guias');
+  assert.equal(respuesta.status, 200);
+  const html = sinEntidades(cuerpo);
+  assert.equal(textoDe(cuerpo, 'h1'), 'Guías de despacho');
+  assert.match(html, /2 guías de despacho emitidas y recibidas, de la más nueva a la más antigua\./);
+  assert.ok(etiquetas(cuerpo, 'a').some((a) => a.href === `/ventas/${encodeURIComponent(`11111111-1_52_10`)}`), 'la emitida, a su detalle en ventas');
+  assert.ok(etiquetas(cuerpo, 'a').some((a) => a.href === `/compras/${encodeURIComponent(`${PROVEEDORES[0].rut}_52_70`)}`), 'la recibida, a su detalle en compras');
+  assert.match(html, /Emitida/);
+  assert.match(html, /Recibida/);
+  assert.match(/<tfoot>([\s\S]*?)<\/tfoot>/.exec(html)[1], /2 guías\. No son venta ni compra: no se suman\./);
+  assert.doesNotMatch(html, /No entra en el total/);
+  // El menú las cuenta y la marca como la sección actual.
+  assert.ok(etiquetas(cuerpo, 'a').some((a) => a.href === '/guias' && a['aria-current'] === 'page'));
+  const csv = await pedir(sitio, '/guias.csv?lado=recibidas');
+  assert.equal(csv.respuesta.headers.get('content-disposition'), 'attachment; filename="guias.csv"');
+  const lineas = csv.cuerpo.replace(BOM, '').trim().split(/\r?\n/);
+  assert.equal(lineas.length, 2, 'el encabezado y la recibida');
+  assert.match(lineas[0], /^Tipo;Nombre del tipo;Folio;Fecha de emisión;Emitida o recibida;RUT del cliente o proveedor;/);
+  assert.match(lineas[1], /;70;2026-05-06;Recibida;/);
+});
+
+test('el detalle de una guía: las migas y el menú llevan a Guías de despacho', async () => {
+  const sitio = await conGuias();
+  const { cuerpo } = await pedir(sitio, `/ventas/${encodeURIComponent('11111111-1_52_10')}`);
+  const migas = /<nav class="migas"[\s\S]*?<\/nav>/.exec(cuerpo)[0];
+  assert.match(migas, /<a href="\/guias">Guías de despacho<\/a>/);
+  assert.ok(etiquetas(cuerpo, 'a').some((a) => a.href === '/guias' && a['aria-current'] === 'page'));
+  assert.equal(textoDe(cuerpo, 'h1'), 'Guía de Despacho Electrónica N° 10');
+});
+
+test('sin datos, /guias lleva al inicio', async () => {
+  const vacio = await levantarSitio({});
+  abiertos.push(vacio);
+  for (const ruta of ['/guias', '/guias.csv']) {
+    const { respuesta } = await pedir(vacio, ruta);
+    assert.equal(respuesta.status, 303, ruta);
+    assert.equal(respuesta.headers.get('location'), '/');
+  }
 });

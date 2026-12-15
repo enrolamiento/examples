@@ -61,12 +61,14 @@ test('con datos: la empresa, lo que se trajo enlazado a cada lista, traerla de n
   assert.doesNotMatch(html, /inicio-faltantes|No entran en las cifras/);
 });
 
-test('lo que no entra en las cifras del inicio, en toda la historia: otras monedas, guías y tipos desconocidos', async () => {
+test('lo que no entra en las cifras del inicio, en toda la historia: otras monedas y tipos desconocidos; las guías, en su libro', async () => {
   const monedas = await configuracion(await sitioCon({ zip: respaldoDe('varias_monedas') }));
   assert.match(monedas.texto, /No entran en las cifras del inicio/);
   assert.match(monedas.texto, /2 documentos en USD \(USD 1\.200\): solo se suman pesos\./);
+  // Las guías de despacho tienen su propio libro: se cuentan con un enlace a él, no como algo que falta.
   const guias = await configuracion(await sitioCon({ zip: respaldoDe('con_guias') }));
-  assert.match(guias.texto, /1 documento de tipo Guía de Despacho Electrónica: no es venta ni compra\./);
+  assert.doesNotMatch(guias.texto, /Guía de Despacho Electrónica: no es venta/);
+  assert.match(guias.html, /<a class="cifra" href="\/guias">\s*<span class="cifra-numero">1<\/span>/);
   const desconocido = await configuracion(await sitioCon({ zip: respaldoDe('tipo_desconocido') }));
   assert.match(desconocido.texto, /1 documento de tipo 999, que no se conoce: no es venta ni compra\./);
 });
@@ -96,7 +98,7 @@ test('sin datos: invita a traer la empresa, y no hay nada que borrar', async () 
 
 test('un recorrido empezado, una importación o un error se dicen acá, con dónde seguirlo y «Borrar los datos»', async () => {
   for (const [estado, texto] of [
-    [{ fase: 'esperando' }, /Hay un recorrido en curso\. .*entonces estos datos se reemplazan por los nuevos\./],
+    [{ fase: 'esperando' }, /Hay una actualización pendiente desde el SII\. Cuando termine, estos datos se reemplazan por los nuevos\./],
     [{ fase: 'importando' }, /se están importando los datos\. Hasta que termine, se ven los anteriores\./],
     [{ fase: 'error', detalle: HOSTILES.atributo }, /La última importación falló:.*hostil2.*Se ven los datos anteriores\./],
   ]) {
@@ -106,7 +108,7 @@ test('un recorrido empezado, una importación o un error se dicen acá, con dón
   }
   // Sin datos y con un recorrido empezado, también se puede borrar lo que quedó.
   const sinDatos = await configuracion(await sitioCon({ estado: { fase: 'esperando' } }));
-  assert.match(sinDatos.texto, /Hay un recorrido en curso/);
+  assert.match(sinDatos.texto, /La empresa todavía no termina de traer sus datos desde el SII\./);
   assert.equal(etiquetas(sinDatos.html, 'form').find((f) => f.action === '/reiniciar')['data-confirmar'], '¿Borrar lo que quedó del recorrido? Andes ERP queda como recién instalado.');
 });
 

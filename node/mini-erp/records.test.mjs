@@ -60,6 +60,10 @@ test('la ficha de un cliente: cifras, ventas por mes, contacto, sus documentos y
   // Sus cinco documentos, cada uno enlazado; la nota de crédito, en negativo.
   for (const id of ['11111111-1_33_1201', '11111111-1_33_1205', '11111111-1_61_51', '11111111-1_33_1209', '11111111-1_33_1213']) assert.ok(hrefs(html).includes(`/ventas/${id}`), id);
   assert.ok(html.includes('-$61.761'));
+  // La condición de la nota de crédito dice qué corrige, no una forma de pago.
+  assert.match(html, /<td>Corrige el N° 1205<\/td>/);
+  // Sus documentos no se desplazan en su propia caja: con la página, como una lista.
+  assert.match(html, /<div class="tabla-caja tabla-caja-lista" tabindex="0" role="region" aria-label="Documentos">/);
   // Lo que le vendes, con enlace a la ficha de cada producto.
   assert.ok(hrefs(html).includes('/productos/PRD-008'));
   // Copiar el RUT: un botón oculto sin JavaScript y la región que anuncia.
@@ -362,7 +366,8 @@ test('el XML va plegado y cerrado; copiar el folio y el RUT con su región que a
   assert.ok(!Object.hasOwn(plegado, 'open'), 'el XML viene abierto');
   assert.match(html, /<details class="xml-plegado">\s*<summary>[\s\S]*?<\/summary>\s*<pre class="xml"><code>&lt;\?xml/);
   const copiar = etiquetas(html, 'button').filter((b) => Object.hasOwn(b, 'data-copiar'));
-  assert.deepEqual(copiar.map((b) => b['data-copiar']), ['1201', '22222222-2']);
+  // Junto al dato que copian: el RUT en la línea de arriba, el folio junto a la fecha.
+  assert.deepEqual(copiar.map((b) => b['data-copiar']), ['22222222-2', '1201']);
   assert.ok(copiar.every((b) => Object.hasOwn(b, 'hidden') && b.type === 'button'));
   assert.equal(etiquetas(html, 'p').filter((p) => Object.hasOwn(p, 'data-anuncio')).length, 1);
 });

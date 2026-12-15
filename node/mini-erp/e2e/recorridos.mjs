@@ -173,17 +173,17 @@ const buscarYLlegar = {
 
     await page.locator(`#documentos a[href="${FACTURA}"]`).click();
     await t.esperarRuta(FACTURA);
-    t.ok((await h1(t)).startsWith('Folio 1205'), 'la factura 1205');
+    t.ok((await h1(t)).endsWith('N° 1205'), 'la factura 1205');
     t.ok((await textoDe(page.locator('.linea-de-tiempo'))).includes('resta de este documento'), 'la línea de tiempo dice que la nota de crédito le resta');
     await page.locator(`.referencias a[href="${NOTA_DE_CREDITO}"]`).click();
     await t.esperarRuta(NOTA_DE_CREDITO);
-    t.ok((await h1(t)).startsWith('Folio 51'), 'la nota de crédito 51');
+    t.ok((await h1(t)).endsWith('N° 51'), 'la nota de crédito 51');
     t.igual(await page.locator(`.referencias a[href="${FACTURA}"]`).count(), 1, 'la nota de crédito enlaza de vuelta a su factura');
     await t.capturar('nota-de-credito');
 
     await page.goBack();
     await t.esperarRuta(FACTURA);
-    t.ok((await h1(t)).startsWith('Folio 1205'), 'Atrás vuelve a la factura');
+    t.ok((await h1(t)).endsWith('N° 1205'), 'Atrás vuelve a la factura');
     await page.goBack();
     await t.esperarRuta(ROBLES.ficha);
     t.igual(await h1(t), ROBLES.nombre, 'y otra vez Atrás, a la ficha');
@@ -359,7 +359,7 @@ const soloTeclado = {
 };
 
 // Las pantallas del teléfono que se revisan: ninguna se corre de lado.
-const PANTALLAS_DEL_TELEFONO = ['/', '/?llego=1', '/ventas', '/compras', '/clientes', '/proveedores', '/productos', ROBLES.ficha, FACTURA, '/buscar?q=robles', '/recorrido', '/configuracion', '/no-existe'];
+const PANTALLAS_DEL_TELEFONO = ['/', '/?llego=1', '/ventas', '/compras', '/clientes', '/proveedores', '/productos', ROBLES.ficha, FACTURA, '/buscar?q=robles', '/guias', '/recorrido', '/configuracion', '/no-existe'];
 
 const telefono = {
   nombre: 'telefono',
@@ -481,7 +481,7 @@ const sinJavascript = {
     await t.esperarRuta('/ventas?tipo=61');
     await page.locator(`a[href="${NOTA_DE_CREDITO}"]`).click();
     await t.esperarRuta(NOTA_DE_CREDITO);
-    t.ok((await h1(t)).startsWith('Folio 51'), 'el documento');
+    t.ok((await h1(t)).endsWith('N° 51'), 'el documento');
     t.igual(await page.locator('[data-copiar]:visible').count(), 0, 'sin portapapeles que usar, los botones de copiar no se muestran');
     await page.locator(`.referencias a[href="${FACTURA}"]`).click();
     await t.esperarRuta(FACTURA);
@@ -628,6 +628,7 @@ const accesibilidad = {
       ['el buscador', '/buscar'],
       ['los resultados', '/buscar?q=robles'],
       ['sin resultados', '/buscar?q=zzzz'],
+      ['las guías de despacho', '/guias'],
       ['la página no encontrada', '/no-existe'],
       ['Configuración', '/configuracion'],
     ];
