@@ -127,6 +127,8 @@ test('con datos: la empresa, las cuatro cifras del ejemplo con su período y su 
   for (const c of cifras) assert.match(c.regla, /^De noviembre de 2025 a octubre de 2026\. /, c.titulo);
   assert.match(cifras[2].regla, /Débito \$336\.899 · crédito \$573\.344/);
   assert.match(cifras[3].regla, /El respaldo no dice si se pagó\./);
+  // A la empresa se le habla de tú, también en la regla de las compras.
+  assert.match(cifras[1].regla, /Lo que te facturaron tus proveedores, menos las notas de crédito\./);
   // Nada de lo que el respaldo no sabe.
   assert.doesNotMatch(pagina.texto, /pagado|por cobrar|utilidad/i);
   // Lo que trajo el respaldo sigue enlazando a cada lista.
@@ -265,6 +267,8 @@ test('el cartel «Llegó tu empresa» sale solo con ?llego=1 y datos, con los n�
   const cartel = /<section class="llegada"[\s\S]*?<\/section>/.exec(pagina.html)?.[0] ?? '';
   assert.match(cartel, /<h2 id="llegada-titulo">Llegó tu empresa<\/h2>/);
   assert.match(cartel, /Ferretería El Faro SpA ya está en Andes ERP/);
+  // No promete «toda su historia»: el respaldo puede traer faltantes, y el cartel no los mira.
+  assert.doesNotMatch(cartel, /toda su historia/);
   // Cada número: el valor real para el lector de pantalla y su gemelo aria-hidden con data-contar.
   const numeros = [...cartel.matchAll(/<li><strong><span class="solo-lectores">([^<]*)<\/span><span aria-hidden="true" data-contar="([^"]*)">([^<]*)<\/span><\/strong> ([^<]*)<\/li>/g)].map((m) => m.slice(1));
   assert.deepEqual(numeros, [

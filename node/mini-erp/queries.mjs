@@ -423,7 +423,9 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
     }
     return {
       contraparte,
-      cifras: { monto: contraparte.monto, fuera: contraparte.fuera, documentos: contraparte.documentos, primero: contraparte.primero, ultimo: contraparte.ultimo },
+      // fuera es un monto (lo que no entra en las cifras, con su signo); documentosFuera, cuántos documentos
+      // son: la ficha dice el segundo, porque un monto en dólares y en pesos mezclados no se puede leer.
+      cifras: { monto: contraparte.monto, fuera: contraparte.fuera, documentosFuera: suyos.length - enPesos.length, documentos: contraparte.documentos, primero: contraparte.primero, ultimo: contraparte.ultimo },
       periodo,
       porMes: porMesDe({ [libro]: suyos }, periodo).map((m) => ({ mes: m.mes, monto: m[libro] })),
       // Del más nuevo al más antiguo, paginados como una lista.

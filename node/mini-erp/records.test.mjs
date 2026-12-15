@@ -97,6 +97,30 @@ test('con el catálogo sin normalizar, la ficha no dice que unió nombres', asyn
   assert.ok(!html.includes('unió estos nombres'));
 });
 
+test('la ficha cuenta los documentos que no entran en el total, no su monto', async () => {
+  // Una factura de exportación de USD 1.250 y su nota de crédito de USD 50: dos documentos fuera, que
+  // suman USD 1.200. La ficha dice «2 documentos», nunca «1.200».
+  const dos = await sitioCon({ zip: armarRespaldo({ ventas: [
+    { folio: 1, contraparte: CLIENTES[0], lineas: [linea('Cemento 25 kg', 10, 5290)] },
+    { tipo: 110, folio: 2, moneda: 'USD', contraparte: CLIENTES[1], lineas: [linea('Martillo carpintero 16 oz', 100, 12.5)] },
+    { tipo: 112, folio: 3, moneda: 'USD', contraparte: CLIENTES[1], lineas: [linea('Martillo carpintero 16 oz', 4, 12.5)] },
+  ] }) });
+  const conDos = await pagina(hrefDeFicha('clientes', CLIENTES[1].rut), dos);
+  assert.match(conDos, /<p class="tenue ficha-nota">2 documentos no entran en el total: están en otra moneda o no son una venta/);
+  assert.doesNotMatch(conDos, /1\.200 documentos/);
+
+  // Una factura y una nota de crédito por lo mismo, en dólares: el monto fuera es cero, y los dos
+  // documentos se cuentan igual.
+  const cero = await sitioCon({ zip: armarRespaldo({ ventas: [
+    { tipo: 110, folio: 2, moneda: 'USD', contraparte: CLIENTES[1], lineas: [linea('Martillo carpintero 16 oz', 4, 12.5)] },
+    { tipo: 112, folio: 3, moneda: 'USD', contraparte: CLIENTES[1], lineas: [linea('Martillo carpintero 16 oz', 4, 12.5)] },
+  ] }) });
+  assert.match(await pagina(hrefDeFicha('clientes', CLIENTES[1].rut), cero), /2 documentos no entran en el total/);
+
+  // Sin documentos fuera, no hay nota.
+  assert.doesNotMatch(await pagina('/clientes/22222222-2'), /ficha-nota/);
+});
+
 test('una ficha con muchos documentos se pagina: 50 por página, la página fuera de rango se corrige', async () => {
   const sitio = await sitioCon({ zip: armarRespaldo(descripcionAlAzar(11, { documentos: 300 })) });
   const rut = CLIENTES[0].rut;

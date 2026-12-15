@@ -184,8 +184,10 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
   const base = hrefDeFicha(cual, c.rut);
   const docs = ficha.documentos;
   const lugar = [c.comuna, c.ciudad !== c.comuna ? c.ciudad : null].filter(Boolean).join(', ');
-  const fuera = ficha.cifras.fuera > 0
-    ? `<p class="tenue ficha-nota">${escapar(cuantos(ficha.cifras.fuera, 'documento no entra', 'documentos no entran'))} en el total: están en otra moneda o no son ${libro === 'ventas' ? 'una venta' : 'una compra'} (como una guía de despacho).</p>`
+  // Cuántos documentos quedan fuera, no cuánto suman: fuera es un monto, y puede ser cero o negativo
+  // aunque haya documentos fuera (una factura de exportación y su nota de crédito).
+  const fuera = ficha.cifras.documentosFuera > 0
+    ? `<p class="tenue ficha-nota">${escapar(cuantos(ficha.cifras.documentosFuera, 'documento no entra', 'documentos no entran'))} en el total: están en otra moneda o no son ${libro === 'ventas' ? 'una venta' : 'una compra'} (como una guía de despacho).</p>`
     : '';
 
   const contacto = [
@@ -340,7 +342,7 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
         </div>
         <section class="tarjeta seccion" aria-labelledby="ficha-clientes">
           <h2 class="tarjeta-titulo" id="ficha-clientes">Quién lo compra <span class="tenue">${escapar(numero(filasClientes.length))}</span></h2>
-          ${tablaDeFicha([['Cliente'], ['Cantidad', true], ['Monto neto', true]], filasClientes, 'Nadie lo ha comprado en pesos todavía.', 'Quién lo compra')}
+          ${tablaDeFicha([['Cliente'], ['Cantidad', true], ['Monto neto', true]], filasClientes, 'Ningún cliente lo compró en pesos.', 'Quién lo compra')}
         </section>
         <section class="tarjeta seccion" id="movimientos" aria-labelledby="ficha-movimientos">
           <h2 class="tarjeta-titulo" id="ficha-movimientos">Movimientos <span class="tenue">${escapar(numero(movs.total))}</span></h2>

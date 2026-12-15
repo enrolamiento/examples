@@ -117,7 +117,7 @@ export function paginaNoEncontrada(config) {
           <form class="no-encontrada-buscar" role="search" action="/buscar" method="get">
             <label class="solo-lectores" for="buscar-no-encontrada">Buscar</label>
             <svg class="no-encontrada-lupa" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-            <input id="buscar-no-encontrada" name="q" type="search" placeholder="Busca un cliente, un RUT, un folio o un producto" autocomplete="off">
+            <input id="buscar-no-encontrada" name="q" type="search" placeholder="Busca un cliente, un proveedor, un RUT, un folio o un producto" autocomplete="off">
             <button class="boton boton-chico" type="submit">Buscar</button>
           </form>
           <div class="no-encontrada-acciones">

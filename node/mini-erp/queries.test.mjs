@@ -87,7 +87,7 @@ test('el resumen del respaldo de ejemplo: las cifras, el período y lo que no en
 
   const cliente = consultas.ficha('clientes', '22.222.222-2');
   assert.equal(cliente.contraparte.razon_social, 'Constructora Los Robles SpA');
-  assert.deepEqual(cliente.cifras, { monto: 1_031_004, fuera: 0, documentos: 5, primero: '2026-05-06', ultimo: '2026-09-29' });
+  assert.deepEqual(cliente.cifras, { monto: 1_031_004, fuera: 0, documentosFuera: 0, documentos: 5, primero: '2026-05-06', ultimo: '2026-09-29' });
   assert.equal(cliente.productos[0].codigo, 'PRD-008');
   const proveedor = consultas.ficha('proveedores', '77777777-7');
   assert.ok(proveedor.productos.every((p) => p.codigo === null && p.nombre));
@@ -149,6 +149,7 @@ test('lo que el respaldo no sabe se dice aparte: faltantes, otras monedas, guía
   assert.deepEqual(guias.resumen().fueraDeSuma.map((f) => [f.tipo, f.documentos]), [[52, 1]]);
   const cliente = guias.ficha('clientes', guias.listar('clientes').filas[0].rut);
   assert.ok(cliente.cifras.fuera > 0);
+  assert.equal(cliente.cifras.documentosFuera, 1);
 
   const almacen = await almacenCon(respaldoDe('catalogo_sin_normalizar'));
   assert.equal(crearConsultas(almacen).resumen().catalogo.normalizado, false);
@@ -276,7 +277,7 @@ test('con datos a medias: sin folio, sin tipo, sin fechas, sin detalle, sin maes
   // El proveedor que solo está en el maestro, y el que solo está en los documentos.
   const proveedores = consultas.listar('proveedores', { orden: 'ultimo' });
   assert.equal(proveedores.total, 5);
-  assert.deepEqual(consultas.ficha('proveedores', '9-9').cifras, { monto: 0, fuera: 0, documentos: 0, primero: null, ultimo: null });
+  assert.deepEqual(consultas.ficha('proveedores', '9-9').cifras, { monto: 0, fuera: 0, documentosFuera: 0, documentos: 0, primero: null, ultimo: null });
   const conDetalle = consultas.ficha('proveedores', '2-7');
   assert.deepEqual(conDetalle.productos.map((p) => [p.codigo, p.nombre, p.cantidad, p.monto]), [[null, 'Clavos', 2, 100], [null, null, 0, 0]]);
   assert.equal(consultas.ficha('proveedores', '1-9').contraparte.razon_social, null);

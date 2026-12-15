@@ -149,7 +149,7 @@ export function pagina(config, { titulo, actual, cuerpo, scripts = [], conteos =
           <form class="buscador" role="search" action="/buscar" method="get" data-buscador>
             <label class="solo-lectores" for="q">Buscar</label>
             <svg class="buscador-icono" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
-            <input id="q" name="q" type="search" placeholder="Busca un cliente, un RUT, un folio o un producto" autocomplete="off" enterkeyhint="search">
+            <input id="q" name="q" type="search" placeholder="Busca un cliente, un proveedor, un RUT, un folio o un producto" autocomplete="off" enterkeyhint="search">
             <kbd aria-hidden="true">⌘K</kbd>
           </form>
         </header>
