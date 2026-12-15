@@ -9,4 +9,5 @@ export { escapar, fecha, hojaDeMarca, monto, numero } from './views/layout.mjs';
 export { paginaInicio } from './views/home.mjs';
 export { paginaContrapartes, paginaDocumentos, paginaProductos } from './views/lists.mjs';
 export { paginaDocumento } from './views/document.mjs';
+export { claveDeFicha, hrefDeFicha, paginaFichaContraparte, paginaFichaProducto } from './views/records.mjs';
 export { paginaNoEncontrada, paginaRecorrido } from './views/journey.mjs';

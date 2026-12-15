@@ -11,12 +11,16 @@ import { ErrorDeApi, ErrorDeAutenticacion, ErrorDeConfiguracion } from 'enrolami
 import { SIN_RUT } from './config.mjs';
 import { leerCuerpo } from './notices.mjs';
 import { sinDirecciones } from './simulate.mjs';
+import { crearConsultas } from './queries.mjs';
 import { FORMA_DEL_ID } from './store.mjs';
 import {
+  claveDeFicha,
   hojaDeMarca,
   paginaContrapartes,
   paginaDocumento,
   paginaDocumentos,
+  paginaFichaContraparte,
+  paginaFichaProducto,
   paginaInicio,
   paginaNoEncontrada,
   paginaProductos,
@@ -57,6 +61,8 @@ export async function servirPublico(respuesta, [archivo, tipo]) {
 // cabeceras: las que se suman a cada página, o ninguna.
 export function crearErp({ config, almacen, receptor, simulador = null, sesiones, origenes, exigirOrigen = false, cabeceras = {} }) {
   const CSP = cspDe(config);
+  // La única puerta de las pantallas nuevas a los datos (fichas y documento): queries.mjs, sobre el almacén.
+  const consultas = crearConsultas(almacen);
 
   const html = (respuesta, status, contenido) =>
     respuesta
@@ -163,7 +169,40 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
     }
     const xml = almacen.archivo(sentido, id, 'xml');
     const hayPdf = almacen.archivo(sentido, id, 'pdf') !== null;
-    conDatos(respuesta, 200, paginaDocumento(config, libro, documento, { xml, hayPdf }));
+    // Sus referencias en los dos sentidos, su contraparte y el producto de cada línea.
+    const consulta = consultas.documento(libro, id);
+    conDatos(
+      respuesta,
+      200,
+      paginaDocumento(config, libro, consulta?.documento ?? documento, {
+        xml,
+        hayPdf,
+        refiereA: consulta?.refiereA ?? null,
+        referidoPor: consulta?.referidoPor ?? [],
+        contraparte: consulta?.contraparte ?? null,
+        lineas: consulta?.lineas ?? [],
+        conteos: consultas.conteos(),
+      }),
+    );
+  }
+
+  // /clientes/<rut>, /proveedores/<rut> y /productos/<código>: un solo tramo después de la lista.
+  const RUTA_DE_FICHA = /^\/(clientes|proveedores|productos)\/([^/]+)$/;
+
+  // La clave llega en la URL y solo se compara con las listas ya leídas: nunca forma una ruta de disco.
+  // Una que no puede ser una clave (con %2F, .., un RUT sin su forma) es 404 sin consultar nada; una que
+  // no está, o que es de la otra lista, también.
+  function servirFicha(respuesta, url, cual, crudo) {
+    let clave = null;
+    try {
+      clave = claveDeFicha(cual, decodeURIComponent(crudo));
+    } catch {
+      // Un % mal formado no es una clave.
+    }
+    const ficha = clave === null ? null : consultas.ficha(cual, clave, url.searchParams);
+    if (!ficha) return html(respuesta, 404, paginaNoEncontrada(config));
+    const conteos = consultas.conteos();
+    conDatos(respuesta, 200, cual === 'productos' ? paginaFichaProducto(config, ficha, { conteos }) : paginaFichaContraparte(config, cual, ficha, { conteos }));
   }
 
   // Un formulario de otro sitio puede apuntar a este ERP. El navegador manda su Origin en un POST: se acepta
@@ -227,6 +266,7 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
     if (ruta) await ruta(pedido, respuesta, url);
     else if (pedido.method === 'GET' && Object.hasOwn(PUBLICOS, url.pathname)) await servirPublico(respuesta, PUBLICOS[url.pathname]);
     else if (pedido.method === 'GET' && RUTA_DE_DOCUMENTO.test(url.pathname)) servirDocumento(respuesta, ...RUTA_DE_DOCUMENTO.exec(url.pathname).slice(1));
+    else if (pedido.method === 'GET' && RUTA_DE_FICHA.test(url.pathname)) servirFicha(respuesta, url, ...RUTA_DE_FICHA.exec(url.pathname).slice(1));
     else html(respuesta, 404, paginaNoEncontrada(config));
   }
 

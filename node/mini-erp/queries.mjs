@@ -392,8 +392,8 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
         const enSuma = suma && monedaDe(d) === 'CLP';
         const cantidad = Number.isFinite(linea.cantidad) ? linea.cantidad : 0;
         const monto = Number.isFinite(linea.monto) ? linea.monto : 0;
-        movimientos.push({ libro: 'ventas', id: d.id, tipo_dte: d.tipo_dte, folio: d.folio, fecha_emision: d.fecha_emision, contraparte: d.contraparte, linea: linea.linea, cantidad, precio: linea.precio_unitario ?? null, monto, signo, enSuma });
-        if (enSuma && signo > 0 && Number.isFinite(linea.precio_unitario)) precios.push({ fecha: d.fecha_emision, precio: linea.precio_unitario, documento: d.id });
+        movimientos.push({ libro: 'ventas', id: d.id, tipo_dte: d.tipo_dte, tipo_dte_nombre: d.tipo_dte_nombre ?? null, folio: d.folio, fecha_emision: d.fecha_emision, contraparte: d.contraparte, linea: linea.linea, cantidad, precio: linea.precio_unitario ?? null, monto, signo, enSuma });
+        if (enSuma && signo > 0 && Number.isFinite(linea.precio_unitario)) precios.push({ fecha: d.fecha_emision, precio: linea.precio_unitario, documento: d.id, tipo: d.tipo_dte, folio: d.folio });
         if (enSuma && d.contraparte.rut !== null) {
           if (!clientes.has(d.contraparte.rut)) clientes.set(d.contraparte.rut, { rut: d.contraparte.rut, razon_social: d.contraparte.razon_social, cantidad: 0, monto: 0 });
           clientes.get(d.contraparte.rut).cantidad += signo * cantidad;
@@ -411,20 +411,57 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
       alias: (Array.isArray(producto.alias) ? producto.alias : []).filter((a) => a !== producto.nombre),
       movimientos: paginar(movimientos, params),
       clientes: [...clientes.values()].sort((a, b) => b.monto - a.monto || comparar(a.rut, b.rut)),
+      // Si el catálogo reunió nombres (la ficha dice «se unieron» solo entonces).
+      catalogo: i.catalogo,
     };
   }
 
+  // Los productos del catálogo por cada nombre exacto con que aparecen (el nombre y sus alias), tal cual,
+  // sin normalizar: una línea de compra se reconoce solo si calza letra por letra. Se arma una vez por
+  // índice, la primera vez que un documento lo pide.
+  function porNombreExacto(i) {
+    if (!i.porNombreExacto) {
+      const mapa = new Map();
+      for (const p of i.productos.filas) {
+        for (const nombre of new Set([p.nombre, ...(Array.isArray(p.alias) ? p.alias : [])])) {
+          if (typeof nombre !== 'string' || nombre === '') continue;
+          mapa.set(nombre, [...(mapa.get(nombre) ?? []), p]);
+        }
+      }
+      i.porNombreExacto = mapa;
+    }
+    return i.porNombreExacto;
+  }
+
+  // El producto del catálogo de una línea, o null. En ventas, por su código; en compras (sin código, regla
+  // P4), solo si su nombre calza exacto con un nombre del catálogo y con uno solo: lo parecido no cuenta.
+  function productoDeLinea(i, libro, linea) {
+    if (libro === 'ventas') return (typeof linea?.codigo_producto === 'string' && i.productos.porCodigo.get(linea.codigo_producto)) || null;
+    const candidatos = typeof linea?.nombre === 'string' ? (porNombreExacto(i).get(linea.nombre) ?? []) : [];
+    return candidatos.length === 1 ? candidatos[0] : null;
+  }
+
   // Un documento de ventas o compras por su id, con sus referencias en los dos sentidos. null si no está.
+  // Trae además su contraparte como la ve la lista (o null si no tiene RUT) y, por línea, el producto del
+  // catálogo que le corresponde (o null).
   function documento(libro, id) {
     if (!Object.hasOwn(DOCUMENTOS, libro) || typeof id !== 'string') return null;
-    const { porId, refiereA, referidoPor } = indice().libros[libro];
+    const i = indice();
+    const { porId, refiereA, referidoPor } = i.libros[libro];
     const encontrado = porId.get(id);
     if (!encontrado) return null;
     const resumido = (otro) => ({ libro, id: otro.id, tipo: otro.tipo_dte, folio: otro.folio, fecha: otro.fecha_emision ?? null });
+    const { maestro } = DOCUMENTOS[libro];
+    const contraparte = i.maestros[maestro].porRut.get(encontrado.contraparte.rut) ?? null;
     return {
       documento: encontrado,
       referidoPor: (referidoPor.get(id) ?? []).map((otro) => resumido(porId.get(otro))),
       refiereA: refiereA.get(id).map((r) => ({ libro, ...r })),
+      contraparte: contraparte && { cual: maestro, rut: contraparte.rut, razon_social: contraparte.razon_social, documentos: contraparte.documentos, primero: contraparte.primero, ultimo: contraparte.ultimo },
+      lineas: (Array.isArray(encontrado.detalle) ? encontrado.detalle : []).map((linea) => {
+        const p = productoDeLinea(i, libro, linea);
+        return { linea: linea?.linea ?? null, producto: p && { codigo: p.codigo, nombre: p.nombre, precio: p.precio?.ultimo ?? null, moneda: p.monedas?.[0] ?? 'CLP' } };
+      }),
     };
   }
 
@@ -435,7 +472,9 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
 
 // Una fila de ventas o compras: el documento, con su contraparte ya resuelta, su total y si entra en la suma.
 function filaDeDocumento(d) {
-  return { ...d, total: typeof d.totales?.total === 'number' ? d.totales.total : null, enSuma: entraEnLaSuma(d) };
+  const total = typeof d.totales?.total === 'number' ? d.totales.total : null;
+  // totalConSigno: como cuenta en el neto (las notas de crédito, en negativo).
+  return { ...d, total, totalConSigno: total === null ? null : tipoDe(d.tipo_dte).signo * total, enSuma: entraEnLaSuma(d) };
 }
 
 // Una página de documentos de una ficha, con las filas como las de la lista.
