@@ -44,6 +44,18 @@ async function sitioCon(opciones) {
   return sitio;
 }
 
+// Dos regiones del mismo tipo (dos buscadores, dos <nav>) se distinguen por su nombre: un lector de pantalla
+// las lista por nombre, y dos iguales no se saben cuál es cuál (axe: landmark-unique).
+function regionesConNombreUnico(html, donde) {
+  for (const [que, regiones] of [
+    ['buscador', etiquetas(html, 'form').filter((f) => f.role === 'search')],
+    ['<nav>', etiquetas(html, 'nav')],
+  ]) {
+    const nombres = regiones.map((r) => r['aria-label'] ?? r['aria-labelledby'] ?? '');
+    assert.equal(new Set(nombres).size, nombres.length, `${donde}: dos regiones ${que} con el mismo nombre (${JSON.stringify(nombres)})`);
+  }
+}
+
 // Lo que cumple toda respuesta del sitio. `ruta` y `desde` van en el mensaje: dicen dónde mirar.
 // `empresa`: la del respaldo importado ({ rut, razon_social }), o null.
 function revisar(ruta, pagina, empresa = null) {
@@ -84,6 +96,7 @@ function revisar(ruta, pagina, empresa = null) {
   const buscador = etiquetas(pagina.html, 'form').find((f) => f.role === 'search');
   assert.ok(buscador && buscador.action === '/buscar' && buscador.method === 'get' && Object.hasOwn(buscador, 'data-buscador'), `${donde}: sin el buscador del encabezado`);
   assert.ok(etiquetas(pagina.html, 'script').some((s) => s.src === '/public/ui.js' && Object.hasOwn(s, 'defer')), `${donde}: sin /public/ui.js con defer`);
+  regionesConNombreUnico(pagina.html, donde);
   // Todo campo tiene su etiqueta.
   const etiquetados = new Set(etiquetas(pagina.html, 'label').map((l) => l.for));
   for (const campo of [...etiquetas(pagina.html, 'input'), ...etiquetas(pagina.html, 'select'), ...etiquetas(pagina.html, 'textarea')]) {
@@ -204,6 +217,7 @@ test('una ruta que no existe responde 404 con las mismas cabeceras y la misma fo
   assert.equal(respuesta.headers.get('content-security-policy'), CSP);
   assert.equal(enLinea(html), null);
   assert.equal(cuantas(html, 'h1'), 1);
+  regionesConNombreUnico(html, '/no-existe');
 });
 
 test('el rastreador se detiene si los enlaces no terminan', async () => {

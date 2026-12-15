@@ -55,7 +55,7 @@ function sugerenciasDe(sugerencias) {
 export function paginaBuscar(config, resultado, { conteos = null, sugerencias = [], hayDatos = true } = {}) {
   const q = resultado.q ?? '';
   const titulo = q ? `Buscar «${q}»` : 'Buscar';
-  const formulario = `        <form class="busqueda-formulario" role="search" action="/buscar" method="get">
+  const formulario = `        <form class="busqueda-formulario" role="search" aria-label="Buscar otra cosa" action="/buscar" method="get">
           <label for="busqueda-q">Busca un cliente, un proveedor, un RUT, un folio o un producto</label>
           <div class="busqueda-campo">
             <input id="busqueda-q" name="q" type="search" value="${escapar(q)}" autocomplete="off" enterkeyhint="search">
