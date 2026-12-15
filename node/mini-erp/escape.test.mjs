@@ -78,10 +78,9 @@ test('escapar() deja un texto que no abre ni cierra nada en HTML, y se puede vol
 });
 
 test('numero() devuelve solo cifras, puntos, una coma y un signo, venga lo que venga', () => {
-  // Hasta 1e21: desde ahí numero() lanza (toFixed pasa a notación exponencial), lo que no deja pasar nada sin
-  // escapar pero sí rompe la página; está anotado aparte, no es asunto de esta guarda.
-  const valores = [...DIFICILES, null, undefined, NaN, Infinity, -Infinity, 0, -0, 1e20, -1e20, 5e-324, 1234567.891234, -42, 0.1 + 0.2, {}, [], [1], true, 10n];
-  for (let i = 0; i < 300; i++) valores.push((azarDe() - 0.5) * 10 ** Math.floor(azarDe() * 21));
+  // También desde 1e21, donde toFixed pasa a notación exponencial: el número se escribe entero.
+  const valores = [...DIFICILES, null, undefined, NaN, Infinity, -Infinity, 0, -0, 1e20, -1e20, 1e21, -1e21, 123456789e20, Number.MAX_VALUE, -Number.MAX_VALUE, 5e-324, 1234567.891234, -42, 0.1 + 0.2, {}, [], [1], true, 10n];
+  for (let i = 0; i < 300; i++) valores.push((azarDe() - 0.5) * 10 ** Math.floor(azarDe() * 40));
   for (const valor of valores) assert.match(numero(valor), /^(?:-?\d{1,3}(?:\.\d{3})*(?:,\d{1,4})?|—)$/, `numero(${String(valor)})`);
 });
 

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { enLinea, etiquetas, textoDe } from './testing/site.mjs';
-import { pagina, tabla } from './views/layout.mjs';
+import { monto, numero, pagina, tabla } from './views/layout.mjs';
 
 const CONFIG = { modo: 'prueba', marca: { nombre: 'Andes ERP', color: '#1D4ED8' } };
 const armar = (opciones = {}) => pagina(CONFIG, { titulo: 'Ventas', actual: '/ventas', cuerpo: '<h1>Ventas</h1>', ...opciones });
@@ -113,4 +113,13 @@ test('la tabla de una lista va en su caja con desplazamiento propio, y sin filas
   assert.match(html, /<div class="tarjeta tabla-caja">\s*<table class="tabla">/);
   assert.match(html, /<th scope="col" class="num">Folio<\/th><th scope="col">Cliente<\/th>/);
   assert.match(tabla([{ titulo: 'Folio' }], [], '<b>Nada</b>'), /<p class="tarjeta tabla-vacia">&lt;b&gt;Nada&lt;\/b&gt;<\/p>/);
+});
+
+test('numero() escribe entero un número desde 1e21, donde toFixed pasaría a notación exponencial', () => {
+  assert.equal(numero(1e21), '1.000.000.000.000.000.000.000');
+  assert.equal(numero(-1e21), '-1.000.000.000.000.000.000.000');
+  assert.equal(numero(1.5e21), '1.500.000.000.000.000.000.000');
+  assert.equal(numero(999999999999999.9), '999.999.999.999.999,875');
+  assert.equal(monto(-2e21), '-$2.000.000.000.000.000.000.000');
+  assert.equal(numero(Number.MAX_VALUE).replaceAll('.', ''), BigInt(Number.MAX_VALUE).toString());
 });

@@ -55,7 +55,10 @@ export function monto(valor, moneda = 'CLP') {
 // Intl: así no depende de los datos de idioma con que se compiló Node.
 export function numero(valor) {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) return '—';
-  const [entero, decimales] = Math.abs(valor).toFixed(4).split('.');
+  const absoluto = Math.abs(valor);
+  // Desde 1e21, toFixed escribe en notación exponencial («1e+21»). A esa escala un número de JavaScript ya
+  // es entero, y BigInt da todas sus cifras.
+  const [entero, decimales = ''] = absoluto >= 1e21 ? [BigInt(absoluto).toString()] : absoluto.toFixed(4).split('.');
   const conMiles = entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const fraccion = decimales.replace(/0+$/, '');
   return `${valor < 0 ? '-' : ''}${conMiles}${fraccion ? `,${fraccion}` : ''}`;

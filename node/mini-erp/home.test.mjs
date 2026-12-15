@@ -5,7 +5,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { HOSTILES, CRUDOS, respaldoDe } from './testing/backups.mjs';
+import { CLIENTES, HOSTILES, CRUDOS, armarRespaldo, linea, respaldoDe } from './testing/backups.mjs';
 import { cuantas, enLinea, etiquetas, levantarSitio, sinEntidades, textoDe } from './testing/site.mjs';
 import { llegoDelRecorrido } from './app.mjs';
 
@@ -379,4 +379,18 @@ test('toda página con datos lleva los conteos en el menú; sin datos, no', asyn
   // Después de borrar, el menú vuelve a no tener conteos: el índice se descarta con el almacén.
   await fetch(`${sitio.url}/reiniciar`, { method: 'POST', headers: { Origin: sitio.url } });
   assert.deepEqual(conteosDelMenu((await pedir(sitio)).html), {});
+});
+
+// Un respaldo dañado o hecho a mano puede traer un monto de 22 cifras: toFixed lo escribe entonces en notación
+// exponencial («1e+21»), y numero() no puede romper la página por eso.
+test('un monto de más de 21 cifras no rompe el inicio, las listas ni las fichas: se escribe entero', async () => {
+  const zip = armarRespaldo({ ventas: [{ folio: 1, fecha: '2026-05-02', contraparte: CLIENTES[0], lineas: [linea('Cemento 25 kg', 1, 1e21)] }] });
+  const sitio = await sitioCon({ zip, estado: { fase: 'listo', detalle: null } });
+  for (const ruta of ['/', '/?llego=1', '/ventas', '/clientes', '/productos', `/clientes/${CLIENTES[0].rut}`, '/productos/PRD-001']) {
+    const { respuesta, html } = await pedir(sitio, ruta);
+    assert.equal(respuesta.status, 200, ruta);
+    assert.doesNotMatch(html, /e\+21/, ruta);
+  }
+  // Con todas sus cifras: 22, en ocho grupos.
+  assert.match((await pedir(sitio, '/ventas')).html, /\$\d{1,3}(?:\.\d{3}){7}\b/);
 });
