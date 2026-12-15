@@ -285,4 +285,73 @@ export function probarContrato(nombre, abrir) {
       assert.ok(resumen.mejoresClientes.length > 0 && resumen.masVendidos.length > 0);
     });
   });
+
+  // --- Oleada 2: el CSV, el pie y el buscador -------------------------------------------------------
+
+  test(`${nombre}: todas() trae las mismas filas que las páginas de listar, en el mismo orden`, async () => {
+    await conSemilla(SEMILLAS[5], ({ consultas }, r) => {
+      for (const libro of ['ventas', 'compras', 'clientes', 'proveedores', 'productos']) {
+        const entera = consultas.listar(libro, {});
+        for (let vuelta = 0; vuelta < 12; vuelta++) {
+          const params = { orden: r.elegir(libro === 'productos' ? ORDENES.productos : libro === 'ventas' || libro === 'compras' ? ORDENES.documentos : ORDENES.clientes), sentido: r.elegir(['asc', 'desc']) };
+          for (const [dimension, opciones] of Object.entries(entera.filtros.opciones)) if (r.entre(0, 1) === 1) params[dimension] = r.elegir(opciones).valor;
+          const { primera, filas } = todasLasPaginas(consultas, libro, params);
+          const todas = consultas.todas(libro, params);
+          assert.equal(todas.length, primera.total, `${libro} ${JSON.stringify(params)}`);
+          assert.deepEqual(todas.map((f) => f[claveDe(libro)]), filas.map((f) => f[claveDe(libro)]), `${libro} ${JSON.stringify(params)}`);
+        }
+      }
+      for (const libro of ['otro', '__proto__', '', null]) assert.equal(consultas.todas(libro, {}), null, String(libro));
+    });
+  });
+
+  test(`${nombre}: el pie de ventas y compras cuenta lo filtrado y dice qué no entra en el monto`, async () => {
+    await conSemilla(SEMILLAS[0], ({ consultas }, r) => {
+      for (const libro of ['ventas', 'compras']) {
+        const entera = consultas.listar(libro, {});
+        for (let vuelta = 0; vuelta < 10; vuelta++) {
+          const params = {};
+          for (const dimension of ['tipo', 'contraparte', 'mes']) if (r.entre(0, 1) === 1) params[dimension] = r.elegir(entera.filtros.opciones[dimension]).valor;
+          const lista = consultas.listar(libro, params);
+          const todas = consultas.todas(libro, params);
+          assert.equal(lista.pie.documentos, lista.total);
+          assert.equal(lista.pie.fuera, todas.filter((d) => !d.enSuma).length);
+          assert.equal(lista.pie.fuera, [...lista.pie.otrasMonedas, ...lista.pie.fueraDeSuma].reduce((s, f) => s + f.documentos, 0));
+        }
+      }
+    });
+  });
+
+  test(`${nombre}: buscar encuentra cada contraparte por su razón social y cada documento por su folio`, async () => {
+    await conSemilla(SEMILLAS[1], ({ consultas, leer }) => {
+      for (const [cual, grupo] of [['clientes', 'clientes'], ['proveedores', 'proveedores']]) {
+        for (const c of leer(cual)) {
+          const hallado = consultas.buscar(c.razon_social, { tope: 50 }).grupos.find((g) => g.grupo === grupo);
+          assert.ok(hallado?.resultados.some((x) => x.href === `/${cual}/${encodeURIComponent(c.rut)}`), `${cual} ${c.razon_social}`);
+        }
+      }
+      const venta = leer('ventas')[0];
+      const porFolio = consultas.buscar(String(venta.folio), { tope: 50 }).grupos.find((g) => g.grupo === 'ventas');
+      assert.ok(porFolio.resultados.some((x) => x.href === `/ventas/${encodeURIComponent(venta.id)}`));
+      // Lo vacío no busca, y el tope corta cada grupo pero no su total.
+      assert.deepEqual(consultas.buscar('', {}), { q: '', grupos: [], total: 0 });
+      assert.deepEqual(consultas.buscar('   ', {}).grupos, []);
+      const amplio = consultas.buscar('a', { tope: 2 });
+      for (const g of amplio.grupos) assert.ok(g.resultados.length <= 2 && g.total >= g.resultados.length, g.grupo);
+    });
+  });
+
+  test(`${nombre}: productos se filtran por tipo, y un tipo que no existe se ignora`, async () => {
+    await conSemilla(SEMILLAS[2], ({ consultas, leer }) => {
+      const entera = consultas.listar('productos', {});
+      assert.equal(entera.filtros.opciones.tipo.reduce((s, o) => s + o.cuantos, 0), entera.total);
+      for (const { valor, cuantos } of entera.filtros.opciones.tipo) {
+        const filtrada = consultas.listar('productos', { tipo: valor });
+        assert.deepEqual(filtrada.filtros.activos, { tipo: valor });
+        assert.equal(filtrada.total, cuantos);
+        assert.equal(cuantos, leer('productos').filter((p) => p.tipo === valor).length);
+      }
+      for (const tipo of ['otro', '', '__proto__']) assert.deepEqual(consultas.listar('productos', { tipo }).filtros.activos, {}, tipo);
+    });
+  });
 }

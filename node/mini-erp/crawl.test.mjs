@@ -8,17 +8,34 @@ import { readFile } from 'node:fs/promises';
 import { cspDe } from './app.mjs';
 import { CRUDOS, armarRespaldo, descripcionAlAzar, respaldoDe } from './testing/backups.mjs';
 import { WIDGET, cuantas, enLinea, etiquetas, levantarSitio, rastrear as rastrearTodo, textoDe } from './testing/site.mjs';
+import { crearConsultas } from './queries.mjs';
 import { escapar } from './views/layout.mjs';
+import { direccion } from './views/lists.mjs';
 
 const EJEMPLO = await readFile(new URL('../node_modules/enrolamiento/assets/respaldo-de-ejemplo.zip', import.meta.url));
 const CSP = cspDe({ widget: WIDGET });
 const abiertos = [];
 
-// TODO(oleada 2): /buscar todavía no existe. El buscador del encabezado ya apunta ahí (sin JavaScript es un
-// formulario GET), y la Fase 4 agrega la ruta: entonces se saca de esta lista y el rastreo la revisa como
-// a todas.
-const TODAVIA_NO_EXISTEN = ['/buscar'];
-const rastrear = (origen, opciones = {}) => rastrearTodo(origen, { omitir: TODAVIA_NO_EXISTEN, ...opciones });
+// TODO(oleada 2): las fichas (/clientes/<rut>, /proveedores/<rut>, /productos/<código>) las agrega la
+// Fase 3 en otra rama. Las listas y el buscador ya enlazan a ellas: al integrar, esta lista queda vacía y
+// el rastreo las revisa como a todas.
+const TODAVIA_NO_EXISTEN = [/^\/(?:clientes|proveedores|productos)\/[^/]+$/];
+
+// Las listas combinan filtros, orden y página, y cada combinación es una dirección: rastrearlas todas es
+// el producto de las tres (miles de páginas con un respaldo chico). El rastreo pide cada orden de la lista
+// sin filtros, y cada combinación de filtros y cada página una vez, con el orden con que llegó primero
+// (el de omisión: la lista sin filtros enlaza sus filtros antes que sus órdenes). Que el orden se
+// mantenga al filtrar y paginar lo prueban lists.test.mjs y queries.test.mjs.
+function claveDelRastreo(ruta) {
+  const [camino, consulta = ''] = ruta.split('?');
+  if (!/^\/(?:ventas|compras|clientes|proveedores|productos)(?:\.csv)?$/.test(camino)) return ruta;
+  const params = new URLSearchParams(consulta);
+  if (!['tipo', 'contraparte', 'mes', 'pagina'].some((p) => params.has(p))) return ruta;
+  params.delete('orden');
+  params.delete('sentido');
+  return `${camino}?${params}`;
+}
+const rastrear = (origen, opciones = {}) => rastrearTodo(origen, { omitir: TODAVIA_NO_EXISTEN, clave: claveDelRastreo, ...opciones });
 
 // Las rutas que muestran datos de la empresa: ni el navegador ni un proxy las guardan.
 const CON_DATOS = /^\/(?:(?:ventas|compras|clientes|proveedores|productos|buscar)(?:[/.]|$))?$/;
@@ -85,7 +102,29 @@ const RESPALDOS = {
   'un tipo de documento desconocido': () => respaldoDe('tipo_desconocido'),
   'una nota de crédito a un folio ausente': () => respaldoDe('nc_a_folio_ausente'),
   'un respaldo al azar': () => armarRespaldo(descripcionAlAzar(2026)),
+  // Cinco años y más de 50 ventas: las listas tienen más de una página y el filtro de mes, 60 opciones.
+  'cinco años de historia': () => respaldoDe('varios_anios'),
 };
+
+// El rastreo siguió cada filtro, cada orden y cada página de cada lista, y su CSV.
+function revisarQueLlegoATodo(paginas, almacen) {
+  const consultas = crearConsultas(almacen);
+  for (const libro of ['ventas', 'compras', 'clientes', 'proveedores', 'productos']) {
+    const ruta = `/${libro}`;
+    const entera = consultas.listar(libro, {});
+    for (const destino of [ruta, `${ruta}.csv`]) assert.ok(paginas.has(destino), `el rastreo no llegó a ${destino}`);
+    for (let pagina = 2; pagina <= entera.paginas; pagina++) assert.ok(paginas.has(direccion(ruta, { pagina })), `el rastreo no llegó a la página ${pagina} de ${ruta}`);
+    for (const [filtro, opciones] of Object.entries(entera.filtros.opciones)) {
+      // Una sola opción no se ofrece en productos: no hay nada que filtrar.
+      if (libro === 'productos' && opciones.length < 2) continue;
+      for (const { valor } of opciones) {
+        for (const destino of [direccion(ruta, { [filtro]: valor }), direccion(`${ruta}.csv`, { [filtro]: valor })]) assert.ok(paginas.has(destino), `el rastreo no llegó a ${destino}`);
+      }
+    }
+    const ordenes = [...paginas.keys()].filter((r) => r.startsWith(`${ruta}?orden=`) || r.startsWith(`${ruta}?sentido=`));
+    assert.ok(entera.total === 0 || ordenes.length >= 3, `el rastreo no siguió los órdenes de ${ruta}: ${ordenes}`);
+  }
+}
 
 for (const [nombre, zip] of Object.entries(RESPALDOS)) {
   test(`con ${nombre}, toda página que se alcanza desde el inicio cumple las reglas del sitio`, async () => {
@@ -95,9 +134,10 @@ for (const [nombre, zip] of Object.entries(RESPALDOS)) {
     for (const [ruta, pagina] of paginas) revisar(ruta, pagina, empresa);
 
     // El rastreo llegó a todo: las cinco listas, el recorrido y el detalle de cada documento.
-    for (const ruta of ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/recorrido', '/public/app.css', '/marca.css']) {
+    for (const ruta of ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/recorrido', '/buscar', '/public/app.css', '/marca.css']) {
       assert.ok(paginas.has(ruta), `el rastreo no llegó a ${ruta}`);
     }
+    revisarQueLlegoATodo(paginas, sitio.almacen);
     for (const libro of ['ventas', 'compras']) {
       for (const documento of sitio.almacen.leer(libro).items) assert.ok(paginas.has(`/${libro}/${documento.id}`), `el rastreo no llegó a ${libro}/${documento.id}`);
     }

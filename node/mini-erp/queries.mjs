@@ -7,6 +7,8 @@
 //   consultas.listar('ventas', url.searchParams);          // una página de 50, con filtros, orden y pie
 //   consultas.ficha('clientes', '22222222-2');             // o null
 //   consultas.documento('ventas', '11111111-1_33_1201');   // con sus referencias en los dos sentidos, o null
+//   consultas.todas('ventas', url.searchParams);           // las filas de la lista, filtradas y sin paginar (CSV)
+//   consultas.buscar('robles', { tope: 5 });               // lo que calza, por grupo (search.mjs)
 //
 // Hoy lee los JSON del respaldo a través de store.mjs; mañana puede leer un SQLite sin que las pantallas se
 // enteren. Por eso devuelve objetos planos y nunca una lista entera: la suite de contrato de queries.test.mjs
@@ -39,6 +41,7 @@ import {
   totalConSigno,
   vencimientosDe,
 } from './analytics.mjs';
+import { armarIndiceDeBusqueda, buscar as buscarEnIndice } from './search.mjs';
 import { JSON_DEL_RESPALDO } from './store.mjs';
 
 export const POR_PAGINA = 50;
@@ -256,7 +259,7 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
   // Ventas o compras, filtradas por tipo, contraparte y mes. Las opciones de cada filtro cuentan los
   // documentos que quedan con los OTROS filtros aplicados: con ese filtro sin elegir, sus conteos suman el
   // total. Un valor que la lista no tiene se ignora.
-  function listarDocumentos(libro, params) {
+  function filtrarDocumentos(libro, params) {
     const { documentos } = indice().libros[libro];
     const dimensiones = {
       tipo: { de: (d) => String(d.tipo_dte), pedido: (v) => (/^\d+$/.test(v.trim()) ? String(Number(v)) : null) },
@@ -300,40 +303,91 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
     };
 
     const { filas, orden } = ordenar(filtrados, 'documentos', params);
+    return { filtrados, filas, orden, activos, opciones };
+  }
+
+  function listarDocumentos(libro, params) {
+    const { filtrados, filas, orden, activos, opciones } = filtrarDocumentos(libro, params);
     const pagina = paginar(filas, params);
     let monto = 0;
-    let fuera = 0;
-    for (const d of filtrados) {
-      if (entraEnLaSuma(d)) monto += totalConSigno(d);
-      else fuera += 1;
-    }
+    for (const d of filtrados) if (entraEnLaSuma(d)) monto += totalConSigno(d);
     return {
       ...pagina,
       filas: pagina.filas.map(filaDeDocumento),
-      pie: { monto, fuera },
+      // fuera: cuántos de lo filtrado no entran en el monto; otrasMonedas y fueraDeSuma dicen por qué.
+      pie: { monto, documentos: filtrados.length, ...fueraDeLaSuma(filtrados) },
       filtros: { activos, opciones },
       orden,
     };
   }
 
-  // Una lista sin filtros (contrapartes o productos), ordenada y paginada, con la suma en el pie.
-  function listarSinFiltros(filasDeLaLista, tipo, params) {
+  // Una lista sin filtros (contrapartes), ordenada y paginada, con la suma en el pie. `documentos` es el
+  // libro de esas contrapartes: lo que de él no entra en los montos se cuenta en el pie.
+  function listarSinFiltros(filasDeLaLista, tipo, params, documentos = []) {
     const { filas, orden } = ordenar(filasDeLaLista, tipo, params);
     return {
       ...paginar(filas, params),
-      pie: { monto: filasDeLaLista.reduce((suma, f) => suma + f.monto, 0) },
+      pie: { monto: filasDeLaLista.reduce((suma, f) => suma + f.monto, 0), documentos: filasDeLaLista.reduce((suma, f) => suma + f.documentos, 0), ...fueraDeLaSuma(documentos) },
       filtros: { activos: {}, opciones: {} },
       orden,
     };
   }
 
+  // Productos, con un filtro: el tipo (producto o servicio, como lo trae productos.json). Las opciones
+  // cuentan todos los productos; un tipo que la lista no tiene se ignora.
+  function filtrarProductos(params) {
+    const todos = indice().productos.filas;
+    const tipoDelProducto = (p) => (typeof p.tipo === 'string' && p.tipo !== '' ? p.tipo : null);
+    const conteos = new Map();
+    for (const p of todos) if (tipoDelProducto(p) !== null) conteos.set(tipoDelProducto(p), (conteos.get(tipoDelProducto(p)) ?? 0) + 1);
+    const pedido = parametro(params, 'tipo');
+    const activos = pedido !== null && conteos.has(pedido.trim()) ? { tipo: pedido.trim() } : {};
+    const filtrados = Object.hasOwn(activos, 'tipo') ? todos.filter((p) => tipoDelProducto(p) === activos.tipo) : todos;
+    const opciones = { tipo: [...conteos].sort(([a], [b]) => comparar(a, b)).map(([valor, cuantos]) => ({ valor, texto: TIPOS_DE_PRODUCTO[valor] ?? valor, cuantos })) };
+    return { filtrados, ...ordenar(filtrados, 'productos', params), activos, opciones };
+  }
+
+  function listarProductos(params) {
+    const { filtrados, filas, orden, activos, opciones } = filtrarProductos(params);
+    return {
+      ...paginar(filas, params),
+      pie: { monto: filtrados.reduce((suma, p) => suma + p.monto, 0) },
+      filtros: { activos, opciones },
+      orden,
+    };
+  }
+
   // libro: ventas, compras, clientes, proveedores o productos (otro, null). params: URLSearchParams u objeto,
-  // con pagina, orden, sentido y, en ventas y compras, tipo, contraparte y mes.
+  // con pagina, orden, sentido y, en ventas y compras, tipo, contraparte y mes; en productos, tipo.
   function listar(libro, params = {}) {
     if (Object.hasOwn(DOCUMENTOS, libro)) return listarDocumentos(libro, params);
-    if (Object.hasOwn(CONTRAPARTES, libro)) return listarSinFiltros(indice().maestros[libro].filas, 'contrapartes', params);
-    if (libro === 'productos') return listarSinFiltros(indice().productos.filas, 'productos', params);
+    if (Object.hasOwn(CONTRAPARTES, libro)) return listarSinFiltros(indice().maestros[libro].filas, 'contrapartes', params, indice().libros[CONTRAPARTES[libro].libro].documentos);
+    if (libro === 'productos') return listarProductos(params);
     return null;
+  }
+
+  // Todas las filas de una lista con los mismos filtros y el mismo orden que listar, sin paginar: lo que
+  // se exporta a CSV. Las filas son las mismas que trae listar. null si el libro no es una lista.
+  function todas(libro, params = {}) {
+    if (Object.hasOwn(DOCUMENTOS, libro)) return filtrarDocumentos(libro, params).filas.map(filaDeDocumento);
+    if (Object.hasOwn(CONTRAPARTES, libro)) return ordenar(indice().maestros[libro].filas, 'contrapartes', params).filas;
+    if (libro === 'productos') return filtrarProductos(params).filas;
+    return null;
+  }
+
+  // Lo que calza con q en clientes, proveedores, productos, ventas y compras (search.mjs). El índice de la
+  // búsqueda se arma la primera vez que se busca y vive con el de las consultas: se descarta con él cuando
+  // el almacén cambia. Con nombres de contrapartes y productos ya resueltos, como en las listas.
+  function buscar(q, { tope } = {}) {
+    const i = indice();
+    i.busqueda ??= armarIndiceDeBusqueda({
+      clientes: i.maestros.clientes.filas,
+      proveedores: i.maestros.proveedores.filas,
+      productos: i.productos.filas,
+      ventas: i.libros.ventas.documentos,
+      compras: i.libros.compras.documentos,
+    });
+    return buscarEnIndice(i.busqueda, q, { tope });
   }
 
   // La ficha de un cliente o proveedor (clave: el RUT, con o sin puntos) o de un producto (clave: el
@@ -428,9 +482,32 @@ export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
     };
   }
 
-  // buscar(q, { tope = 5 }) lo agrega la Fase 4 con search.mjs, sobre indice(): este es su lugar.
+  return { resumen, listar, todas, buscar, ficha, documento, conteos, indice, estado: () => almacen.estado() };
+}
 
-  return { resumen, listar, ficha, documento, conteos, indice, estado: () => almacen.estado() };
+// Los nombres de los tipos de productos.json; otro tipo se muestra como viene.
+const TIPOS_DE_PRODUCTO = { producto: 'Productos', servicio: 'Servicios' };
+
+// Lo que de una lista de documentos no entra en los montos, y por qué. Cada documento cae en uno solo:
+//   otrasMonedas  de un tipo que suma, en otra moneda: [{ moneda, documentos }]
+//   fueraDeSuma   de un tipo que no suma (guías, facturas de compra, tipos desconocidos): [{ tipo, nombre, documentos }]
+function fueraDeLaSuma(documentos) {
+  const monedas = new Map();
+  const tipos = new Map();
+  for (const d of documentos) {
+    if (!tipoDe(d.tipo_dte).suma) {
+      const clave = String(d.tipo_dte);
+      if (!tipos.has(clave)) tipos.set(clave, { tipo: d.tipo_dte, nombre: tipoDe(d.tipo_dte).nombre ?? d.tipo_dte_nombre ?? null, documentos: 0 });
+      tipos.get(clave).documentos += 1;
+    } else if (monedaDe(d) !== 'CLP') {
+      if (!monedas.has(monedaDe(d))) monedas.set(monedaDe(d), { moneda: monedaDe(d), documentos: 0 });
+      monedas.get(monedaDe(d)).documentos += 1;
+    }
+  }
+  const otrasMonedas = [...monedas.values()].sort((a, b) => comparar(a.moneda, b.moneda));
+  const fueraDeSuma = [...tipos.values()].sort((a, b) => comparar(Number(a.tipo), Number(b.tipo)) || comparar(String(a.tipo), String(b.tipo)));
+  const fuera = [...otrasMonedas, ...fueraDeSuma].reduce((suma, f) => suma + f.documentos, 0);
+  return { fuera, otrasMonedas, fueraDeSuma };
 }
 
 // Una fila de ventas o compras: el documento, con su contraparte ya resuelta, su total y si entra en la suma.

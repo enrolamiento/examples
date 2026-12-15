@@ -7,6 +7,7 @@
 
 export { escapar, fecha, hojaDeMarca, monto, numero } from './views/layout.mjs';
 export { paginaInicio } from './views/home.mjs';
-export { paginaContrapartes, paginaDocumentos, paginaProductos } from './views/lists.mjs';
+export { columnasCsv, paginaContrapartes, paginaDocumentos, paginaProductos } from './views/lists.mjs';
+export { paginaBuscar } from './views/search.mjs';
 export { paginaDocumento } from './views/document.mjs';
 export { paginaNoEncontrada, paginaRecorrido } from './views/journey.mjs';
