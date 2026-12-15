@@ -363,3 +363,71 @@ export function vencimientosDe(ventas, hoy) {
   }
   return plazos;
 }
+
+// --- Maestros: actividad, participación y ventas por mes de cada producto ---------------------------
+
+// Días desde el 1970-01-01 de una fecha AAAA-MM-DD, sin el reloj ni Date (el algoritmo de días civiles de
+// Howard Hinnant). null si no es una fecha.
+function diaCivil(fecha) {
+  if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(fecha)) return null;
+  let y = Number(fecha.slice(0, 4));
+  const m = Number(fecha.slice(5, 7));
+  const d = Number(fecha.slice(8, 10));
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  y -= m <= 2 ? 1 : 0;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+
+// Días entre dos fechas AAAA-MM-DD (hasta − desde), o null.
+export function diasEntre(desde, hasta) {
+  const a = diaCivil(desde);
+  const b = diaCivil(hasta);
+  return a === null || b === null ? null : b - a;
+}
+
+// Hasta cuántos días sin documentos una contraparte sigue activa, y desde cuántos está inactiva.
+export const DIAS_ACTIVO = 90;
+export const DIAS_INACTIVO = 365;
+
+// El estado de un cliente o proveedor respecto de hoy: 'sin_montos' si nada suyo entra en la suma (un
+// proveedor que solo despachó guías), 'activo' con un documento en los últimos 90 días, 'en_riesgo' entre
+// 91 y 365, 'inactivo' después. Mira el último documento de cualquier tipo.
+export function estadoDeActividad({ monto, ultimo }, hoy) {
+  if (!monto) return 'sin_montos';
+  const dias = diasEntre(ultimo, hoy);
+  if (dias === null || dias > DIAS_INACTIVO) return 'inactivo';
+  return dias <= DIAS_ACTIVO ? 'activo' : 'en_riesgo';
+}
+
+// Cuánto suman los primeros `tope` montos positivos respecto del total positivo, como fracción; null si
+// no hay montos positivos.
+export function concentracion(montos, tope = 5) {
+  const positivos = montos.filter((m) => Number.isFinite(m) && m > 0).sort((a, b) => b - a);
+  const total = positivos.reduce((s, m) => s + m, 0);
+  return total > 0 ? positivos.slice(0, tope).reduce((s, m) => s + m, 0) / total : null;
+}
+
+// Lo vendido de cada producto en cada mes del período, neto de notas de crédito y solo en pesos:
+// código → [monto del primer mes, …, del último]. Un producto sin ventas en el período no está.
+export function ventasPorMesDeProducto(ventas, periodo) {
+  const meses = mesesEntre(periodo.desde, periodo.hasta);
+  const posicion = new Map(meses.map((mes, i) => [mes, i]));
+  const porCodigo = new Map();
+  for (const d of ventas) {
+    if (!entraEnLaSuma(d)) continue;
+    const i = posicion.get(mesDe(d.fecha_emision));
+    if (i === undefined) continue;
+    const signo = tipoDe(d.tipo_dte).signo;
+    for (const linea of d.detalle ?? []) {
+      const codigo = linea.codigo_producto;
+      if (typeof codigo !== 'string' || codigo === '') continue;
+      if (!porCodigo.has(codigo)) porCodigo.set(codigo, meses.map(() => 0));
+      porCodigo.get(codigo)[i] += signo * numeroO0(linea.monto);
+    }
+  }
+  return porCodigo;
+}

@@ -209,7 +209,15 @@ export function probarContrato(nombre, abrir) {
       for (const [libro, documentos, lado] of [['clientes', 'ventas', 'receptor'], ['proveedores', 'compras', 'emisor']]) {
         const { primera, filas } = todasLasPaginas(consultas, libro);
         assert.deepEqual(filas.map((f) => f.rut).sort(), leer(libro).map((c) => c.rut).sort());
-        assert.deepEqual(primera.filtros, { activos: {}, opciones: {} });
+        // El filtro por estado: sin pedirlo no hay activos, y sus opciones cuentan a todas.
+        assert.deepEqual(primera.filtros.activos, {});
+        assert.equal(primera.filtros.opciones.estado.reduce((s, o) => s + o.cuantos, 0), filas.length);
+        for (const o of primera.filtros.opciones.estado) {
+          const filtrada = consultas.listar(libro, { estado: o.valor, por_pagina: 500 });
+          assert.equal(filtrada.total, o.cuantos, o.valor);
+          assert.deepEqual(filtrada.filtros.activos, { estado: o.valor });
+        }
+        assert.deepEqual(consultas.listar(libro, { estado: 'otro' }).filtros.activos, {});
         assert.equal(primera.pie.monto, filas.reduce((s, f) => s + f.monto, 0));
         // Todo en pesos y de tipos que suman: el monto es el monto_total del respaldo.
         for (const f of filas) assert.equal(f.monto, leer(libro).find((c) => c.rut === f.rut).monto_total);

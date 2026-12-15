@@ -357,7 +357,7 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 | `/?llego=1` | El tablero con el cartel «Llegó tu empresa», que se cierra con un enlace. El recorrido va acá al llegar el aviso. Solo con `llego=1` exacto y el aviso en «listo»: otro valor, o un aviso que espera, importa o falló, muestra el inicio de siempre. Sin datos, el estado que corresponde |
 | `/ventas`, `/compras` | Los libros, de a 50 por página, sin las guías de despacho. Se filtran por tipo de documento, contraparte y mes, se ordenan por columna, y al pie va el total de lo filtrado, no solo de la página |
 | `/guias` | Las guías de despacho, emitidas y recibidas: trasladan mercadería, no son venta ni compra, así que no suman. Se filtran por emitidas o recibidas, contraparte y mes; el detalle de cada una sigue en `/ventas/<id>` o `/compras/<id>` |
-| `/clientes`, `/proveedores`, `/productos` | Los maestros, paginados y ordenables. Los productos se filtran por producto o servicio |
+| `/clientes`, `/proveedores`, `/productos` | Los maestros, paginados y ordenables, con cuatro cifras arriba. Clientes y proveedores: cuántos están activos (un documento en los últimos 90 días), cuántos son nuevos (el primero en los últimos 12 meses), cuánto suman los cinco primeros y cuántos están en riesgo (sin documentos hace entre 91 y 365 días); se filtran por ese estado, y cada fila dice hace cuánto fue su último documento y su parte del total. Productos: lo vendido mes a mes en los últimos 12 meses, en un gráfico chico por fila, y su parte de lo vendido; se filtran por producto o servicio |
 | `/ventas.csv` y las demás listas con `.csv` | La lista entera, con los mismos filtros y el mismo orden, para abrir en Excel |
 | `/clientes/<RUT>`, `/proveedores/<RUT>` | La ficha: el total, desde cuándo y la última venta o compra, la actividad por mes, el contacto, sus documentos y sus productos |
 | `/productos/<código>` | La ficha: el precio en cada venta, los otros nombres con que aparece en los documentos, quién lo compra y sus movimientos |
@@ -451,10 +451,10 @@ Lo que se copia está en la primera tabla. Lo demás arranca el ejemplo, dibuja 
 | Archivo | Qué hace | ¿Lo copia a su sistema? |
 |---|---|---|
 | [`queries.mjs`](queries.mjs) | La única puerta de las pantallas a los datos: resumen, listas, fichas, documentos y búsqueda, ya filtrados, ordenados y paginados. Arma su índice una vez por importación, y el tablero y cada ficha una vez por índice (las fichas, hasta `TOPE_DE_FICHAS`; pasado el tope, descarta la usada hace más tiempo) | No: su sistema ya consulta su base de datos |
-| [`analytics.mjs`](analytics.mjs) | Las cuentas, puras: cifras, por mes, mejores clientes, lo más vendido, referencias entre documentos y lo que no suma | No |
+| [`analytics.mjs`](analytics.mjs) | Las cuentas, puras: cifras, por mes, mejores clientes, lo más vendido, referencias entre documentos, lo que no suma y el estado de cada contraparte | No |
 | [`search.mjs`](search.mjs) | El buscador, puro: normaliza el texto y busca sin armar expresiones regulares | No |
 | [`csv.mjs`](csv.mjs) | Una lista a CSV, con la guarda contra fórmulas | No |
-| [`views/`](views/) | El HTML de cada pantalla, un archivo por pantalla: `layout`, `home`, `lists`, `records`, `document`, `search`, `journey` y los gráficos SVG de `charts` | No |
+| [`views/`](views/) | El HTML de cada pantalla, un archivo por pantalla: `layout`, `home`, `lists`, `records`, `document`, `search`, `journey`, los gráficos SVG de `charts` y las piezas de los maestros de `maestros` (avatar, nombre legible, hace cuánto) | No |
 | [`views.mjs`](views.mjs) | Reúne lo de `views/` para `app.mjs` y las pruebas | No |
 | [`public/app.css`](public/app.css) | Los estilos, por capas: `base`, `layout`, `componentes`, `pantallas` y `movimiento` | No |
 | [`public/ui.js`](public/ui.js) | El buscador ⌘K, las cifras que cuentan, el cartel de llegada una sola vez, copiar y la confirmación al borrar. Opcional | No |
