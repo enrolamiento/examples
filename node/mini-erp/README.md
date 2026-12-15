@@ -365,11 +365,11 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 Los filtros, el orden y la página van en la dirección, como `GET`:
 `/ventas?tipo=33&contraparte=22222222-2&mes=2026-05&orden=fecha&sentido=desc&pagina=2`. En ventas y compras,
 los filtros van en una barra arriba de la tabla: el tipo de documento como enlaces, y el cliente o proveedor y
-el mes como listas desplegables de un formulario `GET` (son muchas opciones, con nombres largos; cada una dice
-entre paréntesis cuántos documentos trae). La tabla no se desplaza adentro: se desplaza la página, con el
+el mes en un desplegable de enlaces (un `<details>`: son muchas opciones, con nombres largos, y cada una dice
+cuántos documentos trae). La tabla no se desplaza adentro: se desplaza la página, con el
 encabezado de la tabla fijo arriba, y en un teléfono cada documento va como una tarjeta de dos líneas.
-Funcionan sin JavaScript (las listas desplegables, con «Aplicar»), se pueden compartir y la tecla Atrás hace lo
-esperado. Un parámetro desconocido o un valor que no
+Funcionan sin JavaScript, se pueden compartir y la tecla Atrás hace lo esperado. No es un `<select>`: el de
+WebKit se dibuja con estilos en línea, que la CSP bloquea. Un parámetro desconocido o un valor que no
 está en la lista se ignora, y una página fuera de rango se corrige a la más cercana: nunca es un error. En
 las fichas, el RUT va sin puntos, con guion y dígito verificador; el código de un producto va codificado con
 `encodeURIComponent`, y uno con `/` o `..` no tiene ficha.
@@ -381,8 +381,8 @@ entera en memoria.
 
 Con JavaScript, [`public/ui.js`](public/ui.js) agrega:
 
-- **los filtros desplegables que se aplican al elegir**, sin el botón «Aplicar»; la dirección es la misma
-  que daría un enlace y el foco vuelve a la lista que se usó;
+- **los desplegables de filtros**: uno abierto a la vez, se cierran con Esc o con un clic afuera, y con
+  más de 12 opciones un campo para buscar entre ellas, sin tildes ni mayúsculas;
 - **el buscador en un diálogo**, que se abre con ⌘K, Ctrl+K o `/` (pero no mientras se escribe en un campo).
   Pide `/buscar?q=…&formato=json`, el mismo resultado en JSON, y se recorre con las flechas, Enter y Esc;
 - **las cifras del cartel de llegada**, que cuentan hasta su valor. El lector de pantalla lee el valor
@@ -555,7 +555,7 @@ correrlos en el contenedor de Playwright de la misma versión, sin red. CI los c
 |---|---|
 | `de_vacio_a_lleno` | Inicio vacío, el widget con su avance, `completed`, «Simular el aviso», «importando» y el inicio con el cartel de llegada y las cifras del respaldo, con la dirección ya en `/`; volver atrás o recargar no repite el cartel, y su enlace lo cierra |
 | `buscar_y_llegar` | ⌘K, «robles», la ficha, el documento, la nota de crédito enlazada y volver |
-| `listas` | Filtrar (por enlace y por lista desplegable), ordenar, paginar, quitar filtros, la tecla Atrás, descargar el CSV, y que la tabla no tenga su propio desplazamiento vertical |
+| `listas` | Filtrar (por enlace y con el desplegable, que se cierra con Esc o con un clic afuera), ordenar, paginar, quitar filtros, la tecla Atrás, descargar el CSV, y que la tabla no tenga su propio desplazamiento vertical |
 | `solo_teclado` | Los dos primeros sin ratón: el foco siempre visible y en orden, el cartel de llegada se cierra con Enter, y el diálogo devuelve el foco al cerrarse |
 | `telefono` | 390 px: el menú plegable, las tablas que se desplazan de lado en su caja, ventas y compras como tarjetas, y ninguna página más ancha que la pantalla |
 | `sin_movimiento` | Con movimiento reducido no corre ninguna animación ni transición |

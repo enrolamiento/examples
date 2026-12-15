@@ -2407,8 +2407,7 @@
     min-width: 0;
   }
 
-  /* La contraparte y el mes, con «Aplicar» (sin JavaScript) y «Quitar filtros», en una fila que baja
-     de línea cuando no cabe. */
+  /* La contraparte y el mes, con «Quitar filtros», en una fila que baja de línea cuando no cabe. */
   .filtros-fila {
     display: flex;
     flex-wrap: wrap;
@@ -2416,49 +2415,114 @@
     align-items: flex-end;
   }
 
-  .filtros-selectores {
+  /* El cliente o proveedor y el mes: un desplegable propio (un <details> con enlaces), no un <select>:
+     el de WebKit se dibuja con estilos en línea que la CSP bloquea. Cerrado muestra lo elegido y su
+     conteo en una línea; abierto, el panel flota sobre la tabla y se desplaza solo si no cabe. */
+  .filtro-desplegable {
+    position: relative;
+    flex: 1 1 280px;
+    min-width: 0;
+    max-width: 460px;
+  }
+
+  .filtro-desplegable:nth-of-type(2) {
+    flex: 0 1 220px;
+  }
+
+  .desplegable-boton {
     display: flex;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    gap: var(--espacio-3);
-    align-items: flex-end;
-    min-width: 0;
-  }
-
-  .filtro-selector {
-    flex: 1 1 260px;
-    min-width: 0;
-    max-width: 440px;
-  }
-
-  .filtro-selector:last-of-type {
-    flex: 0 1 240px;
-  }
-
-  /* La lista desplegable del navegador, con el aspecto de los campos del ERP. Cerrada, un nombre largo
-     se corta con puntos suspensivos; abierta, el navegador muestra cada opción entera. */
-  .filtro-selector select {
-    width: 100%;
+    align-items: center;
+    gap: var(--espacio-2);
     min-height: 40px;
-    padding: 0 36px 0 12px;
-    overflow: hidden;
+    padding: 0 12px;
     border: 1px solid var(--borde-fuerte);
     border-radius: var(--radio-chico);
     background: var(--superficie);
-    color: var(--texto);
-    font: inherit;
     font-size: 0.93rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    list-style: none;
     cursor: pointer;
   }
 
-  .filtro-selector select:hover {
+  .desplegable-boton::-webkit-details-marker {
+    display: none;
+  }
+
+  /* La flecha: un borde girado, sin imagen ni estilo en línea. */
+  .desplegable-boton::after {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: -3px 2px 0 auto;
+    border-right: 2px solid var(--texto-tenue);
+    border-bottom: 2px solid var(--texto-tenue);
+    transform: rotate(45deg);
+    content: '';
+  }
+
+  .desplegable[open] > .desplegable-boton::after {
+    margin-top: 3px;
+    transform: rotate(-135deg);
+  }
+
+  .desplegable-boton:hover,
+  .desplegable[open] > .desplegable-boton {
     border-color: var(--marca);
   }
 
-  /* Con ui.js la lista se actualiza al elegir: el botón sobra. */
-  [data-aplicar][hidden] {
+  .desplegable-valor {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .desplegable-panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 4px);
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-2);
+    width: max(100%, min(480px, 92vw));
+    max-height: min(420px, 60vh);
+    padding: var(--espacio-2);
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--radio);
+    background: var(--superficie);
+    box-shadow: 0 12px 32px rgb(15 23 42 / 0.16);
+  }
+
+  .desplegable-panel .filtro-opciones {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .desplegable-panel .filtro-opcion:hover,
+  .desplegable-panel .filtro-opcion:focus-visible {
+    background: var(--marca-suave);
+  }
+
+  /* El campo para buscar dentro de las opciones, que agrega ui.js cuando son muchas. */
+  .desplegable-buscar {
+    flex: none;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--radio-chico);
+    font: inherit;
+    font-size: 0.93rem;
+  }
+
+  .desplegable-nada {
+    margin: 0;
+    padding: var(--espacio-2);
+    color: var(--texto-tenue);
+    font-size: 0.9rem;
+  }
+
+  .filtro-opciones li[hidden] {
     display: none;
   }
 
@@ -2591,11 +2655,23 @@
       white-space: nowrap;
     }
 
-    .filtro-selector,
-    .filtro-selector:last-of-type {
+    .filtro-desplegable,
+    .filtro-desplegable:nth-of-type(2) {
       flex: 1 1 100%;
       max-width: none;
     }
+
+    /* En un teléfono el panel va dentro de la página, debajo del botón, con todo el ancho. */
+    .desplegable-panel {
+      position: static;
+      width: 100%;
+      margin-top: 4px;
+    }
+  }
+
+  /* El tipo de documento, en una línea: el espacio que sobra es para el nombre. */
+  .tabla-documentos td:first-child {
+    white-space: nowrap;
   }
 
   /* Un nombre largo de cliente o proveedor ocupa a lo más dos líneas; el nombre entero está en el

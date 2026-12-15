@@ -1,11 +1,10 @@
 // Las listas: productos, clientes, proveedores, ventas y compras. Cada una es una página de
 // queries.listar: 50 filas, con sus filtros, su orden y la suma de lo filtrado en el pie.
 //
-// Filtros, orden y páginas son GET, no JavaScript: funcionan sin él, se pueden compartir y la tecla
-// Atrás hace lo esperado. El tipo de documento, el orden y las páginas son enlaces; la contraparte y el
-// mes, listas desplegables de un formulario GET (son muchas opciones y nombres largos). Cada enlace lleva
-// solo los parámetros que no valen lo de omisión, en un orden fijo: la misma lista tiene una sola
-// dirección. ui.js envía el formulario sin los campos vacíos, así que da esa misma dirección.
+// Filtros, orden y páginas son enlaces GET, no JavaScript: funcionan sin él, se pueden compartir y
+// la tecla Atrás hace lo esperado. Cada enlace lleva solo los parámetros que no valen lo de omisión, en
+// un orden fijo: la misma lista tiene una sola dirección. El tipo de documento va como fichas; la
+// contraparte y el mes, que pueden ser cientos, en un desplegable.
 
 import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
 import { hrefDeFicha } from './records.mjs';
@@ -137,42 +136,28 @@ function fichasDeFiltro(ruta, nombre, titulo, opciones, lista, estado, unidad) {
             </section>`;
 }
 
-// Un filtro de muchas opciones (la contraparte, el mes) como lista desplegable del navegador: no ocupa
-// alto aunque haya cientos, un nombre largo no parte la página, y se salta a una opción escribiendo.
-// Cada opción dice cuántos documentos trae, entre paréntesis. Va dentro del formulario de formularioDeFiltros.
-function selectorDeFiltro(nombre, titulo, opciones, lista) {
+// Un filtro de muchas opciones (la contraparte, el mes) como desplegable: un <details> con todas las
+// opciones como enlaces, con su conteo. Cerrado ocupa una línea aunque haya cientos y muestra lo elegido;
+// abierto, la lista se desplaza en su panel. Sin JavaScript funciona igual (son enlaces); ui.js le suma un
+// campo para buscar adentro y lo cierra con Esc o al hacer clic afuera. No es un <select>: el de WebKit
+// arma su interior con estilos en línea, y la CSP del ERP los bloquea.
+function desplegableDeFiltro(ruta, nombre, titulo, opciones, lista, estado, unidad) {
   const activo = lista.filtros.activos[nombre] ?? null;
-  const total = opciones.reduce((suma, o) => suma + o.cuantos, 0);
-  // Cerrada, la lista muestra la opción elegida: el conteo va corto, entre paréntesis, para que quepa. La
-  // unidad la dice la ayuda del formulario.
-  const opcion = (valor, texto, n) =>
-    `<option value="${escapar(valor)}"${valor === (activo ?? '') ? ' selected' : ''}>${escapar(`${texto} (${numero(n)})`)}</option>`;
+  const enlace = (o) => opcionDeFiltro(direccion(ruta, { ...estado, [nombre]: o.valor }), o.texto ?? o.valor, o.cuantos, o.valor === activo, unidad);
+  const todos = { valor: null, texto: 'Todos', cuantos: opciones.reduce((suma, o) => suma + o.cuantos, 0) };
+  const elegida = opciones.find((o) => o.valor === activo) ?? todos;
   const id = `filtro-${nombre}`;
-  return `<div class="filtro filtro-selector">
-                <label class="filtro-titulo" for="${escapar(id)}">${escapar(titulo)}</label>
-                <select id="${escapar(id)}" name="${escapar(nombre)}" data-filtro>
-                  ${[opcion('', 'Todos', total), ...opciones.map((o) => opcion(o.valor, o.texto ?? o.valor, o.cuantos))].join('\n                  ')}
-                </select>
-              </div>`;
-}
-
-// El formulario de los filtros desplegables: un GET a la misma lista, que conserva los otros filtros y el
-// orden en campos ocultos y vuelve a la primera página. Sin JavaScript se envía con «Aplicar»; con ui.js,
-// al elegir (el botón se esconde y la ayuda lo dice).
-// Los campos van en el orden de PARAMETROS: enviado, el formulario da la misma dirección que un enlace.
-// `desplegables`: los filtros que van como lista desplegable, por el nombre de su parámetro, con su
-// título y sus opciones.
-function formularioDeFiltros(ruta, desplegables, lista, estado, unidad) {
-  const camposHtml = PARAMETROS.filter((p) => p !== 'pagina').map((p) => {
-    if (Object.hasOwn(desplegables, p)) return selectorDeFiltro(p, desplegables[p].titulo, desplegables[p].opciones, lista);
-    const valor = estado[p];
-    return valor === undefined || valor === null || valor === '' ? '' : `<input type="hidden" name="${escapar(p)}" value="${escapar(valor)}">`;
-  });
-  return `<form class="filtros-selectores" method="get" action="${escapar(ruta)}" data-filtros aria-describedby="filtros-ayuda">
-              ${camposHtml.filter(Boolean).join('\n              ')}
-              <button type="submit" class="boton boton-chico" data-aplicar>Aplicar</button>
-              <p class="filtros-ayuda solo-lectores" id="filtros-ayuda" data-ayuda>Entre paréntesis, cuántos ${escapar(unidad[1])} trae cada opción. Elija y pulse Aplicar para filtrar la lista.</p>
-            </form>`;
+  return `<section class="filtro filtro-desplegable" aria-labelledby="${escapar(id)}">
+              <h2 class="filtro-titulo" id="${escapar(id)}">${escapar(titulo)}</h2>
+              <details class="desplegable" data-desplegable>
+                <summary class="desplegable-boton"><span class="desplegable-valor" title="${escapar(elegida.texto ?? elegida.valor)}">${escapar(elegida.texto ?? elegida.valor)}</span><span class="filtro-cuenta"><span class="solo-lectores">, </span>${escapar(numero(elegida.cuantos))}<span class="solo-lectores"> ${escapar(elegida.cuantos === 1 ? unidad[0] : unidad[1])}</span></span></summary>
+                <div class="desplegable-panel">
+                  <ul class="filtro-opciones">
+                    ${[todos, ...opciones].map(enlace).join('\n                    ')}
+                  </ul>
+                </div>
+              </details>
+            </section>`;
 }
 
 // «Quitar filtros»: la misma lista, con el mismo orden y sin filtros. Solo si hay alguno.
@@ -289,7 +274,8 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
           <aside class="filtros filtros-arriba" aria-label="Filtros">
             ${fichasDeFiltro(ruta, 'tipo', 'Tipo de documento', o.tipo ?? [], lista, estado, unidad)}
             <div class="filtros-fila">
-            ${formularioDeFiltros(ruta, { contraparte: { titulo: rotulo, opciones: o.contraparte ?? [] }, mes: { titulo: 'Mes', opciones: o.mes ?? [] } }, lista, estado, unidad)}
+            ${desplegableDeFiltro(ruta, 'contraparte', rotulo, o.contraparte ?? [], lista, estado, unidad)}
+            ${desplegableDeFiltro(ruta, 'mes', 'Mes', o.mes ?? [], lista, estado, unidad)}
             ${quitarFiltros(ruta, columnas, lista)}
             </div>
           </aside>`;

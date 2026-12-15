@@ -260,15 +260,27 @@ const listas = {
     await t.esperarRuta('/ventas?tipo=61&orden=total');
     t.igual(await page.locator('th[aria-sort]').getAttribute('aria-sort'), 'descending', 'y al orden anterior');
 
-    // Elegir un cliente en la lista desplegable filtra al elegir, conserva el tipo y el orden en la
-    // dirección de siempre, y deja el foco en la lista que se usó.
-    t.ok(await page.locator('form[data-filtros] [data-aplicar]').isHidden(), 'con JavaScript no hace falta «Aplicar»');
-    const cliente = page.locator('select#filtro-contraparte');
-    const valor = await cliente.locator('option').nth(1).getAttribute('value');
-    await cliente.selectOption(valor);
-    await t.esperarRuta(`/ventas?tipo=61&contraparte=${valor}&orden=total`);
-    t.igual(await page.locator('select#filtro-contraparte').inputValue(), valor, 'la lista muestra el cliente elegido');
-    t.igual(await page.evaluate(() => document.activeElement?.id), 'filtro-contraparte', 'el foco vuelve a la lista que se usó');
+    // El desplegable del cliente: se abre, Esc lo cierra y devuelve el foco a su botón; un clic afuera
+    // también lo cierra; elegir una opción filtra y conserva el tipo y el orden.
+    const cliente = page.locator('details[data-desplegable]', { has: page.locator('xpath=..//h2[@id="filtro-contraparte"]') });
+    const abierto = () => cliente.evaluate((d) => d.open);
+    await cliente.locator('summary').click();
+    t.ok(await abierto(), 'el desplegable se abre');
+    t.ok(await cliente.locator('.desplegable-panel').isVisible(), 'con sus opciones a la vista');
+    await page.keyboard.press('Escape');
+    t.ok(!(await abierto()), 'Esc lo cierra');
+    t.ok(await cliente.locator('summary').evaluate((e) => e === document.activeElement), 'y el foco vuelve a su botón');
+    await cliente.locator('summary').click();
+    await page.locator('h1').click();
+    t.ok(!(await abierto()), 'un clic afuera lo cierra');
+    await cliente.locator('summary').click();
+    const otro = cliente.locator('a.filtro-opcion').nth(1);
+    const nombre = await textoDe(otro.locator('.filtro-texto'));
+    const destino = await otro.getAttribute('href');
+    t.ok(/^\/ventas\?tipo=61&contraparte=[^&]+&orden=total$/.test(destino), `la opción conserva el tipo y el orden: ${destino}`);
+    await otro.click();
+    await t.esperarRuta(destino);
+    t.igual(await textoDe(page.locator('.desplegable-valor').first()), nombre, 'el botón muestra el cliente elegido');
     t.igual([...new Set(await page.locator('table.tabla-lista tbody .codigo-tipo').allTextContents())], ['61'], 'el tipo elegido se conserva');
   },
 };
@@ -456,13 +468,13 @@ const sinJavascript = {
     await page.locator('section.filtro', { has: page.locator('h2', { hasText: /^Tipo de documento$/ }) }).locator('a.filtro-opcion[href="/ventas?tipo=61"]').click();
     await t.esperarRuta('/ventas?tipo=61');
     t.igual(await page.locator('table.tabla-lista tbody tr.fila-enlace').count(), 3, 'el filtro funciona por enlace');
-    // La lista desplegable, sin JavaScript: se elige y se pulsa «Aplicar». El campo vacío del mes viaja
-    // en la dirección (mes=) y no filtra.
-    await page.locator('select#filtro-contraparte').selectOption('22222222-2');
-    await page.locator('form[data-filtros] [data-aplicar]').click();
-    await t.esperarRuta('/ventas?tipo=61&contraparte=22222222-2&mes=');
+    // El desplegable del cliente, sin JavaScript: un <details> que abre, con enlaces.
+    const cliente = page.locator('details[data-desplegable]').first();
+    await cliente.locator('summary').click();
+    await cliente.locator('a.filtro-opcion[href="/ventas?tipo=61&contraparte=22222222-2"]').click();
+    await t.esperarRuta('/ventas?tipo=61&contraparte=22222222-2');
     const delCliente = await page.locator('table.tabla-lista tbody tr.fila-enlace').count();
-    t.ok(delCliente >= 1 && delCliente <= 3, `«Aplicar» filtra por el cliente y conserva el tipo (${delCliente} filas)`);
+    t.ok(delCliente >= 1 && delCliente <= 3, `el desplegable filtra por el cliente y conserva el tipo (${delCliente} filas)`);
     await page.goBack();
     await t.esperarRuta('/ventas?tipo=61');
     await page.locator(`a[href="${NOTA_DE_CREDITO}"]`).click();
