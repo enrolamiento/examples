@@ -1,0 +1,445 @@
+// La única puerta de las pantallas a los datos: resumen, listas, fichas y documentos, ya filtrados,
+// ordenados y paginados. Es parte de la interfaz del ejemplo, no de la integración: no hace falta copiarlo
+// para integrar.
+//
+//   const consultas = crearConsultas(almacen);
+//   consultas.resumen({ anio: 2025 });                    // el tablero, o null si no hay datos
+//   consultas.listar('ventas', url.searchParams);          // una página de 50, con filtros, orden y pie
+//   consultas.ficha('clientes', '22222222-2');             // o null
+//   consultas.documento('ventas', '11111111-1_33_1201');   // con sus referencias en los dos sentidos, o null
+//
+// Hoy lee los JSON del respaldo a través de store.mjs; mañana puede leer un SQLite sin que las pantallas se
+// enteren. Por eso devuelve objetos planos y nunca una lista entera: la suite de contrato de queries.test.mjs
+// es la que cualquier otra implementación tiene que pasar.
+//
+// Lo que llega del navegador (filtros, orden, página, un RUT o un código) solo se compara con valores de
+// las listas ya leídas: nunca forma una ruta ni una expresión regular. Un parámetro desconocido o inválido
+// se ignora; una página fuera de rango se corrige a la más cercana. Nada de eso es un error.
+//
+// Las cuentas son de analytics.mjs. Acá se arma, una vez por juego de datos, el índice sobre el que se
+// responde todo; se descarta cuando el almacén cambia (un reemplazo o un borrado).
+
+import {
+  catalogoDe,
+  cifrasDe,
+  entraEnLaSuma,
+  fueraDeLasCifras,
+  masVendidosDe,
+  mejoresClientesDe,
+  mesDe,
+  monedaDe,
+  nombreDelMes,
+  periodoDe,
+  porContraparte,
+  porMesDe,
+  porProducto,
+  referencias,
+  textoComparable,
+  tipoDe,
+  totalConSigno,
+  vencimientosDe,
+} from './analytics.mjs';
+import { JSON_DEL_RESPALDO } from './store.mjs';
+
+export const POR_PAGINA = 50;
+
+// Cada libro de documentos: de dónde salen, qué lado es la contraparte y cuál es su ficha.
+const DOCUMENTOS = {
+  ventas: { lado: 'receptor', maestro: 'clientes' },
+  compras: { lado: 'emisor', maestro: 'proveedores' },
+};
+// Cada ficha de contraparte: su maestro y el libro de sus documentos.
+const CONTRAPARTES = {
+  clientes: { libro: 'ventas', lado: 'receptor' },
+  proveedores: { libro: 'compras', lado: 'emisor' },
+};
+
+// Los órdenes de cada lista: el valor por el que se compara y el sentido por omisión. El primero es el de
+// omisión de la lista. A igual valor manda la clave (id, RUT o código), así el orden es total y estable.
+const texto = (valor) => (valor === null || valor === undefined ? '' : String(valor));
+const ORDENES = {
+  documentos: {
+    fecha: { valor: (d) => texto(d.fecha_emision), sentido: 'desc' },
+    folio: { valor: (d) => (typeof d.folio === 'number' ? d.folio : -Infinity), sentido: 'desc' },
+    total: { valor: (d) => totalConSigno(d), sentido: 'desc' },
+    tipo: { valor: (d) => (typeof d.tipo_dte === 'number' ? d.tipo_dte : -Infinity), sentido: 'asc' },
+    contraparte: { valor: (d) => textoComparable(d.contraparte.razon_social), sentido: 'asc' },
+  },
+  contrapartes: {
+    razon_social: { valor: (c) => textoComparable(c.razon_social), sentido: 'asc' },
+    monto: { valor: (c) => c.monto, sentido: 'desc' },
+    documentos: { valor: (c) => c.documentos, sentido: 'desc' },
+    ultimo: { valor: (c) => texto(c.ultimo), sentido: 'desc' },
+    rut: { valor: (c) => c.rut, sentido: 'asc' },
+  },
+  productos: {
+    nombre: { valor: (p) => textoComparable(p.nombre), sentido: 'asc' },
+    codigo: { valor: (p) => texto(p.codigo), sentido: 'asc' },
+    monto: { valor: (p) => p.monto, sentido: 'desc' },
+    precio: { valor: (p) => (typeof p.precio?.ultimo === 'number' ? p.precio.ultimo : -Infinity), sentido: 'desc' },
+  },
+};
+const CLAVE_DE = { documentos: 'id', contrapartes: 'rut', productos: 'codigo' };
+
+const comparar = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+// Un parámetro del pedido como texto, o null. params: URLSearchParams o un objeto; repetido, vale el primero.
+function parametro(params, nombre) {
+  let valor = null;
+  if (params instanceof URLSearchParams) valor = params.get(nombre);
+  else if (params && typeof params === 'object' && Object.hasOwn(params, nombre)) valor = params[nombre];
+  if (Array.isArray(valor)) valor = valor[0];
+  return typeof valor === 'string' || typeof valor === 'number' ? String(valor) : null;
+}
+
+// Un RUT como se guarda en el respaldo: sin puntos ni espacios, con la K en mayúscula.
+const rutComparable = (valor) => (typeof valor === 'string' ? valor.replace(/[.\s]/g, '').toUpperCase() : null);
+
+// La página pedida, corregida a la más cercana válida: sin número, 1; decimal, la redondeada; fuera de
+// rango, la primera o la última.
+function paginaPedida(params, paginas) {
+  const crudo = parametro(params, 'pagina');
+  const numero = crudo === null || crudo.trim() === '' ? 1 : Number(crudo);
+  if (Number.isNaN(numero)) return 1;
+  return Math.min(Math.max(Math.round(numero), 1), paginas);
+}
+
+// Una página de una lista ya ordenada.
+function paginar(lista, params) {
+  const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+  const pagina = paginaPedida(params, paginas);
+  return { filas: lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA), pagina, paginas, total: lista.length, porPagina: POR_PAGINA };
+}
+
+// Ordena una copia de la lista según orden y sentido del pedido; lo inválido vuelve al orden por omisión.
+function ordenar(lista, tipo, params) {
+  const ordenes = ORDENES[tipo];
+  const pedido = parametro(params, 'orden');
+  const campo = pedido !== null && Object.hasOwn(ordenes, pedido) ? pedido : Object.keys(ordenes)[0];
+  const sentidoPedido = parametro(params, 'sentido');
+  const sentido = sentidoPedido === 'asc' || sentidoPedido === 'desc' ? sentidoPedido : ordenes[campo].sentido;
+  const { valor } = ordenes[campo];
+  const clave = CLAVE_DE[tipo];
+  const factor = sentido === 'asc' ? 1 : -1;
+  const ordenada = lista.map((item) => [valor(item), item]).sort(([va, a], [vb, b]) => factor * comparar(va, vb) || comparar(texto(a[clave]), texto(b[clave])));
+  return { filas: ordenada.map(([, item]) => item), orden: { campo, sentido } };
+}
+
+// El día de hoy en la hora de esta máquina, AAAA-MM-DD. Solo si quien crea las consultas no lo da.
+function hoyLocal() {
+  const ahora = new Date();
+  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+}
+
+// El índice de un juego de datos: los documentos con su contraparte, los mapas por id, RUT y código, las
+// referencias en los dos sentidos y los agregados que no dependen del pedido. Se arma de una vez.
+function armarIndice(leer, { catalogo: modoDelCatalogo }) {
+  const json = Object.fromEntries(JSON_DEL_RESPALDO.map((nombre) => [nombre, leer(nombre)]));
+  const itemsDe = (nombre) => (Array.isArray(json[nombre]?.items) ? json[nombre].items : []);
+  const empresaDe = json.ventas?.empresa ?? json.compras?.empresa ?? null;
+  const hayDatos = json.ventas !== null || json.compras !== null;
+
+  const maestros = {};
+  for (const [maestro, { libro, lado }] of Object.entries(CONTRAPARTES)) {
+    const items = itemsDe(maestro);
+    const porRut = new Map(items.filter((c) => typeof c?.rut === 'string').map((c) => [c.rut, c]));
+    const agregados = porContraparte(itemsDe(libro), lado);
+    // La lista: cada contraparte del maestro con lo que calculan los documentos, y las que solo aparecen en
+    // los documentos (un maestro incompleto no las esconde).
+    const filas = [...new Set([...porRut.keys(), ...agregados.keys()])].map((rut) => {
+      const delMaestro = porRut.get(rut) ?? null;
+      const calculado = agregados.get(rut) ?? { monto: 0, fuera: 0, documentos: 0, primero: null, ultimo: null, razon_social: null };
+      return {
+        ...(delMaestro ?? {}),
+        rut,
+        razon_social: delMaestro?.razon_social ?? calculado.razon_social,
+        monto: calculado.monto,
+        fuera: calculado.fuera,
+        documentos: calculado.documentos,
+        primero: calculado.primero,
+        ultimo: calculado.ultimo,
+      };
+    });
+    maestros[maestro] = { filas, porRut: new Map(filas.map((c) => [c.rut, c])) };
+  }
+
+  const libros = {};
+  for (const [libro, { lado, maestro }] of Object.entries(DOCUMENTOS)) {
+    const documentos = itemsDe(libro).map((d) => {
+      const rut = d[lado]?.rut ?? null;
+      return { ...d, contraparte: { rut, razon_social: maestros[maestro].porRut.get(rut)?.razon_social ?? d[lado]?.razon_social ?? null } };
+    });
+    libros[libro] = { documentos, porId: new Map(documentos.map((d) => [d.id, d])), ...referencias(documentos) };
+  }
+
+  const productos = itemsDe('productos');
+  const vendidos = porProducto(itemsDe('ventas'));
+  const filasDeProductos = productos.map((p) => ({ ...p, monto: vendidos.get(p.codigo)?.monto ?? 0, cantidad: vendidos.get(p.codigo)?.cantidad ?? 0 }));
+
+  return {
+    hayDatos,
+    empresa: empresaDe ? { rut: empresaDe.rut ?? null, razon_social: empresaDe.razon_social ?? null } : null,
+    libros,
+    maestros,
+    productos: { filas: filasDeProductos, porCodigo: new Map(filasDeProductos.map((p) => [p.codigo, p])) },
+    faltantes: itemsDe('faltantes'),
+    catalogo: catalogoDe(productos, { modo: modoDelCatalogo }),
+  };
+}
+
+// almacen: el de store.mjs (o cualquiera con leer y estado). Opciones:
+//   hoy       'AAAA-MM-DD', o una función que lo devuelve; por omisión, la fecha de esta máquina
+//   catalogo  'normalizado' o 'sin_normalizar', si quien llama lo sabe por el aviso (`respaldo.catalogo`);
+//             sin él, se decide mirando productos.json (analytics.catalogoDe)
+export function crearConsultas(almacen, { hoy = null, catalogo = null } = {}) {
+  const hoyDe = () => (typeof hoy === 'function' ? hoy() : (hoy ?? hoyLocal()));
+  let guardado = null;
+
+  // El índice del juego de datos actual. Con un almacén que dice su versión, se compara la versión; si no,
+  // se compara qué objetos devuelve leer (el almacén los cambia al reemplazar o borrar).
+  function indice() {
+    if (typeof almacen.version === 'function') {
+      const version = almacen.version();
+      if (guardado?.version !== version) guardado = { version, indice: armarIndice(almacen.leer, { catalogo }) };
+      return guardado.indice;
+    }
+    const leidos = JSON_DEL_RESPALDO.map((nombre) => almacen.leer(nombre));
+    if (!guardado?.leidos?.every((json, i) => json === leidos[i])) {
+      const cache = new Map(JSON_DEL_RESPALDO.map((nombre, i) => [nombre, leidos[i]]));
+      guardado = { leidos, indice: armarIndice((nombre) => cache.get(nombre), { catalogo }) };
+    }
+    return guardado.indice;
+  }
+
+  // Cuántos hay de cada cosa, para el menú de todas las páginas.
+  function conteos() {
+    const i = indice();
+    return {
+      ventas: i.libros.ventas.documentos.length,
+      compras: i.libros.compras.documentos.length,
+      clientes: i.maestros.clientes.filas.length,
+      proveedores: i.maestros.proveedores.filas.length,
+      productos: i.productos.filas.length,
+    };
+  }
+
+  // El tablero. anio: el del selector (un año sin documentos se ignora). null si no hay datos importados.
+  function resumen({ anio = null } = {}) {
+    const i = indice();
+    if (!i.hayDatos) return null;
+    const ventas = i.libros.ventas.documentos;
+    const compras = i.libros.compras.documentos;
+    const hoyDelPedido = hoyDe();
+    const periodo = periodoDe([...ventas, ...compras], { anio, hoy: hoyDelPedido });
+    const nombresDeClientes = new Map(i.maestros.clientes.filas.map((c) => [c.rut, c.razon_social]));
+    const nombresDeProductos = new Map(i.productos.filas.map((p) => [p.codigo, p.nombre]));
+    const fuera = fueraDeLasCifras([...ventas, ...compras], periodo);
+    return {
+      empresa: i.empresa,
+      estado: almacen.estado(),
+      conteos: conteos(),
+      periodo,
+      cifras: cifrasDe({ ventas, compras }, periodo),
+      porMes: porMesDe({ ventas, compras }, periodo),
+      mejoresClientes: mejoresClientesDe(ventas, periodo, { nombres: nombresDeClientes }),
+      masVendidos: masVendidosDe(ventas, periodo, { nombres: nombresDeProductos }),
+      otrasMonedas: fuera.otrasMonedas,
+      fueraDeSuma: fuera.fueraDeSuma,
+      faltantes: i.faltantes,
+      catalogo: i.catalogo,
+      // Las ventas a crédito de toda la historia, según su fecha de vencimiento respecto de hoy.
+      vencimientos: vencimientosDe(ventas, hoyDelPedido),
+      hoy: hoyDelPedido,
+    };
+  }
+
+  // Ventas o compras, filtradas por tipo, contraparte y mes. Las opciones de cada filtro cuentan los
+  // documentos que quedan con los OTROS filtros aplicados: con ese filtro sin elegir, sus conteos suman el
+  // total. Un valor que la lista no tiene se ignora.
+  function listarDocumentos(libro, params) {
+    const { documentos } = indice().libros[libro];
+    const dimensiones = {
+      tipo: { de: (d) => String(d.tipo_dte), pedido: (v) => (/^\d+$/.test(v.trim()) ? String(Number(v)) : null) },
+      contraparte: { de: (d) => d.contraparte.rut, pedido: rutComparable },
+      mes: { de: (d) => mesDe(d.fecha_emision), pedido: (v) => mesDe(v.trim()) },
+    };
+    const nombres = Object.keys(dimensiones);
+    const textos = { tipo: new Map(), contraparte: new Map(), mes: new Map() };
+    const existentes = { tipo: new Set(), contraparte: new Set(), mes: new Set() };
+    for (const d of documentos) {
+      for (const n of nombres) existentes[n].add(dimensiones[n].de(d));
+      if (!textos.tipo.has(String(d.tipo_dte))) textos.tipo.set(String(d.tipo_dte), tipoDe(d.tipo_dte).nombre ?? d.tipo_dte_nombre ?? `Documento tipo ${d.tipo_dte}`);
+      if (d.contraparte.rut !== null && !textos.contraparte.has(d.contraparte.rut)) textos.contraparte.set(d.contraparte.rut, d.contraparte.razon_social ?? d.contraparte.rut);
+    }
+    const activos = {};
+    for (const n of nombres) {
+      const crudo = parametro(params, n);
+      const valor = crudo === null ? null : dimensiones[n].pedido(crudo);
+      if (valor !== null && existentes[n].has(valor)) activos[n] = valor;
+    }
+
+    const conteos = { tipo: new Map(), contraparte: new Map(), mes: new Map() };
+    const filtrados = [];
+    for (const d of documentos) {
+      const claves = Object.fromEntries(nombres.map((n) => [n, dimensiones[n].de(d)]));
+      const fallan = nombres.filter((n) => Object.hasOwn(activos, n) && claves[n] !== activos[n]);
+      if (fallan.length === 0) filtrados.push(d);
+      for (const n of nombres) {
+        // Cuenta para el filtro n si pasa todos los demás.
+        if (claves[n] !== null && (fallan.length === 0 || (fallan.length === 1 && fallan[0] === n))) conteos[n].set(claves[n], (conteos[n].get(claves[n]) ?? 0) + 1);
+      }
+    }
+    for (const n of nombres) if (Object.hasOwn(activos, n) && !conteos[n].has(activos[n])) conteos[n].set(activos[n], 0);
+
+    const opciones = {
+      tipo: [...conteos.tipo].sort(([a], [b]) => Number(a) - Number(b)).map(([valor, cuantos]) => ({ valor, texto: textos.tipo.get(valor), cuantos })),
+      contraparte: [...conteos.contraparte]
+        .map(([valor, cuantos]) => ({ valor, texto: textos.contraparte.get(valor), cuantos }))
+        .sort((a, b) => b.cuantos - a.cuantos || comparar(textoComparable(a.texto), textoComparable(b.texto)) || comparar(a.valor, b.valor)),
+      mes: [...conteos.mes].sort(([a], [b]) => comparar(b, a)).map(([valor, cuantos]) => ({ valor, texto: nombreDelMes(valor), cuantos })),
+    };
+
+    const { filas, orden } = ordenar(filtrados, 'documentos', params);
+    const pagina = paginar(filas, params);
+    let monto = 0;
+    let fuera = 0;
+    for (const d of filtrados) {
+      if (entraEnLaSuma(d)) monto += totalConSigno(d);
+      else fuera += 1;
+    }
+    return {
+      ...pagina,
+      filas: pagina.filas.map(filaDeDocumento),
+      pie: { monto, fuera },
+      filtros: { activos, opciones },
+      orden,
+    };
+  }
+
+  // Una lista sin filtros (contrapartes o productos), ordenada y paginada, con la suma en el pie.
+  function listarSinFiltros(filasDeLaLista, tipo, params) {
+    const { filas, orden } = ordenar(filasDeLaLista, tipo, params);
+    return {
+      ...paginar(filas, params),
+      pie: { monto: filasDeLaLista.reduce((suma, f) => suma + f.monto, 0) },
+      filtros: { activos: {}, opciones: {} },
+      orden,
+    };
+  }
+
+  // libro: ventas, compras, clientes, proveedores o productos (otro, null). params: URLSearchParams u objeto,
+  // con pagina, orden, sentido y, en ventas y compras, tipo, contraparte y mes.
+  function listar(libro, params = {}) {
+    if (Object.hasOwn(DOCUMENTOS, libro)) return listarDocumentos(libro, params);
+    if (Object.hasOwn(CONTRAPARTES, libro)) return listarSinFiltros(indice().maestros[libro].filas, 'contrapartes', params);
+    if (libro === 'productos') return listarSinFiltros(indice().productos.filas, 'productos', params);
+    return null;
+  }
+
+  // La ficha de un cliente o proveedor (clave: el RUT, con o sin puntos) o de un producto (clave: el
+  // código). null si no está. params: la página de sus documentos o movimientos.
+  function ficha(cual, clave, params = {}) {
+    if (typeof clave !== 'string') return null;
+    if (Object.hasOwn(CONTRAPARTES, cual)) return fichaDeContraparte(cual, rutComparable(clave), params);
+    if (cual === 'productos') return fichaDeProducto(clave, params);
+    return null;
+  }
+
+  function fichaDeContraparte(cual, rut, params) {
+    const i = indice();
+    const contraparte = i.maestros[cual].porRut.get(rut);
+    if (!contraparte) return null;
+    const { libro } = CONTRAPARTES[cual];
+    const suyos = i.libros[libro].documentos.filter((d) => d.contraparte.rut === rut);
+    const periodo = periodoDe(suyos, { hoy: hoyDe() });
+    const enPesos = suyos.filter(entraEnLaSuma);
+    // Lo que compró o vendió: en ventas, por código de producto; las líneas de compra no traen código
+    // (regla P4 del respaldo), así que se agrupan por nombre.
+    const productos = new Map();
+    for (const d of enPesos) {
+      const signo = tipoDe(d.tipo_dte).signo;
+      for (const linea of d.detalle ?? []) {
+        const codigo = typeof linea.codigo_producto === 'string' && linea.codigo_producto !== '' ? linea.codigo_producto : null;
+        const llave = codigo ?? `nombre:${textoComparable(linea.nombre)}`;
+        if (!productos.has(llave)) productos.set(llave, { codigo, nombre: (codigo && i.productos.porCodigo.get(codigo)?.nombre) || linea.nombre || null, cantidad: 0, monto: 0 });
+        const p = productos.get(llave);
+        p.cantidad += signo * (Number.isFinite(linea.cantidad) ? linea.cantidad : 0);
+        p.monto += signo * (Number.isFinite(linea.monto) ? linea.monto : 0);
+      }
+    }
+    return {
+      contraparte,
+      cifras: { monto: contraparte.monto, fuera: contraparte.fuera, documentos: contraparte.documentos, primero: contraparte.primero, ultimo: contraparte.ultimo },
+      periodo,
+      porMes: porMesDe({ [libro]: suyos }, periodo).map((m) => ({ mes: m.mes, monto: m[libro] })),
+      // Del más nuevo al más antiguo, paginados como una lista.
+      documentos: filasPaginadas(ordenar(suyos, 'documentos', {}).filas, params),
+      productos: [...productos.values()].sort((a, b) => b.monto - a.monto || comparar(texto(a.codigo ?? a.nombre), texto(b.codigo ?? b.nombre))),
+    };
+  }
+
+  function fichaDeProducto(codigo, params) {
+    const i = indice();
+    const producto = i.productos.porCodigo.get(codigo);
+    if (!producto) return null;
+    const movimientos = [];
+    const precios = [];
+    const clientes = new Map();
+    for (const d of i.libros.ventas.documentos) {
+      for (const linea of d.detalle ?? []) {
+        if (linea.codigo_producto !== codigo) continue;
+        const { signo, suma } = tipoDe(d.tipo_dte);
+        const enSuma = suma && monedaDe(d) === 'CLP';
+        const cantidad = Number.isFinite(linea.cantidad) ? linea.cantidad : 0;
+        const monto = Number.isFinite(linea.monto) ? linea.monto : 0;
+        movimientos.push({ libro: 'ventas', id: d.id, tipo_dte: d.tipo_dte, folio: d.folio, fecha_emision: d.fecha_emision, contraparte: d.contraparte, linea: linea.linea, cantidad, precio: linea.precio_unitario ?? null, monto, signo, enSuma });
+        if (enSuma && signo > 0 && Number.isFinite(linea.precio_unitario)) precios.push({ fecha: d.fecha_emision, precio: linea.precio_unitario, documento: d.id });
+        if (enSuma && d.contraparte.rut !== null) {
+          if (!clientes.has(d.contraparte.rut)) clientes.set(d.contraparte.rut, { rut: d.contraparte.rut, razon_social: d.contraparte.razon_social, cantidad: 0, monto: 0 });
+          clientes.get(d.contraparte.rut).cantidad += signo * cantidad;
+          clientes.get(d.contraparte.rut).monto += signo * monto;
+        }
+      }
+    }
+    movimientos.sort((a, b) => comparar(texto(b.fecha_emision), texto(a.fecha_emision)) || comparar(a.id, b.id) || comparar(a.linea, b.linea));
+    precios.sort((a, b) => comparar(texto(a.fecha), texto(b.fecha)) || comparar(a.documento, b.documento));
+    const fechas = movimientos.map((m) => m.fecha_emision).filter((f) => typeof f === 'string').sort();
+    return {
+      producto,
+      cifras: { monto: producto.monto, cantidad: producto.cantidad, documentos: new Set(movimientos.map((m) => m.id)).size, primero: fechas[0] ?? null, ultimo: fechas.at(-1) ?? null },
+      precios,
+      alias: (Array.isArray(producto.alias) ? producto.alias : []).filter((a) => a !== producto.nombre),
+      movimientos: paginar(movimientos, params),
+      clientes: [...clientes.values()].sort((a, b) => b.monto - a.monto || comparar(a.rut, b.rut)),
+    };
+  }
+
+  // Un documento de ventas o compras por su id, con sus referencias en los dos sentidos. null si no está.
+  function documento(libro, id) {
+    if (!Object.hasOwn(DOCUMENTOS, libro) || typeof id !== 'string') return null;
+    const { porId, refiereA, referidoPor } = indice().libros[libro];
+    const encontrado = porId.get(id);
+    if (!encontrado) return null;
+    const resumido = (otro) => ({ libro, id: otro.id, tipo: otro.tipo_dte, folio: otro.folio, fecha: otro.fecha_emision ?? null });
+    return {
+      documento: encontrado,
+      referidoPor: (referidoPor.get(id) ?? []).map((otro) => resumido(porId.get(otro))),
+      refiereA: refiereA.get(id).map((r) => ({ libro, ...r })),
+    };
+  }
+
+  // buscar(q, { tope = 5 }) lo agrega la Fase 4 con search.mjs, sobre indice(): este es su lugar.
+
+  return { resumen, listar, ficha, documento, conteos, indice, estado: () => almacen.estado() };
+}
+
+// Una fila de ventas o compras: el documento, con su contraparte ya resuelta, su total y si entra en la suma.
+function filaDeDocumento(d) {
+  return { ...d, total: typeof d.totales?.total === 'number' ? d.totales.total : null, enSuma: entraEnLaSuma(d) };
+}
+
+// Una página de documentos de una ficha, con las filas como las de la lista.
+function filasPaginadas(ordenados, params) {
+  const pagina = paginar(ordenados, params);
+  return { ...pagina, filas: pagina.filas.map(filaDeDocumento) };
+}

@@ -30,6 +30,9 @@ export function abrirAlmacen(carpeta) {
   const archivoDeEstado = join(carpeta, 'estado.json');
   // Los JSON ya leídos, hasta el próximo reemplazo. Solo este proceso escribe en la carpeta.
   let leidos = new Map();
+  // Cuántas veces cambió el juego de datos (un reemplazo o un borrado). Quien guarda algo calculado sobre
+  // los datos, como el índice de queries.mjs, lo compara para saber cuándo descartarlo.
+  let cambios = 0;
 
   mkdirSync(carpeta, { recursive: true });
   recuperar();
@@ -110,6 +113,7 @@ export function abrirAlmacen(carpeta) {
       throw error;
     } finally {
       leidos = new Map();
+      cambios += 1;
     }
     if (habia) rmSync(apartada, { recursive: true, force: true });
   }
@@ -119,6 +123,12 @@ export function abrirAlmacen(carpeta) {
     rmSync(actual, { recursive: true, force: true });
     rmSync(archivoDeEstado, { force: true });
     leidos = new Map();
+    cambios += 1;
+  }
+
+  // La versión del juego de datos: cambia con cada reemplazo y cada borrado, nunca vuelve atrás.
+  function version() {
+    return cambios;
   }
 
   // Sin estado anotado, el estado sale de si hay datos.
@@ -146,5 +156,5 @@ export function abrirAlmacen(carpeta) {
     return nuevo;
   }
 
-  return { leer, documento, archivo, resumen, carpetaNueva, reemplazar, borrar, estado, anotar };
+  return { leer, documento, archivo, resumen, carpetaNueva, reemplazar, borrar, estado, anotar, version };
 }

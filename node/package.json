@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "node --test",
+    "test:cobertura": "node --test --experimental-test-coverage --test-coverage-include=mini-erp/analytics.mjs --test-coverage-include=mini-erp/queries.mjs --test-coverage-lines=90 --test-coverage-branches=90",
     "mini-erp": "node --env-file=.env mini-erp/server.mjs",
     "doctor": "enrolamiento --env-file .env doctor",
     "webhooks:probar": "enrolamiento --env-file .env webhooks probar",
