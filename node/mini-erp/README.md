@@ -352,8 +352,9 @@ Además de las de [`node/README.md`](../README.md#configuración):
 | [`config.mjs`](config.mjs) | Lee el entorno: modo, marca, secretos, puerto y carpeta de datos | No: use su configuración |
 | [`store.mjs`](store.mjs) | El almacén de archivos en `datos/` | No: en su sistema, su base de datos |
 | [`simulate.mjs`](simulate.mjs) | Corre el CLI para «Simular el aviso» | No: en producción el aviso lo manda Enrolamiento |
-| [`views.mjs`](views.mjs), [`public/app.css`](public/app.css) | Las pantallas del ERP ficticio | No |
+| [`views.mjs`](views.mjs), [`views/`](views/), [`public/app.css`](public/app.css) | Las pantallas del ERP ficticio: `views.mjs` las reúne y cada una vive en `views/` | No |
 | `*.test.mjs` | Las pruebas, junto a cada archivo | Como guía para las suyas |
+| [`testing/`](testing/) | Lo que usan las pruebas: una fábrica de respaldos y un rastreador del sitio | No |
 
 `app.mjs` recibe hechos el almacén, el receptor de avisos y quién crea las sesiones; el receptor recibe quién
 descarga. Así su sistema cambia una pieza (su base de datos en vez de `store.mjs`, por ejemplo) sin tocar las
@@ -367,6 +368,11 @@ nosniff`.
 Las pruebas corren en su máquina, sin salir a la red: una API falsa, y el CLI contra el ERP con un secreto de
 prueba. Una imita el aviso de prueba de Enrolamiento, con `respaldo.url` en `https://api.enrolamiento.cl`: el
 `fetch` de esa prueba lleva la API y el almacenamiento `https` a la API falsa.
+
+`crawl.test.mjs` recorre el sitio entero desde el inicio, con el respaldo de ejemplo y con respaldos armados
+para la prueba (vacío, con datos hostiles, con varias monedas, con documentos faltantes), y revisa en cada
+página la política de seguridad, que no haya enlaces rotos y que ningún dato llegue sin escapar.
+`structure.test.mjs` lee el fuente: cuida que las pantallas no se mezclen con la integración.
 
 ```bash
 npm test                                  # todos los ejemplos
