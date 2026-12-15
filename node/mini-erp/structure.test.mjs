@@ -121,6 +121,8 @@ test('G6: ninguna ruta arma una expresión regular con un valor que llega del pe
 test('la cobertura mide los cuatro módulos puros del plan: analytics, queries, search y csv', async () => {
   const { scripts } = JSON.parse(await leer('../package.json'));
   for (const modulo of ['analytics', 'queries', 'search', 'csv']) assert.ok(scripts['test:cobertura'].split(' ').includes(`--test-coverage-include=mini-erp/${modulo}.mjs`), modulo);
+  // Y CI lo corre: un umbral que nadie mide no protege nada.
+  assert.match(await leer('../../.github/workflows/ci.yml'), /^\s+run: npm run test:cobertura$/m);
 });
 
 test('las cuentas son puras y las consultas son la única puerta: analytics no importa nada ni mira el reloj', async () => {

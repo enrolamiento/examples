@@ -31,6 +31,10 @@ jobs:
           cache-dependency-path: node/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm test
+      # El umbral de 90 % de los módulos puros del Mini ERP (analytics, queries, search y csv). En una sola
+      # pata: corre la suite otra vez, y el resultado no cambia con la versión de Node.
+      - if: matrix.node == 24
+        run: npm run test:cobertura
 
   # Los recorridos del Mini ERP en Chromium y WebKit, en escritorio y teléfono (node/mini-erp/e2e). Pata aparte:
   # Playwright y axe-core son de e2e/, no del ejemplo que se baja. Nada sale a la red: no hay
