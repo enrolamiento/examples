@@ -9,14 +9,22 @@
 import { readFile } from 'node:fs/promises';
 import { ErrorDeApi, ErrorDeAutenticacion, ErrorDeConfiguracion } from 'enrolamiento';
 import { SIN_RUT } from './config.mjs';
+import { escribirCsv } from './csv.mjs';
 import { leerCuerpo } from './notices.mjs';
+import { crearConsultas } from './queries.mjs';
 import { sinDirecciones } from './simulate.mjs';
 import { FORMA_DEL_ID } from './store.mjs';
 import {
+  claveDeFicha,
+  columnasCsv,
   hojaDeMarca,
+  hrefDeFicha,
+  paginaBuscar,
   paginaContrapartes,
   paginaDocumento,
   paginaDocumentos,
+  paginaFichaContraparte,
+  paginaFichaProducto,
   paginaInicio,
   paginaNoEncontrada,
   paginaProductos,
@@ -27,11 +35,26 @@ import {
 const PUBLICOS = {
   '/public/app.css': ['./public/app.css', 'text/css; charset=utf-8'],
   '/public/journey.js': ['./public/journey.js', 'text/javascript; charset=utf-8'],
+  '/public/ui.js': ['./public/ui.js', 'text/javascript; charset=utf-8'],
 };
+
+// Cuántos resultados por grupo: pocos en el diálogo de ui.js, que se recorre con flechas; más en la
+// página, que se lee.
+const TOPE_DEL_DIALOGO = 5;
+const TOPE_DE_LA_PAGINA = 20;
 
 // Lo propio, más el script y el iframe del widget. 'self' en frame-src es para el PDF de los
 // documentos, que se sirve desde este mismo origen. Sin 'unsafe-inline': las páginas no lo necesitan.
 export const cspDe = (config) => `default-src 'self'; script-src 'self' ${config.widget}; frame-src 'self' ${config.widget}; object-src 'none'`;
+
+// Si el inicio muestra el cartel «Llegó tu empresa»: solo con un único llego=1, exacto, y con el aviso en
+// listo. Otro valor (llego=0, llego=true, llego=1 repetido o junto a otro) no es el del recorrido. Y con el
+// aviso en otra fase el cartel mentiría: «importando» o «esperando» con datos es un respaldo nuevo que aún no
+// está, y «error» es uno que no llegó; lo que se ve son los datos de antes. Sin datos, la vista no lo muestra.
+export function llegoDelRecorrido(url, estado) {
+  const valores = url.searchParams.getAll('llego');
+  return valores.length === 1 && valores[0] === '1' && estado?.fase === 'listo';
+}
 
 export const json = (respuesta, status, cuerpo) =>
   respuesta
@@ -56,10 +79,28 @@ export async function servirPublico(respuesta, [archivo, tipo]) {
 // cabeceras: las que se suman a cada página, o ninguna.
 export function crearErp({ config, almacen, receptor, simulador = null, sesiones, origenes, exigirOrigen = false, cabeceras = {} }) {
   const CSP = cspDe(config);
+  // La única puerta de las pantallas a los datos: el tablero, los conteos del menú, las listas (filtra,
+  // ordena, pagina), las fichas, el documento y el buscador. Arma su índice una vez por juego de datos.
+  // El buscador enlaza cada resultado con la misma regla de las fichas que se sirven abajo.
+  const consultas = crearConsultas(almacen, { enlaceDeFicha: hrefDeFicha });
 
   const html = (respuesta, status, contenido) =>
     respuesta
       .writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', ...cabeceras })
+      .end(contenido);
+
+  // Una página con datos de la empresa: ni el navegador ni un proxy la guardan. Así, después de «Borrar
+  // los datos» o de cerrar la sesión en su sistema, la tecla Atrás no muestra lo que ya no debería verse.
+  // Va después de `cabeceras`: quien arma el ERP no la afloja sin querer.
+  const conDatos = (respuesta, status, contenido) =>
+    respuesta
+      .writeHead(status, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': CSP,
+        'X-Content-Type-Options': 'nosniff',
+        ...cabeceras,
+        'Cache-Control': 'no-store',
+      })
       .end(contenido);
 
   // POST /sesion. En su sistema esta ruta exige la sesión de su usuario: quien no inició sesión no pide
@@ -101,12 +142,45 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
     despues?.catch((error) => console.error(error));
   }
 
-  // Una lista del respaldo. Sin nada importado, lleva al inicio, que invita a traer la empresa.
-  const lista = (nombre, vista) => (pedido, respuesta) => {
-    const datos = almacen.leer(nombre);
-    if (datos === null) redirigir(respuesta, '/');
-    else html(respuesta, 200, vista(datos));
+  // Una lista del respaldo, una página de 50 con los filtros, el orden y la página de la query. Lo que
+  // llega en la query solo se compara con los valores de la lista (queries.mjs); lo desconocido se ignora.
+  // Sin nada importado, lleva al inicio, que invita a traer la empresa.
+  const lista = (nombre, vista) => (pedido, respuesta, url) => {
+    if (almacen.leer(nombre) === null) return redirigir(respuesta, '/');
+    conDatos(respuesta, 200, vista(consultas.listar(nombre, url.searchParams), { conteos: consultas.conteos() }));
   };
+
+  // /ventas.csv y las demás: la misma lista, con los mismos filtros y el mismo orden, entera. Se escribe
+  // por partes (csv.mjs): una empresa con 20.000 documentos no arma el archivo entero en memoria.
+  const csv = (nombre) => async (pedido, respuesta, url) => {
+    if (almacen.leer(nombre) === null) return redirigir(respuesta, '/');
+    const filas = consultas.todas(nombre, url.searchParams);
+    respuesta.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${nombre}.csv"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    });
+    await escribirCsv(respuesta, filas, columnasCsv(nombre));
+  };
+
+  // GET /buscar?q=…: la página con lo que calza, por grupo. Con formato=json, el mismo resultado para el
+  // diálogo de ui.js. La consulta se compara como texto (search.mjs): nunca forma una expresión regular.
+  function buscar(pedido, respuesta, url) {
+    const q = url.searchParams.get('q') ?? '';
+    if (url.searchParams.get('formato') === 'json') return json(respuesta, 200, consultas.buscar(q, { tope: TOPE_DEL_DIALOGO }));
+    const resultado = consultas.buscar(q, { tope: TOPE_DE_LA_PAGINA });
+    const hayDatos = consultas.indice().hayDatos;
+    conDatos(respuesta, 200, paginaBuscar(config, resultado, { conteos: hayDatos ? consultas.conteos() : null, sugerencias: hayDatos ? sugerencias() : [], hayDatos }));
+  }
+
+  // Búsquedas que encuentran algo, para la página sin consulta o sin resultados: el cliente que más
+  // compra, el producto más vendido y el folio de la última venta. Salen de los datos, no se inventan.
+  function sugerencias() {
+    const primero = (libro, params, campo) => consultas.listar(libro, params)?.filas[0]?.[campo];
+    const textos = [primero('clientes', { orden: 'monto' }, 'razon_social'), primero('productos', { orden: 'monto' }, 'nombre'), primero('ventas', {}, 'folio')];
+    return [...new Set(textos.filter((t) => (typeof t === 'string' && t.trim() !== '') || Number.isFinite(t)).map(String))];
+  }
 
   // Ventas y compras, y la carpeta del almacén donde están sus XML y PDF.
   const SENTIDO_DE = { ventas: 'emitidos', compras: 'recibidos' };
@@ -129,7 +203,7 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
           'Content-Disposition': `inline; filename="${id}.pdf"`,
           'X-Content-Type-Options': 'nosniff',
           'X-Frame-Options': 'SAMEORIGIN',
-          'Cache-Control': 'no-cache',
+          'Cache-Control': 'no-store',
         })
         .end(pdf);
     }
@@ -142,13 +216,46 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
           'Content-Type': 'application/xml',
           'Content-Disposition': `attachment; filename="${id}.xml"`,
           'X-Content-Type-Options': 'nosniff',
-          'Cache-Control': 'no-cache',
+          'Cache-Control': 'no-store',
         })
         .end(xml);
     }
     const xml = almacen.archivo(sentido, id, 'xml');
     const hayPdf = almacen.archivo(sentido, id, 'pdf') !== null;
-    html(respuesta, 200, paginaDocumento(config, libro, documento, { xml, hayPdf }));
+    // Sus referencias en los dos sentidos, su contraparte y el producto de cada línea.
+    const consulta = consultas.documento(libro, id);
+    conDatos(
+      respuesta,
+      200,
+      paginaDocumento(config, libro, consulta?.documento ?? documento, {
+        xml,
+        hayPdf,
+        refiereA: consulta?.refiereA ?? null,
+        referidoPor: consulta?.referidoPor ?? [],
+        contraparte: consulta?.contraparte ?? null,
+        lineas: consulta?.lineas ?? [],
+        conteos: consultas.conteos(),
+      }),
+    );
+  }
+
+  // /clientes/<rut>, /proveedores/<rut> y /productos/<código>: un solo tramo después de la lista.
+  const RUTA_DE_FICHA = /^\/(clientes|proveedores|productos)\/([^/]+)$/;
+
+  // La clave llega en la URL y solo se compara con las listas ya leídas: nunca forma una ruta de disco.
+  // Una que no puede ser una clave (con %2F, .., un RUT sin su forma) es 404 sin consultar nada; una que
+  // no está, o que es de la otra lista, también.
+  function servirFicha(respuesta, url, cual, crudo) {
+    let clave = null;
+    try {
+      clave = claveDeFicha(cual, decodeURIComponent(crudo));
+    } catch {
+      // Un % mal formado no es una clave.
+    }
+    const ficha = clave === null ? null : consultas.ficha(cual, clave, url.searchParams);
+    if (!ficha) return html(respuesta, 404, paginaNoEncontrada(config));
+    const conteos = consultas.conteos();
+    conDatos(respuesta, 200, cual === 'productos' ? paginaFichaProducto(config, ficha, { conteos }) : paginaFichaContraparte(config, cual, ficha, { conteos }));
   }
 
   // Un formulario de otro sitio puede apuntar a este ERP. El navegador manda su Origin en un POST: se acepta
@@ -181,7 +288,21 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
   }
 
   const RUTAS = {
-    'GET /': (pedido, respuesta) => html(respuesta, 200, paginaInicio(config, almacen.resumen())),
+    // El inicio va sin guardar aunque esté vacío: muestra lo que hay en el almacén, que cambia. ?anio=
+    // elige el año de las cifras (uno sin documentos se ignora) y ?llego=1, al volver del recorrido, el
+    // cartel de llegada.
+    'GET /': (pedido, respuesta, url) => {
+      const estado = almacen.estado();
+      return conDatos(
+        respuesta,
+        200,
+        paginaInicio(config, {
+          resumen: consultas.resumen({ anio: url.searchParams.get('anio') }),
+          estado,
+          llego: llegoDelRecorrido(url, estado),
+        }),
+      );
+    },
     'GET /recorrido': (pedido, respuesta) => html(respuesta, 200, paginaRecorrido(config)),
     // El navegador pide un ícono por su cuenta. El ERP no tiene uno: 204 y sin un 404 en la consola.
     'GET /favicon.ico': (pedido, respuesta) => respuesta.writeHead(204, { 'Cache-Control': 'max-age=86400' }).end(),
@@ -192,11 +313,17 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
     'POST /sesion': crearSesion,
     'POST /webhooks/certificacion': recibirAviso,
     'POST /webhooks/respaldo': recibirAviso,
-    'GET /productos': lista('productos', (datos) => paginaProductos(config, datos)),
-    'GET /clientes': lista('clientes', (datos) => paginaContrapartes(config, 'clientes', datos)),
-    'GET /proveedores': lista('proveedores', (datos) => paginaContrapartes(config, 'proveedores', datos)),
-    'GET /ventas': lista('ventas', (datos) => paginaDocumentos(config, 'ventas', datos)),
-    'GET /compras': lista('compras', (datos) => paginaDocumentos(config, 'compras', datos)),
+    'GET /productos': lista('productos', (datos, extras) => paginaProductos(config, datos, extras)),
+    'GET /clientes': lista('clientes', (datos, extras) => paginaContrapartes(config, 'clientes', datos, extras)),
+    'GET /proveedores': lista('proveedores', (datos, extras) => paginaContrapartes(config, 'proveedores', datos, extras)),
+    'GET /ventas': lista('ventas', (datos, extras) => paginaDocumentos(config, 'ventas', datos, extras)),
+    'GET /compras': lista('compras', (datos, extras) => paginaDocumentos(config, 'compras', datos, extras)),
+    'GET /productos.csv': csv('productos'),
+    'GET /clientes.csv': csv('clientes'),
+    'GET /proveedores.csv': csv('proveedores'),
+    'GET /ventas.csv': csv('ventas'),
+    'GET /compras.csv': csv('compras'),
+    'GET /buscar': buscar,
     'POST /reiniciar': reiniciar,
     // Borrar no va por GET: un enlace o una precarga del navegador no deben poder hacerlo.
     'GET /reiniciar': (pedido, respuesta) => texto(respuesta, 405, 'Use el botón «Borrar los datos» del inicio.', { Allow: 'POST' }),
@@ -211,6 +338,7 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
     if (ruta) await ruta(pedido, respuesta, url);
     else if (pedido.method === 'GET' && Object.hasOwn(PUBLICOS, url.pathname)) await servirPublico(respuesta, PUBLICOS[url.pathname]);
     else if (pedido.method === 'GET' && RUTA_DE_DOCUMENTO.test(url.pathname)) servirDocumento(respuesta, ...RUTA_DE_DOCUMENTO.exec(url.pathname).slice(1));
+    else if (pedido.method === 'GET' && RUTA_DE_FICHA.test(url.pathname)) servirFicha(respuesta, url, ...RUTA_DE_FICHA.exec(url.pathname).slice(1));
     else html(respuesta, 404, paginaNoEncontrada(config));
   }
 

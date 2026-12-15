@@ -49,10 +49,12 @@ de Enrolamiento, es el secreto de su suscripción de prueba ([Aviso real de prue
 3. La página pasa a **Esperando el aviso**. Pulse **Simular el aviso**: debajo aparecen el comando y su salida,
    línea por línea.
 4. Cuando el respaldo queda importado, la página vuelve al inicio con la empresa, «Ferretería El Faro SpA»
-   (`11111111-1`), y cuántos productos, clientes, proveedores, ventas y compras trajo. Cada lista se abre desde
-   ahí. El detalle de una venta o una compra trae el encabezado, las líneas, los totales, el PDF y el XML, con
-   botones para descargar los dos.
-5. Para repetir la demo, pulse **Borrar los datos**, en «Empezar de nuevo», al pie del inicio.
+   (`11111111-1`): sus ventas y compras del período, el IVA, las ventas por mes, los mejores clientes, lo que
+   más vende y cuántos productos, clientes, proveedores, ventas y compras trajo. Desde ahí se abre cada lista,
+   la ficha de cada cliente, proveedor o producto, y cada documento, con su PDF, su XML y sus referencias.
+   [Las pantallas](#las-pantallas) dice qué hay en cada una.
+5. Para repetir la demo, pulse **Borrar los datos**, en «Empezar de nuevo», al pie del inicio. Antes de borrar, la
+   página pide confirmación con el nombre de la empresa.
 
 La sesión de prueba no consulta al SII, no crea una certificación y no descuenta cupos.
 
@@ -120,7 +122,7 @@ ejemplo de ese RUT y lo importa, igual que con uno real. Sigue en modo prueba: n
 `MINI_ERP_RUT`. La sesión de prueba no descuenta cupos.
 
 `respaldo.bytes` es el tamaño del `.zip` de ejemplo. La guía lo define como entero o `null`: si llega en `null`, el
-ERP toma el tamaño del `Content-Length` del archivo, con el mismo [tope](#el-tope-de-tamaño).
+ERP toma el tamaño del `Content-Length` del archivo, con el mismo [tope](#el-tamaño-en-memoria-o-por-partes).
 
 1. Abra un túnel `https` hacia el puerto del ERP, con uno de estos comandos (cambie 3000 por su `PUERTO`, si lo
    cambió):
@@ -340,7 +342,79 @@ Además de las de [`node/README.md`](../README.md#configuración):
 | `ENROLAMIENTO_WIDGET` | Opcional: otro origen del script del widget | `https://widget.enrolamiento.cl` |
 | `ENROLAMIENTO_URL` | Opcional: otra dirección de la API | `https://api.enrolamiento.cl` |
 
+## Las pantallas
+
+Lo que la empresa ve después de traer sus datos: un tablero, las listas, las fichas, los documentos y un
+buscador. Es la interfaz del ERP ficticio, no la integración: muestra y busca lo que trajo el respaldo, sin crear
+ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles copiar](#los-archivos-y-cuáles-copiar)).
+
+| Ruta | Qué muestra |
+|---|---|
+| `/` | El inicio. Sin datos, la invitación a traer la empresa y «Cómo funciona». Mientras espera el aviso o importa, qué falta y dónde seguirlo; si la importación falló, el motivo y qué hacer. Con datos, el tablero: ventas, compras, IVA débito menos crédito y lo vendido a crédito; las ventas por mes, los mejores clientes, lo que más vende, el catálogo y lo que trajo el respaldo |
+| `/?anio=2025` | Las cifras de un año. El selector de año aparece solo con más de un año de historia, y un año sin documentos se ignora |
+| `/?llego=1` | El tablero con el cartel «Llegó tu empresa», que se cierra con un enlace. El recorrido va acá al llegar el aviso. Solo con `llego=1` exacto y el aviso en «listo»: otro valor, o un aviso que espera, importa o falló, muestra el inicio de siempre. Sin datos, el estado que corresponde |
+| `/ventas`, `/compras` | Los libros, de a 50 por página. Se filtran por tipo de documento, contraparte y mes, se ordenan por columna, y al pie va el total de lo filtrado, no solo de la página |
+| `/clientes`, `/proveedores`, `/productos` | Los maestros, paginados y ordenables. Los productos se filtran por producto o servicio |
+| `/ventas.csv` y las demás listas con `.csv` | La lista entera, con los mismos filtros y el mismo orden, para abrir en Excel |
+| `/clientes/<RUT>`, `/proveedores/<RUT>` | La ficha: el total, desde cuándo y la última venta o compra, la actividad por mes, el contacto, sus documentos y sus productos |
+| `/productos/<código>` | La ficha: el precio en cada venta, los otros nombres con que aparece en los documentos, quién lo compra y sus movimientos |
+| `/ventas/<id>`, `/compras/<id>` | El documento: el PDF, la línea de tiempo, las referencias en los dos sentidos, su contraparte y sus productos enlazados, el detalle, los totales y el XML plegado. En una compra, a cuánto la empresa compra cada producto y a cuánto lo vende |
+| `/buscar?q=…` | Lo que calza con la consulta, por grupo: clientes, proveedores, productos, ventas y compras. Busca por nombre, RUT con o sin puntos, folio o código, sin importar tildes ni mayúsculas |
+| `/recorrido` | Traer empresa: el widget, el avance de la copia, «Esperando el aviso» y «Simular el aviso» |
+
+Los filtros, el orden y la página van en la dirección, como enlaces `GET`:
+`/ventas?tipo=33&contraparte=22222222-2&mes=2026-05&orden=fecha&sentido=desc&pagina=2`. Funcionan sin
+JavaScript, se pueden compartir y la tecla Atrás hace lo esperado. Un parámetro desconocido o un valor que no
+está en la lista se ignora, y una página fuera de rango se corrige a la más cercana: nunca es un error. En
+las fichas, el RUT va sin puntos, con guion y dígito verificador; el código de un producto va codificado con
+`encodeURIComponent`, y uno con `/` o `..` no tiene ficha.
+
+El CSV lleva BOM, punto y coma entre columnas y coma decimal, como lo abre un Excel en español. Una celda
+de texto que empieza con `=`, `+`, `-`, `@`, una tabulación o un retorno sale con un apóstrofo delante: un dato
+del respaldo no se ejecuta como fórmula. Se escribe por partes: una lista de miles de documentos no se arma
+entera en memoria.
+
+Con JavaScript, [`public/ui.js`](public/ui.js) agrega:
+
+- **el buscador en un diálogo**, que se abre con ⌘K, Ctrl+K o `/` (pero no mientras se escribe en un campo).
+  Pide `/buscar?q=…&formato=json`, el mismo resultado en JSON, y se recorre con las flechas, Enter y Esc;
+- **las cifras del cartel de llegada**, que cuentan hasta su valor. El lector de pantalla lee el valor
+  final, y con movimiento reducido no cuentan;
+- **el cartel de llegada una sola vez**: con el cartel en pantalla, la dirección pierde el `?llego=1`
+  (`history.replaceState`), así recargar o volver atrás muestra el inicio sin el cartel;
+- **copiar el RUT o el folio**, con un aviso para el lector de pantalla;
+- **la confirmación antes de borrar los datos**, con el nombre de la empresa.
+
+Sin JavaScript todo funciona igual: el buscador es un formulario que lleva a `/buscar`, las cifras ya están
+escritas y el formulario de borrar envía.
+
+### Lo que las cifras dicen, y lo que no
+
+Las cifras salen solo del respaldo, y no afirman lo que el respaldo no sabe:
+
+- **Son montos con IVA, solo en pesos.** Las notas de crédito (61 y 112) restan. Un documento en otra moneda,
+  una guía de despacho (52), una factura de compra (46) o un tipo que el ERP no conoce no entra en la suma: se
+  cuenta aparte, en «Fuera de las cifras», y en las listas y las fichas dice «No entra en el total».
+- **Cada cifra dice de qué período es.** Por omisión, los últimos 12 meses con datos.
+- **No hay «pagado» ni «por cobrar».** El respaldo trae la forma de pago y el vencimiento, no los pagos: el
+  tablero dice «Vendido a crédito» y el documento, «el respaldo no dice si se pagó».
+- **Si el respaldo trae `faltantes.json`**, el inicio dice cuántos documentos faltan y cuáles, y que las cifras
+  no los incluyen.
+- **Si el catálogo llegó sin normalizar**, el bloque «Catálogo ordenado solo» no aparece.
+- **«Lo compras a… y lo vendes a…»** compara solo las líneas de una compra cuyo nombre calza exacto con un
+  producto del catálogo, y en pesos de los dos lados.
+
+La tabla de tipos de documento está en [`analytics.mjs`](analytics.mjs) (`TIPOS_DE_DTE`). Las pruebas comprueban
+que, en cada respaldo que arman, lo que suman por cliente y por proveedor más lo que queda fuera da el
+`monto_total` de `clientes.json` y `proveedores.json`.
+
 ## Los archivos, y cuáles copiar
+
+Lo que se copia está en la primera tabla. Lo demás arranca el ejemplo, dibuja el ERP ficticio o lo prueba, y
+**no hace falta copiarlo para integrar**: ni `views/`, ni `queries.mjs`, `analytics.mjs`, `search.mjs` y
+`csv.mjs`, ni `public/ui.js`, ni `testing/`.
+
+**La integración**
 
 | Archivo | Qué hace | ¿Lo copia a su sistema? |
 |---|---|---|
@@ -348,30 +422,97 @@ Además de las de [`node/README.md`](../README.md#configuración):
 | [`import.mjs`](import.mjs) | Abre y valida el `.zip`, y guarda su contenido | Sí, con su almacenamiento y su tope |
 | [`public/journey.js`](public/journey.js) | Monta el widget con la marca, muestra el avance de la copia, renueva la sesión vencida y espera el aviso | La parte del widget, sí |
 | [`app.mjs`](app.mjs) | Reparte las rutas y pone las cabeceras. Crea la sesión en `POST /sesion` | La creación de la sesión y las cabeceras, adaptadas a su servidor |
+| [`simulate.mjs`](simulate.mjs) | Corre el CLI para «Simular el aviso» | No: en producción el aviso lo manda Enrolamiento |
+
+**Lo que arranca el ejemplo en su máquina**
+
+| Archivo | Qué hace | ¿Lo copia a su sistema? |
+|---|---|---|
 | [`server.mjs`](server.mjs) | Arranca el servidor en su máquina: lee el `.env`, arma el ERP de su empresa y escucha | No: su servidor ya arranca |
 | [`config.mjs`](config.mjs) | Lee el entorno: modo, marca, secretos, puerto y carpeta de datos | No: use su configuración |
 | [`store.mjs`](store.mjs) | El almacén de archivos en `datos/` | No: en su sistema, su base de datos |
-| [`simulate.mjs`](simulate.mjs) | Corre el CLI para «Simular el aviso» | No: en producción el aviso lo manda Enrolamiento |
-| [`views.mjs`](views.mjs), [`public/app.css`](public/app.css) | Las pantallas del ERP ficticio | No |
-| `*.test.mjs` | Las pruebas, junto a cada archivo | Como guía para las suyas |
+
+**La interfaz del ejemplo**
+
+| Archivo | Qué hace | ¿Lo copia a su sistema? |
+|---|---|---|
+| [`queries.mjs`](queries.mjs) | La única puerta de las pantallas a los datos: resumen, listas, fichas, documentos y búsqueda, ya filtrados, ordenados y paginados. Arma su índice una vez por importación, y el tablero y cada ficha una vez por índice (las fichas, hasta `TOPE_DE_FICHAS`; pasado el tope, descarta la usada hace más tiempo) | No: su sistema ya consulta su base de datos |
+| [`analytics.mjs`](analytics.mjs) | Las cuentas, puras: cifras, por mes, mejores clientes, lo más vendido, referencias entre documentos y lo que no suma | No |
+| [`search.mjs`](search.mjs) | El buscador, puro: normaliza el texto y busca sin armar expresiones regulares | No |
+| [`csv.mjs`](csv.mjs) | Una lista a CSV, con la guarda contra fórmulas | No |
+| [`views/`](views/) | El HTML de cada pantalla, un archivo por pantalla: `layout`, `home`, `lists`, `records`, `document`, `search`, `journey` y los gráficos SVG de `charts` | No |
+| [`views.mjs`](views.mjs) | Reúne lo de `views/` para `app.mjs` y las pruebas | No |
+| [`public/app.css`](public/app.css) | Los estilos, por capas: `base`, `layout`, `componentes`, `pantallas` y `movimiento` | No |
+| [`public/ui.js`](public/ui.js) | El buscador ⌘K, las cifras que cuentan, el cartel de llegada una sola vez, copiar y la confirmación al borrar. Opcional | No |
+
+**Las pruebas**
+
+| Archivo | Qué hace | ¿Lo copia a su sistema? |
+|---|---|---|
+| `*.test.mjs` | Las pruebas, junto a cada archivo | Las de la integración, como guía para las suyas |
+| [`testing/`](testing/) | Lo que usan las pruebas: una fábrica de respaldos, un ERP en el mismo proceso con su rastreador, la suite de contrato de `queries.mjs`, las respuestas guardadas de la integración (`integracion.mjs`), el lector del fuente de la guarda G8 (`plantillas.mjs`), un DOM mínimo para correr `ui.js` y el widget falso de los recorridos (`widget-falso.mjs`) | No |
+| [`e2e/`](e2e/) | Los recorridos en un navegador, con su propio `package.json` | No |
 
 `app.mjs` recibe hechos el almacén, el receptor de avisos y quién crea las sesiones; el receptor recibe quién
 descarga. Así su sistema cambia una pieza (su base de datos en vez de `store.mjs`, por ejemplo) sin tocar las
-demás.
+demás. Del mismo modo, las pantallas leen solo de `queries.mjs`: el día que los datos vivan en otra base, se
+cambia esa pieza y las vistas no se enteran.
 
 Las páginas traen la política de seguridad `default-src 'self'; script-src 'self' <widget>; frame-src 'self'
-<widget>; object-src 'none'`, sin scripts ni estilos en línea. El XML se muestra siempre escapado y nunca se
-parsea. El PDF se sirve desde el mismo origen con `Content-Type: application/pdf` y `X-Content-Type-Options:
-nosniff`.
+<widget>; object-src 'none'`, sin scripts ni estilos en línea: un ancho o un color que depende de un dato va
+como atributo de un SVG o como una clase de una escala fija. Las páginas con datos de la empresa salen con
+`Cache-Control: no-store`. El XML se muestra siempre escapado y nunca se parsea. El PDF se sirve desde el mismo
+origen con `Content-Type: application/pdf` y `X-Content-Type-Options: nosniff`.
 
-Las pruebas corren en su máquina, sin salir a la red: una API falsa, y el CLI contra el ERP con un secreto de
-prueba. Una imita el aviso de prueba de Enrolamiento, con `respaldo.url` en `https://api.enrolamiento.cl`: el
-`fetch` de esa prueba lleva la API y el almacenamiento `https` a la API falsa.
+## Las pruebas
+
+Corren en su máquina, sin salir a la red: una API falsa, y el CLI contra el ERP con un secreto de prueba. Una
+imita el aviso de prueba de Enrolamiento, con `respaldo.url` en `https://api.enrolamiento.cl`: el `fetch` de esa
+prueba lleva la API y el almacenamiento `https` a la API falsa.
 
 ```bash
 npm test                                  # todos los ejemplos
 node --test 'mini-erp/**/*.test.mjs'      # solo el Mini ERP
+npm run test:cobertura                    # con la cobertura de analytics, queries, search y csv
 ```
+
+- **La integración.** `notices.test.mjs`, `import.test.mjs`, `simulate.test.mjs`, `server.test.mjs`,
+  `store.test.mjs` y `config.test.mjs` prueban el receptor, el importador, el simulador y el servidor.
+  `integracion.test.mjs` compara lo que responden `/estado`, `/simular`, `/sesion`, los webhooks y
+  `/reiniciar` (status, cabeceras, cuerpo y lo que se le pide a la API) con lo que respondían antes del
+  rediseño de las pantallas, guardado en `testing/integracion-fase-0.json`. Si falla, lea la diferencia antes
+  de regenerar ese archivo: el cómo y el porqué están en la prueba.
+- **Todo el sitio.** `crawl.test.mjs` recorre el sitio entero desde el inicio, sin JavaScript, con el
+  respaldo de ejemplo y con respaldos armados para la prueba (vacío, con datos hostiles, con varias monedas,
+  con documentos faltantes, con varios años, con el catálogo sin normalizar, entre otros). En cada página revisa
+  la política de seguridad, que no haya enlaces rotos, un solo `<h1>`, que todo campo tenga su etiqueta y que
+  ningún dato llegue sin escapar.
+- **Las cuentas y las consultas.** `analytics.test.mjs` comprueba las cifras del respaldo de ejemplo y que lo
+  sumado por contraparte calce con el respaldo. `queries.test.mjs` corre la suite de contrato de
+  [`testing/contrato.mjs`](testing/contrato.mjs), con propiedades al azar con semilla: las páginas juntas dan la
+  lista entera, el pie suma lo filtrado y los conteos de un filtro suman el total. Un fallo imprime la semilla y
+  se repite igual. `queries-cache.test.mjs` cuenta cálculos, no milisegundos: veinte pedidos del inicio o de una
+  ficha calculan una sola vez, reemplazar o borrar obliga a recalcular, la caché de fichas no pasa su tope, y lo
+  guardado es idéntico a lo calculado sin guardar en todos los casos de la fábrica.
+- **Cada pantalla.** `home.test.mjs`, `lists.test.mjs`, `records.test.mjs`, `search.test.mjs`, `csv.test.mjs`,
+  `charts.test.mjs`, `layout.test.mjs` y `views.test.mjs`, por HTTP contra el ERP de
+  [`testing/site.mjs`](testing/site.mjs).
+- **Los scripts del navegador, sin navegador.** `journey.test.mjs` y `ui.test.mjs` corren `journey.js` y
+  `ui.js` en `node:vm`, con un widget falso y un DOM mínimo.
+- **La estructura.** `structure.test.mjs` lee el fuente: las vistas no generan estilos ni scripts en línea,
+  toda animación del CSS se apaga con movimiento reducido, las pantallas no importan la integración ni la
+  integración las pantallas, las vistas no leen del almacén, nada arma una expresión regular con texto del
+  usuario y `package.json` no gana dependencias.
+- **Todo pasa por `escapar`.** `escape.test.mjs` (la guarda G8) lee cada `${…}` de cada plantilla de HTML de
+  `views/`: tiene que ser una llamada a `escapar` (o a `numero`, que solo devuelve cifras), un literal, una
+  cuenta, una constante del módulo hecha de literales, o HTML que armó una vista: una función de `views/` cuyos
+  `return` son todos seguros, o un nombre que termina en `Html` (`filasHtml`, `cuerpoHtml`), que la guarda
+  revisa donde nace. Quitar cualquier `escapar` de un dato la hace fallar, y también un `innerHTML` (o
+  parecido) en `public/`. Cómo lee el fuente, y lo que exige, está en
+  [`testing/plantillas.mjs`](testing/plantillas.mjs); sus propias pruebas, con vistas buenas y malas, en
+  `testing/plantillas.test.mjs`.
+
+`npm run test:cobertura` falla si `analytics.mjs`, `queries.mjs`, `search.mjs` o `csv.mjs` bajan de 90 % de líneas o de ramas.
 
 La prueba `Importa_cada_respaldo_sintetico` importa el respaldo de ejemplo de cada RUT sintético. Esos `.zip` no
 vienen en el paquete de npm: están en el repositorio del SDK. Sin `ENROLAMIENTO_RESPALDOS`, la prueba se salta:
@@ -379,6 +520,48 @@ vienen en el paquete de npm: están en el repositorio del SDK. Sin `ENROLAMIENTO
 ```bash
 ENROLAMIENTO_RESPALDOS=<repositorio del SDK>/assets/respaldos-de-ejemplo node --test mini-erp/import.test.mjs
 ```
+
+### Los recorridos en un navegador
+
+[`e2e/`](e2e/) recorre el ERP en Chromium y WebKit, en escritorio (1280 px) y en teléfono (390 px), con
+Playwright y axe-core. Cada recorrido levanta su propio ERP en el mismo proceso, con
+[`testing/site.mjs`](testing/site.mjs) y un simulador de avisos falso, y carga el widget desde un widget falso
+que sirve [`testing/widget-falso.mjs`](testing/widget-falso.mjs) en otro puerto de la misma máquina: no
+necesita `.env` ni sale a la red. Tiene su propio `package.json`, así que Playwright no se instala con el
+ejemplo:
+
+```bash
+cd mini-erp/e2e
+npm ci --ignore-scripts
+npx playwright install chromium webkit
+npm run recorridos
+NAVEGADORES=chromium PANTALLAS=telefono RECORRIDOS=listas,telefono npm run recorridos   # una parte
+DETALLE=1 npm run recorridos                                                            # también las faltas moderadas
+```
+
+WebKit pide bibliotecas del sistema que no todas las distribuciones traen (en CI las instala
+`npx playwright install --with-deps`). La cabecera de [`e2e/correr.mjs`](e2e/correr.mjs) trae el comando para
+correrlos en el contenedor de Playwright de la misma versión, sin red. CI los corre en su propio job,
+`mini-erp-e2e`.
+
+| Recorrido | Qué cubre |
+|---|---|
+| `de_vacio_a_lleno` | Inicio vacío, el widget con su avance, `completed`, «Simular el aviso», «importando» y el inicio con el cartel de llegada y las cifras del respaldo, con la dirección ya en `/`; volver atrás o recargar no repite el cartel, y su enlace lo cierra |
+| `buscar_y_llegar` | ⌘K, «robles», la ficha, el documento, la nota de crédito enlazada y volver |
+| `listas` | Filtrar, ordenar, paginar, quitar filtros, la tecla Atrás y descargar el CSV |
+| `solo_teclado` | Los dos primeros sin ratón: el foco siempre visible y en orden, el cartel de llegada se cierra con Enter, y el diálogo devuelve el foco al cerrarse |
+| `telefono` | 390 px: el menú plegable, las tablas con su propio desplazamiento y ninguna página más ancha que la pantalla |
+| `sin_movimiento` | Con movimiento reducido no corre ninguna animación ni transición |
+| `sin_javascript` | Con JavaScript apagado funcionan el inicio (y su cartel de llegada), las listas, las fichas, el documento y el buscador |
+| `errores` | Una sesión que falla y «Reintentar», un error del widget, una sesión vencida que se renueva, un aviso con error y la página no encontrada |
+| `accesibilidad` | axe en cada pantalla de los recorridos: ninguna falta grave |
+| `control_de_csp` | Al revés: un `<style>`, un atributo `style`, un `<script>` y un `onclick` inyectados a propósito no se aplican, y la política avisa cada uno |
+
+Cada recorrido falla ante un error de la consola (una violación de la política de seguridad lo es), un error
+de la página o un pedido a otro origen; en `accesibilidad`, solo las faltas graves o críticas. Las capturas
+quedan en `e2e/capturas/` (ignorada por git) como material de revisión y no se comparan píxel a píxel. Lo que
+una máquina no revisa (un lector de pantalla, el zoom al 200 % y una sesión de prueba con el widget publicado)
+está en [`e2e/REVISION-MANUAL.md`](e2e/REVISION-MANUAL.md).
 
 ## Qué no es
 
@@ -406,7 +589,7 @@ ENROLAMIENTO_RESPALDOS=<repositorio del SDK>/assets/respaldos-de-ejemplo node --
 | `El comando terminó con el código 2.` | Falta `ENROLAMIENTO_WEBHOOK_SECRETO`, o el comando está mal escrito | La salida dice cuál. Complete el `.env` y reinicie el ERP |
 | El comando espera 120 s y termina con el código 1 | El ERP ignoró el aviso: no se había creado una sesión | Pulse **Traer mi empresa** y recorra el widget antes de mandar el aviso |
 | `No está instalado el paquete enrolamiento…` | Falta instalar el SDK | `npm install`, desde `node/` |
-| `El respaldo pesa … bytes: este ejemplo importa hasta 52428800.` o `El respaldo pasa el tope de 52428800 bytes.` | El respaldo pasa el tope del ejemplo | Vea [El tope de tamaño](#el-tope-de-tamaño) |
+| `El respaldo pesa … bytes: este ejemplo importa hasta 52428800.` o `El respaldo pasa el tope de 52428800 bytes.` | El respaldo pasa el tope del ejemplo | Vea [El tamaño: en memoria o por partes](#el-tamaño-en-memoria-o-por-partes) |
 | Con la suscripción de prueba, la página sigue en **Esperando el aviso** más de dos minutos después del recorrido | El aviso no llegó al ERP: el túnel no está arriba, la dirección registrada no termina en `/webhooks/certificacion`, o la suscripción no está en el grupo **De prueba**. Si llegó con otro secreto, la consola dice `Aviso rechazado en /webhooks/certificacion` | Revise el túnel, la dirección y `ENROLAMIENTO_WEBHOOK_SECRETO`, y reinicie el ERP. Enrolamiento reintenta la entrega: el último intento sale unas 32,6 horas después del primero |
 | `La url del respaldo no es de la API configurada…` | En modo real llegó un aviso con una URL local, como el del CLI | En modo real, el aviso lo manda Enrolamiento |
 | `Abra el ERP en http://localhost:3000.` (403) | El pedido llegó con otro `Host`: por un túnel, o con un nombre que no es `localhost` ni `127.0.0.1` | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió. Por el túnel solo llegan los avisos |

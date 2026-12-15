@@ -278,7 +278,8 @@ test('el panel de espera simula el aviso con POST /simular, consulta /estado cad
   assert.match(js, /fetch\('\/estado'/);
   assert.match(js, /setInterval\(consultarEstado, 2000\)/);
   assert.match(js, /fase === 'listo'/);
-  assert.match(js, /location\.assign\('\/'\)/);
+  // Va al inicio, con ?llego=1 para el cartel de llegada: la dirección en una constante, la misma de la ida.
+  assert.ok(js.includes("const INICIO_AL_LLEGAR = '/?llego=1';") && js.includes('location.assign(INICIO_AL_LLEGAR)'));
   assert.ok(js.includes('webhooks enviar certificacion.finalizada --url http://localhost:'));
   assert.ok(js.includes('npm run mini-erp:aviso'));
   assert.match(js, /Simular el aviso/);

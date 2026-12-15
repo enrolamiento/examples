@@ -31,6 +31,46 @@ jobs:
           cache-dependency-path: node/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm test
+      # El umbral de 90 % de los módulos puros del Mini ERP (analytics, queries, search y csv). En una sola
+      # pata: corre la suite otra vez, y el resultado no cambia con la versión de Node.
+      - if: matrix.node == 24
+        run: npm run test:cobertura
+
+  # Los recorridos del Mini ERP en Chromium y WebKit, en escritorio y teléfono (node/mini-erp/e2e). Pata aparte:
+  # Playwright y axe-core son de e2e/, no del ejemplo que se baja. Nada sale a la red: no hay
+  # API, el ERP corre en el mismo proceso con sesiones de mentira, y el widget es uno falso de la misma máquina.
+  mini-erp-e2e:
+    name: Mini ERP en navegador
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            node/package-lock.json
+            node/mini-erp/e2e/package-lock.json
+      # El ERP (el SDK y fflate) y, aparte, lo de los recorridos.
+      - run: npm ci --ignore-scripts
+        working-directory: node
+      - run: npm ci --ignore-scripts
+        working-directory: node/mini-erp/e2e
+      # Los navegadores de la versión fijada de Playwright, con las bibliotecas del sistema que piden.
+      - run: npx playwright install --with-deps chromium webkit
+        working-directory: node/mini-erp/e2e
+      - run: npm run recorridos
+        working-directory: node/mini-erp/e2e
+      # Las capturas de cada recorrido, para mirarlas en el PR: no se comparan píxel a píxel.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: capturas-mini-erp
+          path: node/mini-erp/e2e/capturas/
+          retention-days: 14
+          if-no-files-found: ignore
 
   dotnet:
     name: .NET ${{ matrix.dotnet }}

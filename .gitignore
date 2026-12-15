@@ -1,6 +1,8 @@
 .env
 node_modules/
 node/mini-erp/datos/
+# Las capturas de los recorridos en navegador: material para mirar, no se versionan.
+node/mini-erp/e2e/capturas/
 dotnet/**/bin/
 dotnet/**/obj/
 php/vendor/

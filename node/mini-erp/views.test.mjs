@@ -106,14 +106,18 @@ const pagina = async (ruta, sitio = sitios.ejemplo) => {
 
 // Las filas del cuerpo de la tabla y los títulos de sus columnas.
 const filas = (html) => (/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1].match(/<tr[\s>]/g) ?? []).length;
-const columnas = (html) => [.../<thead>([\s\S]*?)<\/thead>/.exec(html)?.[1].matchAll(/<th[^>]*>([^<]*)<\/th>/g) ?? []].map((m) => m[1]);
+// El título visible de cada columna: sin lo que es solo para lectores de pantalla ni la flecha del orden.
+const columnas = (html) =>
+  [.../<thead>([\s\S]*?)<\/thead>/.exec(html)?.[1].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g) ?? []].map((m) =>
+    m[1].replace(/<span class="(?:solo-lectores|orden-flecha)"[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ''),
+  );
 
 const SIN_SCRIPTS_NI_ESTILOS_EN_LINEA = /<script(?![^>]*\bsrc=)[^>]*>|<style|\sstyle=|\son[a-z]+=/i;
 
 const LISTAS = [
-  { ruta: '/productos', cuantas: 12, columnas: ['Código', 'Nombre', 'Tipo', 'Precio último'] },
-  { ruta: '/clientes', cuantas: 5, columnas: ['RUT', 'Razón social', 'Documentos', 'Monto total'] },
-  { ruta: '/proveedores', cuantas: 4, columnas: ['RUT', 'Razón social', 'Documentos', 'Monto total'] },
+  { ruta: '/productos', cuantas: 12, columnas: ['Código', 'Nombre', 'Tipo', 'Precio último', 'Vendido neto'] },
+  { ruta: '/clientes', cuantas: 5, columnas: ['RUT', 'Razón social', 'Desde · último documento', 'Documentos', 'Monto total'] },
+  { ruta: '/proveedores', cuantas: 4, columnas: ['RUT', 'Razón social', 'Desde · último documento', 'Documentos', 'Monto total'] },
   { ruta: '/ventas', cuantas: 20, columnas: ['Tipo', 'Folio', 'Fecha', 'Cliente', 'Total'] },
   { ruta: '/compras', cuantas: 10, columnas: ['Tipo', 'Folio', 'Fecha', 'Proveedor', 'Total'] },
 ];
@@ -319,4 +323,31 @@ test('«Empezar de nuevo» borra lo importado solo con POST desde el mismo ERP',
   const { html } = await pagina('/', sitio);
   assert.ok(html.includes('Trae tu empresa desde el facturador gratuito'));
   assert.equal((await fetch(`${sitio}/ventas`, { redirect: 'manual' })).status, 303);
+});
+
+test('las páginas con datos de la empresa, y sus PDF y XML, no se guardan; ui.js se sirve como script', async () => {
+  for (const ruta of ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', `/ventas/${VENTA}`, `/ventas/${VENTA}/pdf`, `/compras/${COMPRA}/xml`]) {
+    const respuesta = await fetch(`${sitios.ejemplo}${ruta}`);
+    await respuesta.arrayBuffer();
+    assert.equal(respuesta.status, 200, ruta);
+    assert.equal(respuesta.headers.get('cache-control'), 'no-store', ruta);
+  }
+  // El inicio vacío tampoco: lo que muestra depende del almacén, que cambia.
+  assert.equal((await fetch(`${sitios.vacio}/`)).headers.get('cache-control'), 'no-store');
+
+  const ui = await fetch(`${sitios.ejemplo}/public/ui.js`);
+  assert.equal(ui.status, 200);
+  assert.equal(ui.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  assert.equal(ui.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('toda pantalla trae «Saltar al contenido», el buscador del encabezado y ui.js con defer', async () => {
+  for (const ruta of ['/', '/ventas', `/ventas/${VENTA}`, '/recorrido', '/no-existe']) {
+    const { html } = await pagina(ruta);
+    assert.match(html, /<a class="saltar" href="#contenido">Saltar al contenido<\/a>/, ruta);
+    assert.match(html, /<main id="contenido"/, ruta);
+    assert.match(html, /<form class="buscador" role="search" action="\/buscar" method="get" data-buscador>/, ruta);
+    assert.match(html, /<script src="\/public\/ui.js" defer><\/script>/, ruta);
+    assert.doesNotMatch(html, SIN_SCRIPTS_NI_ESTILOS_EN_LINEA, ruta);
+  }
 });
