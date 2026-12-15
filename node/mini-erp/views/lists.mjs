@@ -1,15 +1,20 @@
 // Las listas: productos, clientes, proveedores, ventas y compras.
 
 import { cuantos, encabezadoDeLista, escapar, fecha, monto, numero, pagina, tabla } from './layout.mjs';
+import { enlaceAFicha, hrefDeFicha } from './records.mjs';
+
+// La fila de una lista, con la fila entera como enlace a su ficha (M2) si la tiene.
+const fila = (href) => (href === null ? '<tr>' : '<tr class="fila-enlace">');
 
 // Productos: el catálogo normalizado del respaldo. Los alias son los otros nombres con que aparece
 // el mismo producto en los documentos.
 export function paginaProductos(config, datos, { conteos = null } = {}) {
   const filas = datos.items.map((p) => {
     const alias = (p.alias ?? []).filter((a) => a !== p.nombre);
-    return `<tr>
+    const href = hrefDeFicha('productos', p.codigo);
+    return `${fila(href)}
                 <td class="mono">${escapar(p.codigo)}</td>
-                <td>${escapar(p.nombre)}${alias.length ? `<span class="secundario">También: ${escapar(alias.join(' · '))}</span>` : ''}</td>
+                <td>${enlaceAFicha('productos', p.codigo, p.nombre, 'estirar')}${alias.length ? `<span class="secundario">También: ${escapar(alias.join(' · '))}</span>` : ''}</td>
                 <td><span class="etiqueta">${escapar(p.tipo === 'servicio' ? 'Servicio' : p.tipo === 'producto' ? 'Producto' : p.tipo)}</span></td>
                 <td class="num">${escapar(monto(p.precio?.ultimo, p.monedas?.[0]))}</td>
               </tr>`;
@@ -36,9 +41,9 @@ const CONTRAPARTES = {
 export function paginaContrapartes(config, cual, datos, { conteos = null } = {}) {
   const { titulo, ruta, singular, plural, vacia } = CONTRAPARTES[cual];
   const filas = datos.items.map(
-    (c) => `<tr>
+    (c) => `${fila(hrefDeFicha(cual, c.rut))}
                 <td class="mono sin-corte">${escapar(c.rut)}</td>
-                <td>${escapar(c.razon_social)}${c.giro ? `<span class="secundario">${escapar(c.giro)}</span>` : ''}</td>
+                <td>${enlaceAFicha(cual, c.rut, c.razon_social, 'estirar')}${c.giro ? `<span class="secundario">${escapar(c.giro)}</span>` : ''}</td>
                 <td class="num">${escapar(numero(c.cantidad_documentos))}</td>
                 <td class="num">${escapar(monto(c.monto_total))}</td>
               </tr>`,
@@ -76,7 +81,7 @@ export function paginaDocumentos(config, libro, datos, { conteos = null } = {}) 
                 <td><span class="codigo-tipo">${escapar(d.tipo_dte)}</span> ${escapar(nombreDelTipo(d))}</td>
                 <td class="num"><a href="${escapar(ruta)}/${escapar(d.id)}">${escapar(d.folio)}</a></td>
                 <td class="sin-corte">${escapar(fecha(d.fecha_emision))}</td>
-                <td>${escapar(parte.razon_social)}<span class="secundario mono">${escapar(parte.rut)}</span></td>
+                <td>${enlaceAFicha(contraparte === 'receptor' ? 'clientes' : 'proveedores', parte.rut, parte.razon_social)}<span class="secundario mono">${escapar(parte.rut)}</span></td>
                 <td class="num">${escapar(monto(d.totales?.total, d.moneda))}</td>
               </tr>`;
   });

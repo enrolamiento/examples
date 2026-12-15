@@ -9,6 +9,7 @@ import { cspDe } from './app.mjs';
 import { CRUDOS, armarRespaldo, descripcionAlAzar, respaldoDe } from './testing/backups.mjs';
 import { WIDGET, cuantas, enLinea, etiquetas, levantarSitio, rastrear as rastrearTodo, textoDe } from './testing/site.mjs';
 import { escapar } from './views/layout.mjs';
+import { hrefDeFicha } from './views/records.mjs';
 
 const EJEMPLO = await readFile(new URL('../node_modules/enrolamiento/assets/respaldo-de-ejemplo.zip', import.meta.url));
 const CSP = cspDe({ widget: WIDGET });
@@ -16,11 +17,9 @@ const abiertos = [];
 
 // TODO(oleada 2): /buscar todavía no existe. El buscador del encabezado ya apunta ahí (sin JavaScript es un
 // formulario GET), y la Fase 4 agrega la ruta: entonces se saca de esta lista y el rastreo la revisa como
-// a todas. Lo mismo las fichas (/clientes/<rut>, /proveedores/<rut>, /productos/<código>): el inicio ya las
-// enlaza desde los mejores clientes y lo más vendido, y las agrega la Fase 3.
+// a todas. Las fichas ya existen: el rastreo las recorre como al resto.
 const TODAVIA_NO_EXISTEN = ['/buscar'];
-const FICHA = /^\/(?:clientes|proveedores|productos)\/[^/]+$/;
-const todaviaNoExiste = (ruta) => TODAVIA_NO_EXISTEN.includes(ruta) || FICHA.test(ruta);
+const todaviaNoExiste = (ruta) => TODAVIA_NO_EXISTEN.includes(ruta);
 const rastrear = (origen, opciones = {}) => rastrearTodo(origen, { omitir: todaviaNoExiste, ...opciones });
 
 // Las rutas que muestran datos de la empresa: ni el navegador ni un proxy las guardan.
@@ -114,6 +113,19 @@ for (const [nombre, zip] of Object.entries(RESPALDOS)) {
     }
     for (const libro of ['ventas', 'compras']) {
       for (const documento of sitio.almacen.leer(libro).items) assert.ok(paginas.has(`/${libro}/${documento.id}`), `el rastreo no llegó a ${libro}/${documento.id}`);
+    }
+    // Y a la ficha de cada contraparte y cada producto: las del maestro y las que solo nombra un documento.
+    const fichas = [
+      ...sitio.almacen.leer('clientes').items.map((c) => ['clientes', c.rut]),
+      ...sitio.almacen.leer('proveedores').items.map((p) => ['proveedores', p.rut]),
+      ...sitio.almacen.leer('ventas').items.map((d) => ['clientes', d.receptor?.rut]),
+      ...sitio.almacen.leer('compras').items.map((d) => ['proveedores', d.emisor?.rut]),
+      ...sitio.almacen.leer('productos').items.map((p) => ['productos', p.codigo]),
+    ];
+    for (const [cual, clave] of fichas) {
+      const href = hrefDeFicha(cual, clave);
+      assert.ok(href, `${cual} ${clave} no tiene ficha`);
+      assert.equal(paginas.get(href)?.status, 200, `el rastreo no llegó a la ficha ${href}`);
     }
     // Cada página dice cuál es: no hay dos con el mismo <title>.
     const titulos = [...paginas.values()].filter((p) => p.html !== null).map((p) => textoDe(p.html, 'title'));
