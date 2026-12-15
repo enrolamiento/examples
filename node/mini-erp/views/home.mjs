@@ -59,7 +59,7 @@ function paginaVacia(config, { esperando = false } = {}) {
           </svg>
           <h1>Trae tu empresa desde el facturador gratuito</h1>
           <p class="entrada">La empresa certifica su facturación electrónica sin salir de ${nombre}. Al terminar, el respaldo
-            del facturador gratuito del SII llega solo, con todo lo que la empresa ya tenía.</p>
+            del facturador gratuito del SII llega solo, con lo que la empresa ya tenía ahí.</p>
           <ul class="vacio-lista">
             <li>Productos</li>
             <li>Clientes</li>
@@ -189,7 +189,7 @@ function cartelDeLlegada(config, resumen, razon) {
   return `        <section class="llegada" aria-labelledby="llegada-titulo">
           <div class="llegada-texto">
             <h2 id="llegada-titulo">Llegó tu empresa</h2>
-            <p>${escapar(razon)} ya está en ${escapar(config.marca.nombre)}, con toda su historia: desde el respaldo del facturador gratuito del SII, sin digitar nada.</p>
+            <p>${escapar(razon)} ya está en ${escapar(config.marca.nombre)}: llegó con el respaldo del facturador gratuito del SII, sin digitar nada.</p>
           </div>
           <ul class="llegada-cifras">
             ${items.map(([n, uno, varios]) => `<li><strong>${queCuenta(n)}</strong> ${escapar(n === 1 ? uno : varios)}</li>`).join('\n            ')}
@@ -227,7 +227,7 @@ function cifrasDelPeriodo(resumen, periodoCorto) {
   const { cifras } = resumen;
   const tarjetas = [
     { titulo: 'Ventas', valor: monto(cifras.ventas), regla: 'Facturas, boletas y notas de débito, menos las notas de crédito.', ver: ['/ventas', 'Ver ventas'] },
-    { titulo: 'Compras', valor: monto(cifras.compras), regla: 'Lo que le facturaron sus proveedores, menos las notas de crédito.', ver: ['/compras', 'Ver compras'] },
+    { titulo: 'Compras', valor: monto(cifras.compras), regla: 'Lo que te facturaron tus proveedores, menos las notas de crédito.', ver: ['/compras', 'Ver compras'] },
     {
       titulo: 'IVA débito menos crédito',
       valor: monto(cifras.ivaDebito - cifras.ivaCredito),

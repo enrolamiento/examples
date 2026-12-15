@@ -72,6 +72,8 @@ test('el buscador del encabezado es un formulario GET a /buscar, con su etiqueta
   const [campo] = etiquetas(html, 'input');
   assert.equal(campo.name, 'q');
   assert.equal(campo.type, 'search');
+  // Busca en los cinco grupos de search.mjs: el texto de ayuda nombra también a los proveedores.
+  assert.equal(campo.placeholder, 'Busca un cliente, un proveedor, un RUT, un folio o un producto');
   assert.ok(etiquetas(html, 'label').some((l) => l.for === campo.id));
   assert.match(html, /<kbd aria-hidden="true">⌘K<\/kbd>/);
 });
