@@ -6,15 +6,14 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { concentracion, diasEntre, estadoDeActividad, ventasPorMesDeProducto } from './analytics.mjs';
+import { concentracion, diasEntre, estadoDeActividad, frecuenciaEnDias, rangoHabitual, ventasPorMesDeProducto } from './analytics.mjs';
 import { importarRespaldo } from './import.mjs';
 import { crearConsultas } from './queries.mjs';
 import { abrirAlmacen } from './store.mjs';
 import { CRUDOS, HOSTILES, RUT, armarRespaldo, contraparte, linea } from './testing/backups.mjs';
 import { etiquetas, levantarSitio, textoDe } from './testing/site.mjs';
 import { miniSerie } from './views/charts.mjs';
-import { nombreSinCodigo } from './views/lists.mjs';
-import { avatar, colorDe, giroLegible, haceCuanto, iniciales, nombreLegible, porcentaje, puntoDeEstado } from './views/maestros.mjs';
+import { avatar, colorDe, giroLegible, haceCuanto, iniciales, nombreLegible, nombreSinCodigo, porcentaje, puntoDeEstado } from './views/maestros.mjs';
 
 const carpetas = [];
 const abiertos = [];
@@ -219,4 +218,71 @@ test('/clientes y /productos: cifras arriba, filtro por estado, avatar, particip
   assert.match(productos, /class="tipo-icono tipo-icono-producto"/);
   assert.ok(!productos.includes('Pellet (0040)</a>'), 'el nombre no repite el código');
   assert.match(productos, />Pellet<\/a>/);
+});
+
+// ---- Fichas -------------------------------------------------------------------------------------------
+
+test('rangoHabitual: un precio de tipeo no decide el rango; precios parecidos no son atípicos', () => {
+  assert.deepEqual(rangoHabitual([800, 850, 820, 1, 800, 950, 1000, 800]), { minimo: 800, maximo: 1000, atipicos: [3] });
+  assert.deepEqual(rangoHabitual([800, 800, 800, 850]), { minimo: 800, maximo: 850, atipicos: [] }, 'RIC cero: 850 no es un error');
+  assert.deepEqual(rangoHabitual([1, 800, 800]), { minimo: 1, maximo: 800, atipicos: [] }, 'con menos de cuatro no hay atípicos');
+  assert.deepEqual(rangoHabitual([800, 800, 800, 80000]).atipicos, [3], 'también hacia arriba');
+  assert.equal(rangoHabitual([]), null);
+  assert.equal(rangoHabitual([NaN, null, 'x']), null);
+});
+
+test('frecuenciaEnDias: el promedio entre días distintos con documentos', () => {
+  assert.equal(frecuenciaEnDias(['2026-01-01', '2026-01-11', '2026-01-21', '2026-01-21']), 10);
+  assert.equal(frecuenciaEnDias(['2026-01-01', '2026-01-01']), null);
+  assert.equal(frecuenciaEnDias(['ayer', null]), null);
+  assert.equal(frecuenciaEnDias([]), null);
+});
+
+test('la ficha de una contraparte trae su estado, su parte del total, su promedio y su frecuencia', async () => {
+  const consultas = await consultasCon(RESPALDO(), HOY);
+  const activo = consultas.ficha('clientes', ACTIVO.rut).actividad;
+  assert.equal(activo.estado, 'activo');
+  assert.equal(activo.dias, 25);
+  assert.ok(activo.participacion > 0 && activo.participacion < 1);
+  // Dos facturas con IVA: 11.900 y 5.950, en promedio 8.925; entre 2025-03-01 y 2026-11-20 hay 629 días.
+  assert.equal(activo.ticket, 8925);
+  assert.equal(activo.frecuencia, 629);
+  const guia = consultas.ficha('clientes', SIN_VENTAS.rut).actividad;
+  assert.deepEqual({ estado: guia.estado, participacion: guia.participacion, ticket: guia.ticket, frecuencia: guia.frecuencia }, { estado: 'sin_montos', participacion: 0, ticket: null, frecuencia: null });
+});
+
+test('la ficha de un producto: el rango habitual sin el precio de tipeo, que se nombra aparte', async () => {
+  const precios = [800, 820, 850, 800, 1, 830];
+  const zip = armarRespaldo({
+    ventas: precios.map((precio, n) => ({ folio: 10 + n, fecha: `2026-0${n + 1}-10`, contraparte: ACTIVO, lineas: [linea('Pellet (0056)', 10, precio, { codigo: '0056' })] })),
+  });
+  const consultas = await consultasCon(zip, HOY);
+  const ficha = consultas.ficha('productos', '0056');
+  assert.deepEqual(ficha.rango, { minimo: 800, maximo: 850, atipicos: 1 });
+  assert.deepEqual(ficha.precios.filter((x) => x.atipico).map((x) => x.folio), [14]);
+  assert.deepEqual(ficha.peso, { participacion: 1, clientes: 1 });
+
+  const sitio = await levantarSitio({ zip });
+  abiertos.push(sitio);
+  const html = await (await fetch(`${sitio.url}/productos/0056`)).text();
+  assert.equal(textoDe(html, 'h1'), 'Pellet', 'sin el código repetido');
+  assert.match(html, /<dt class="cifra-etiqueta">Precio habitual<\/dt><dd class="cifra">\$800 · \$850<\/dd><dd class="ficha-cifra-nota">Sin contar 1 precio atípico<\/dd>/);
+  assert.match(html, /1 venta con un precio fuera de lo habitual/);
+  // El gráfico no lo dibuja: cinco puntos de seis.
+  const grafico = /<figure class="ficha-grafico">([\s\S]*?)<\/figure>/.exec(html)[1];
+  assert.equal((grafico.match(/<circle/g) ?? []).length, 5);
+  assert.match(html, /<ol class="ficha-primeros">[\s\S]*?href="\/clientes\/11111111-1">Activo SpA<\/a>/);
+});
+
+test('la ficha de un cliente: avatar, estado, etiquetas, seis cifras y lo que más compra', async () => {
+  const sitio = await levantarSitio({ zip: RESPALDO() });
+  abiertos.push(sitio);
+  const html = await (await fetch(`${sitio.url}/clientes/${ACTIVO.rut}`)).text();
+  assert.equal(textoDe(html, 'h1'), 'Activo SpA');
+  assert.match(html, /<span class="avatar avatar-[0-7] avatar-grande" aria-hidden="true">AC<\/span>/);
+  assert.match(html, /<ul class="ficha-etiquetas"[\s\S]*?estado-activo[\s\S]*?Venta al por mayor/);
+  assert.equal((/<dl class="ficha-cifras">([\s\S]*?)<\/dl>/.exec(html)[1].match(/<dt /g) ?? []).length, 6);
+  assert.match(html, /Venta promedio[\s\S]*?\$8\.925/);
+  assert.match(html, /hace 25 días/);
+  assert.match(html, /<ol class="ficha-primeros">[\s\S]*?href="\/productos\/0040">Pellet<\/a> <span class="tenue mono">0040<\/span>/);
 });

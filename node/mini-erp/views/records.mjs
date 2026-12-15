@@ -4,11 +4,13 @@
 // ERP enlazan cada contraparte y cada producto con hrefDeFicha, así una ficha nueva entra sola al rastreo.
 
 import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
+import { barraProporcional } from './charts.mjs';
+import { avatar, giroLegible, haceCuanto, iconoDeTipo, nombreLegible, nombreSinCodigo, porcentaje, puntoDeEstado } from './maestros.mjs';
 
 // Cada ficha: su lista, sus palabras y el libro de sus documentos.
 export const FICHAS = {
-  clientes: { lista: 'Clientes', ruta: '/clientes', singular: 'Cliente', libro: 'ventas', total: 'Total vendido', desde: 'Cliente desde', ultimo: 'Última venta', porMes: 'Ventas por mes', productos: 'Lo que le vendes' },
-  proveedores: { lista: 'Proveedores', ruta: '/proveedores', singular: 'Proveedor', libro: 'compras', total: 'Total comprado', desde: 'Proveedor desde', ultimo: 'Última compra', porMes: 'Compras por mes', productos: 'Lo que le compras' },
+  clientes: { lista: 'Clientes', ruta: '/clientes', singular: 'Cliente', libro: 'ventas', total: 'Total vendido', desde: 'Cliente desde', ultimo: 'Última venta', porMes: 'Ventas por mes', productos: 'Lo que le vendes', promedio: 'Venta promedio', cada: 'Te compra cada', mas: 'Lo que más te compra' },
+  proveedores: { lista: 'Proveedores', ruta: '/proveedores', singular: 'Proveedor', libro: 'compras', total: 'Total comprado', desde: 'Proveedor desde', ultimo: 'Última compra', porMes: 'Compras por mes', productos: 'Lo que le compras', promedio: 'Compra promedio', cada: 'Le compras cada', mas: 'Lo que más le compras' },
   productos: { lista: 'Productos', ruta: '/productos', singular: 'Producto' },
 };
 
@@ -130,11 +132,31 @@ export function lineaDePrecios(precios, { titulo, id, moneda = 'CLP' }) {
 
 // ---- Piezas de las fichas ----------------------------------------------------------------------------
 
-// Las cifras de arriba: [[rótulo, valor]].
+// Las cifras de arriba: [[rótulo, valor, nota]]; la nota, opcional, va chica debajo del valor.
 function cifrasDeFicha(cifras) {
   return `<dl class="ficha-cifras">
-          ${cifras.map(([rotulo, valor]) => `<div class="tarjeta ficha-cifra"><dt class="cifra-etiqueta">${escapar(rotulo)}</dt><dd class="cifra">${escapar(valor)}</dd></div>`).join('\n          ')}
+          ${cifras
+            .map(([rotulo, valor, nota]) => `<div class="tarjeta ficha-cifra"><dt class="cifra-etiqueta">${escapar(rotulo)}</dt><dd class="cifra">${escapar(valor)}</dd>${nota ? `<dd class="ficha-cifra-nota">${escapar(nota)}</dd>` : ''}</div>`)
+            .join('\n          ')}
         </dl>`;
+}
+
+// Los primeros de una lista con su barra: lo que más compra un cliente o quién más compra un producto.
+// filas: [{ cual, clave, texto, detalle, monto }], ya ordenadas: cada una enlaza a la ficha de `cual` con
+// `clave` (sin clave, solo el texto), con el detalle tenue al lado; `ver`: el ancla de la tabla entera.
+function losPrimeros(id, titulo, filas, ver, { tope = 5, vacia }) {
+  const primeros = filas.slice(0, tope);
+  const mayor = primeros.reduce((m, f) => Math.max(m, f.monto), 0);
+  return `<section class="tarjeta seccion" aria-labelledby="${escapar(id)}">
+            <h2 class="tarjeta-titulo" id="${escapar(id)}">${escapar(titulo)}</h2>
+            ${primeros.length
+              ? `<ol class="ficha-primeros">
+              ${primeros
+                .map((f) => `<li><span class="ficha-primeros-nombre">${f.clave ? enlaceAFicha(f.cual, f.clave, f.texto) : escapar(f.texto)}${f.detalle ? ` <span class="tenue mono">${escapar(f.detalle)}</span>` : ''}</span><span class="ficha-primeros-monto">${escapar(monto(f.monto))}</span>${barraProporcional(f.monto, mayor)}</li>`)
+                .join('\n              ')}
+            </ol>${filas.length > primeros.length ? `\n            <a class="ficha-ver-todo" href="#${escapar(ver)}">Ver los ${escapar(numero(filas.length))}</a>` : ''}`
+              : `<p class="tenue">${escapar(vacia)}</p>`}
+          </section>`;
 }
 
 // La navegación entre páginas de una lista de la ficha. `base`: la ruta de la ficha; `ancla`: la sección.
@@ -196,9 +218,11 @@ function otrosDe(lista, campo) {
 
 // cual: clientes o proveedores. ficha: la de queries.ficha. opciones: { conteos } para el menú.
 export function paginaFichaContraparte(config, cual, ficha, { conteos = null } = {}) {
-  const { lista, ruta, singular, libro, total, desde, ultimo, porMes, productos: rotuloProductos } = FICHAS[cual];
+  const { lista, ruta, singular, libro, total, desde, ultimo, porMes, productos: rotuloProductos, promedio, cada, mas } = FICHAS[cual];
   const c = ficha.contraparte;
-  const nombre = c.razon_social || rutConPuntos(c.rut);
+  const nombre = nombreLegible(c.razon_social) || rutConPuntos(c.rut);
+  const actividad = ficha.actividad ?? {};
+  const giro = giroLegible(c.giro);
   const base = hrefDeFicha(cual, c.rut);
   const docs = ficha.documentos;
   const lugar = [c.comuna, c.ciudad !== c.comuna ? c.ciudad : null].filter(Boolean).join(', ');
@@ -227,7 +251,7 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
   );
   const filasProductosHtml = ficha.productos.map(
     (p) => `<tr>
-                  <td>${p.codigo ? enlaceAFicha('productos', p.codigo, p.nombre ?? p.codigo) : escapar(p.nombre ?? '—')}</td>
+                  <td>${p.codigo ? enlaceAFicha('productos', p.codigo, nombreSinCodigo(p.nombre ?? p.codigo, p.codigo)) : escapar(p.nombre ?? '—')}</td>
                   <td class="mono">${escapar(p.codigo ?? '—')}</td>
                   <td class="num">${escapar(numero(p.cantidad))}</td>
                   <td class="num">${escapar(monto(p.monto))}</td>
@@ -240,17 +264,25 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
     conteos,
     migas: [{ texto: lista, href: ruta }, { texto: nombre }],
     cuerpo: `${regionDeAnuncios()}        <header class="encabezado encabezado-fila ficha-encabezado">
-          <div>
-            <p class="sobretitulo">${escapar([singular, rutConPuntos(c.rut), c.giro, lugar].filter(Boolean).join(' · '))}</p>
-            <h1>${escapar(nombre)}</h1>
+          <div class="ficha-identidad">
+            ${avatar(nombre, c.rut, { grande: true })}
+            <div>
+              <p class="sobretitulo">${escapar(`${singular} · ${rutConPuntos(c.rut)}`)}</p>
+              <h1>${escapar(nombre)}</h1>
+              <ul class="ficha-etiquetas" aria-label="Datos de ${escapar(singular.toLowerCase())}">
+                ${[actividad.estado ? `<li>${puntoDeEstado(cual, actividad.estado)}</li>` : '', giro ? `<li class="etiqueta">${escapar(giro)}</li>` : '', lugar ? `<li class="etiqueta">${escapar(lugar)}</li>` : ''].filter(Boolean).join('\n                ')}
+              </ul>
+            </div>
           </div>
           <div class="acciones">${botonCopiar(c.rut, 'RUT')}</div>
         </header>
         ${cifrasDeFicha([
-          [total, monto(ficha.cifras.monto)],
+          [total, monto(ficha.cifras.monto), actividad.participacion > 0 ? `${porcentaje(actividad.participacion)} del total` : null],
           ['Documentos', numero(ficha.cifras.documentos)],
+          [promedio, typeof actividad.ticket === 'number' ? monto(actividad.ticket) : '—'],
+          [cada, typeof actividad.frecuencia === 'number' ? cuantos(actividad.frecuencia, 'día', 'días') : '—', typeof actividad.frecuencia === 'number' ? 'en promedio' : 'Con menos de dos días con documentos no hay promedio'],
           [desde, fecha(ficha.cifras.primero)],
-          [ultimo, fecha(ficha.cifras.ultimo)],
+          [ultimo, fecha(ficha.cifras.ultimo), haceCuanto(actividad.dias)],
         ])}
         ${fueraHtml}
         <div class="ficha-rejilla">
@@ -259,21 +291,28 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
             <p class="tenue">De ${escapar(mesLargo(ficha.periodo?.desde))} a ${escapar(mesLargo(ficha.periodo?.hasta))}, neto de notas de crédito y solo en pesos.</p>
             ${barrasPorMes(ficha.porMes, { titulo: `${porMes} de ${nombre}`, id: 'grafico-por-mes' })}
           </section>
-          <section class="tarjeta seccion" aria-labelledby="ficha-contacto">
-            <h2 class="tarjeta-titulo" id="ficha-contacto">Contacto</h2>
-            ${contacto.length
-              ? `<dl class="datos">
-              ${contacto.map(([clave, valor]) => `<div><dt>${escapar(clave)}</dt><dd>${escapar(valor)}</dd></div>`).join('\n              ')}
-            </dl>`
-              : '<p class="tenue">Sin datos de contacto.</p>'}
-          </section>
+          ${losPrimeros(
+            'ficha-lo-mas',
+            mas,
+            ficha.productos.filter((p) => p.monto > 0).map((p) => ({ cual: 'productos', clave: p.codigo, texto: nombreSinCodigo(p.nombre ?? p.codigo ?? '—', p.codigo), detalle: p.codigo, monto: p.monto })),
+            'productos',
+            { vacia: 'Sus documentos no traen líneas.' },
+          )}
         </div>
+        <section class="tarjeta seccion ficha-contacto" aria-labelledby="ficha-contacto">
+          <h2 class="tarjeta-titulo" id="ficha-contacto">Contacto</h2>
+          ${contacto.length
+            ? `<dl class="datos datos-en-fila">
+            ${contacto.map(([clave, valor]) => `<div><dt>${escapar(clave)}</dt><dd>${escapar(valor)}</dd></div>`).join('\n            ')}
+          </dl>`
+            : '<p class="tenue">Sin datos de contacto.</p>'}
+        </section>
         <section class="tarjeta seccion" id="documentos" aria-labelledby="ficha-documentos">
           <h2 class="tarjeta-titulo" id="ficha-documentos">Documentos <span class="tenue">${escapar(numero(docs.total))}</span></h2>
           ${tablaDeFicha([['Documento'], ['Fecha'], ['Condición'], ['Total', true]], filasDocsHtml, 'No hay documentos.', 'Documentos', { pagina: true })}
           ${paginacion(base, docs, 'documentos', 'documentos')}
         </section>
-        <section class="tarjeta seccion" aria-labelledby="ficha-productos">
+        <section class="tarjeta seccion" id="productos" aria-labelledby="ficha-productos">
           <h2 class="tarjeta-titulo" id="ficha-productos">${escapar(rotuloProductos)} <span class="tenue">${escapar(numero(ficha.productos.length))}</span></h2>
           ${libro === 'compras' ? '<p class="tenue">Las líneas de compra no traen código: se agrupan por el nombre que puso el proveedor.</p>' : ''}
           ${tablaDeFicha([['Producto'], ['Código'], ['Cantidad', true], ['Monto neto', true]], filasProductosHtml, 'Sus documentos no traen líneas.', rotuloProductos)}
@@ -292,13 +331,20 @@ function mesLargo(mes) {
 export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
   const p = ficha.producto;
   const moneda = Array.isArray(p.monedas) && typeof p.monedas[0] === 'string' ? p.monedas[0] : 'CLP';
-  const nombre = p.nombre || p.codigo;
+  const nombre = nombreSinCodigo(p.nombre || p.codigo, p.codigo);
   const base = hrefDeFicha('productos', p.codigo);
   const movs = ficha.movimientos;
   const tipo = p.tipo === 'servicio' ? 'Servicio' : p.tipo === 'producto' ? 'Producto' : p.tipo;
   const sobre = [p.codigo, tipo, p.unidad ? `se vende por ${p.unidad}` : null, p.exento === true ? 'exento de IVA' : p.exento === false ? 'afecto a IVA' : null];
   const vendido = `${numero(ficha.cifras.cantidad)}${p.unidad ? ` ${p.unidad}` : ''}`;
-  const minMax = typeof p.precio?.minimo === 'number' && typeof p.precio?.maximo === 'number' ? `${monto(p.precio.minimo, moneda)} · ${monto(p.precio.maximo, moneda)}` : '—';
+  // El rango habitual de sus ventas en pesos (queries: sin los precios atípicos); sin ventas en pesos con
+  // precio, el mínimo y el máximo del catálogo.
+  const rango = ficha.rango ?? null;
+  const minMax = rango
+    ? `${monto(rango.minimo)} · ${monto(rango.maximo)}`
+    : typeof p.precio?.minimo === 'number' && typeof p.precio?.maximo === 'number'
+      ? `${monto(p.precio.minimo, moneda)} · ${monto(p.precio.maximo, moneda)}`
+      : '—';
 
   const alias = ficha.alias ?? [];
   const otrosNombresHtml = alias.length
@@ -313,19 +359,26 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
   const filasMovsHtml = movs.filas.map(
     (m) => `<tr class="fila-enlace">
                   <td><a class="estirar" href="${escapar(hrefDeDocumento(`/${m.libro}`, m.id))}">${escapar(nombreCorto(m))}</a><span class="secundario">${escapar(fecha(m.fecha_emision))}</span>${m.enSuma ? '' : '<span class="secundario">No entra en el total</span>'}</td>
-                  <td>${m.contraparte?.rut ? enlaceAFicha('clientes', m.contraparte.rut, m.contraparte.razon_social ?? m.contraparte.rut) : escapar(m.contraparte?.razon_social ?? '—')}</td>
+                  <td>${m.contraparte?.rut ? enlaceAFicha('clientes', m.contraparte.rut, nombreLegible(m.contraparte.razon_social) ?? m.contraparte.rut) : escapar(m.contraparte?.razon_social ?? '—')}</td>
                   <td class="num">${escapar(numero(m.signo * m.cantidad))}</td>
                   <td class="num">${escapar(monto(m.precio, m.moneda ?? moneda))}</td>
                 </tr>`,
   );
   const filasClientesHtml = (ficha.clientes ?? []).map(
     (c) => `<tr>
-                  <td>${enlaceAFicha('clientes', c.rut, c.razon_social ?? c.rut)}</td>
+                  <td>${enlaceAFicha('clientes', c.rut, nombreLegible(c.razon_social) ?? c.rut)}</td>
                   <td class="num">${escapar(numero(c.cantidad))}</td>
                   <td class="num">${escapar(monto(c.monto))}</td>
                 </tr>`,
   );
   const precios = ficha.precios ?? [];
+  const habituales = precios.filter((x) => !x.atipico);
+  const atipicos = precios.filter((x) => x.atipico);
+  const atipicosHtml = atipicos.length
+    ? `<p class="ficha-atipicos">${escapar(cuantos(atipicos.length, 'venta con un precio fuera de lo habitual, que el gráfico no muestra', 'ventas con un precio fuera de lo habitual, que el gráfico no muestra'))}: ${atipicos
+        .map((x) => `<a href="${escapar(`/ventas/${x.documento}`)}">${escapar(`${fecha(x.fecha)} · folio ${x.folio ?? '—'}`)}</a> <span class="mono">${escapar(monto(x.precio))}</span>`)
+        .join(', ')}.</p>`
+    : '';
 
   return pagina(config, {
     titulo: `Producto ${nombre}, ${p.codigo}${movs.pagina > 1 ? ` · página ${numero(movs.pagina)}` : ''}`,
@@ -333,31 +386,43 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
     conteos,
     migas: [{ texto: 'Productos', href: '/productos' }, { texto: nombre }],
     cuerpo: `${regionDeAnuncios()}        <header class="encabezado encabezado-fila ficha-encabezado">
-          <div>
-            <p class="sobretitulo">${escapar(sobre.filter(Boolean).join(' · '))}</p>
-            <h1>${escapar(nombre)}</h1>
+          <div class="ficha-identidad">
+            ${iconoDeTipo(p.tipo, { grande: true })}
+            <div>
+              <p class="sobretitulo">${escapar(sobre.filter(Boolean).join(' · '))}</p>
+              <h1>${escapar(nombre)}</h1>
+            </div>
           </div>
           <div class="acciones">${botonCopiar(p.codigo, 'código')}</div>
         </header>
         ${cifrasDeFicha([
-          ['Precio último', monto(p.precio?.ultimo, moneda)],
-          ['Mínimo · máximo', minMax],
+          ['Precio último', monto(p.precio?.ultimo, moneda), precios.some((x) => x.atipico && x.precio === p.precio?.ultimo) ? 'Fuera de lo habitual' : null],
+          [rango?.atipicos ? 'Precio habitual' : 'Mínimo · máximo', minMax, rango?.atipicos ? `Sin contar ${cuantos(rango.atipicos, 'precio atípico', 'precios atípicos')}` : null],
           ['Vendido', vendido],
-          ['Monto neto', monto(ficha.cifras.monto)],
+          ['Monto neto', monto(ficha.cifras.monto), ficha.peso?.participacion > 0 ? `${porcentaje(ficha.peso.participacion)} de lo vendido` : null],
+          ['Clientes', numero(ficha.peso?.clientes ?? (ficha.clientes ?? []).length)],
         ])}
         <div class="ficha-rejilla">
           <section class="tarjeta seccion" aria-labelledby="ficha-precios">
             <h2 class="tarjeta-titulo" id="ficha-precios">Precio en cada venta</h2>
-            ${precios.length
-              ? `${lineaDePrecios(precios, { titulo: `Precio de ${nombre} en cada venta`, id: 'grafico-precios', moneda: 'CLP' })}
-            <ol class="ficha-precios">
-              ${precios.map((x) => `<li><a href="${escapar(`/ventas/${x.documento}`)}">${escapar(`${fecha(x.fecha)} · folio ${x.folio ?? '—'}`)}</a> <span class="mono">${escapar(monto(x.precio))}</span></li>`).join('\n              ')}
-            </ol>`
+            ${habituales.length
+              ? `${lineaDePrecios(habituales, { titulo: `Precio de ${nombre} en cada venta`, id: 'grafico-precios', moneda: 'CLP' })}
+            ${atipicosHtml}
+            <a class="ficha-ver-todo" href="#movimientos">Ver cada venta</a>`
               : '<p class="tenue">No hay ventas en pesos con su precio.</p>'}
           </section>
+          <div class="ficha-columna">
+          ${losPrimeros(
+            'ficha-mejores',
+            'Quién más lo compra',
+            (ficha.clientes ?? []).filter((c) => c.monto > 0).map((c) => ({ cual: 'clientes', clave: c.rut, texto: nombreLegible(c.razon_social) ?? c.rut, monto: c.monto })),
+            'clientes',
+            { vacia: 'Ningún cliente lo compró en pesos.' },
+          )}
           ${otrosNombresHtml}
+          </div>
         </div>
-        <section class="tarjeta seccion" aria-labelledby="ficha-clientes">
+        <section class="tarjeta seccion" id="clientes" aria-labelledby="ficha-clientes">
           <h2 class="tarjeta-titulo" id="ficha-clientes">Quién lo compra <span class="tenue">${escapar(numero(filasClientesHtml.length))}</span></h2>
           ${tablaDeFicha([['Cliente'], ['Cantidad', true], ['Monto neto', true]], filasClientesHtml, 'Ningún cliente lo compró en pesos.', 'Quién lo compra')}
         </section>

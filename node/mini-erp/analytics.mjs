@@ -431,3 +431,44 @@ export function ventasPorMesDeProducto(ventas, periodo) {
   }
   return porCodigo;
 }
+
+// Un cuantil (0 a 1) de números ya ordenados, interpolando entre los dos vecinos.
+function cuantil(ordenados, q) {
+  const pos = (ordenados.length - 1) * q;
+  const abajo = Math.floor(pos);
+  const arriba = Math.ceil(pos);
+  return ordenados[abajo] + (ordenados[arriba] - ordenados[abajo]) * (pos - abajo);
+}
+
+// El rango habitual de unos precios y cuáles quedan fuera de él. Atípico es un precio fuera de
+// [Q1 − 1,5·RIC, Q3 + 1,5·RIC] (la regla de Tukey) que además se aleja más de la mitad de la mediana: con
+// precios casi todos iguales el RIC es cero, y un 850 entre puros 800 no es un error de tipeo; un $1 sí.
+// Con menos de cuatro precios no hay atípicos.
+//   precios: [número]  →  { minimo, maximo, atipicos: [índices de precios] }  (null sin precios)
+export function rangoHabitual(precios) {
+  const validos = (Array.isArray(precios) ? precios : []).map((p, i) => [p, i]).filter(([p]) => typeof p === 'number' && Number.isFinite(p));
+  if (validos.length === 0) return null;
+  const ordenados = validos.map(([p]) => p).sort((a, b) => a - b);
+  let atipico = () => false;
+  if (ordenados.length >= 4) {
+    const q1 = cuantil(ordenados, 0.25);
+    const q3 = cuantil(ordenados, 0.75);
+    const ric = q3 - q1;
+    const mediana = cuantil(ordenados, 0.5);
+    atipico = (p) => (p < q1 - 1.5 * ric || p > q3 + 1.5 * ric) && Math.abs(p - mediana) > Math.abs(mediana) / 2;
+  }
+  const habituales = validos.filter(([p]) => !atipico(p)).map(([p]) => p);
+  return {
+    minimo: Math.min(...habituales),
+    maximo: Math.max(...habituales),
+    atipicos: validos.filter(([p]) => atipico(p)).map(([, i]) => i),
+  };
+}
+
+// Cada cuántos días, en promedio, hay un documento: del primer al último día con documentos, dividido por
+// los intervalos entre días distintos. null con menos de dos días distintos.
+export function frecuenciaEnDias(fechas) {
+  const dias = [...new Set((Array.isArray(fechas) ? fechas : []).filter((f) => diasEntre(f, f) === 0).map((f) => f.slice(0, 10)))].sort();
+  if (dias.length < 2) return null;
+  return Math.round(diasEntre(dias[0], dias.at(-1)) / (dias.length - 1));
+}

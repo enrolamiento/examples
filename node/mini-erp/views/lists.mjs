@@ -8,7 +8,7 @@
 
 import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
 import { barraProporcional, miniSerie } from './charts.mjs';
-import { avatar, giroLegible, haceCuanto, nombreLegible, porcentaje, puntoDeEstado } from './maestros.mjs';
+import { avatar, giroLegible, haceCuanto, iconoDeTipo, nombreLegible, nombreSinCodigo, porcentaje, puntoDeEstado } from './maestros.mjs';
 import { hrefDeFicha } from './records.mjs';
 
 export const LIBROS = {
@@ -426,22 +426,6 @@ function filtroDeLista(ruta, nombre, etiqueta, lista, estado) {
 
 const TIPO_DE_PRODUCTO = { servicio: 'Servicio', producto: 'Producto' };
 
-// El nombre de un producto sin el código que algunos catálogos le agregan al final: «Pellet (0040)» con
-// código 0040 es «Pellet»; el código va al lado.
-export function nombreSinCodigo(nombre, codigo) {
-  if (typeof nombre !== 'string' || typeof codigo !== 'string' || codigo === '') return nombre;
-  const cola = ` (${codigo})`;
-  return nombre.endsWith(cola) && nombre.length > cola.length ? nombre.slice(0, -cola.length) : nombre;
-}
-
-// El ícono del tipo: una caja para un producto, una llave para un servicio. Decorativo.
-function iconoDeTipo(tipo) {
-  const servicio = tipo === 'servicio';
-  const trazoHtml = servicio
-    ? '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.7-.7-2.3z"></path>'
-    : '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"></path><path d="M3 7.5 12 12l9-4.5M12 12v9"></path>';
-  return `<span class="tipo-icono tipo-icono-${servicio ? 'servicio' : 'producto'}" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${trazoHtml}</svg></span>`;
-}
 
 // Productos: el catálogo del respaldo. Los alias son los otros nombres con que aparece el mismo
 // producto en los documentos. Lo vendido es neto de notas de crédito, solo en pesos.
