@@ -122,7 +122,8 @@ test('las cuentas son puras y las consultas son la única puerta: analytics no i
   const analytics = (await leer('analytics.mjs')).replace(/^\s*\/\/.*$/gm, '');
   assert.deepEqual(importa(analytics), [], 'analytics.mjs importa algo');
   assert.doesNotMatch(analytics, /\bDate\b|process\.|node:/, 'analytics.mjs mira el reloj, el proceso o el disco');
-  for (const modulo of importa(await leer('queries.mjs'))) assert.ok(['./analytics.mjs', './store.mjs'].includes(modulo), `queries.mjs importa ${modulo}`);
+  // search.mjs, para buscar sobre el mismo índice: también es puro.
+  for (const modulo of importa(await leer('queries.mjs'))) assert.ok(['./analytics.mjs', './search.mjs', './store.mjs'].includes(modulo), `queries.mjs importa ${modulo}`);
 });
 
 test('G7: el ejemplo no ganó dependencias: el SDK y fflate, nada más', async () => {

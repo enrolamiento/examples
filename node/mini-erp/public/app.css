@@ -2370,6 +2370,268 @@
       display: none;
     }
   }
+
+  /* ==== Fases 4 y 5: listas completas y buscar ==== */
+  /* Las listas: los filtros a un lado y la tabla al otro; en un teléfono, uno debajo del otro. */
+  .lista-con-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    align-items: flex-start;
+  }
+
+  .filtros {
+    display: flex;
+    flex: 1 1 220px;
+    flex-direction: column;
+    gap: var(--espacio-4);
+    max-width: 100%;
+  }
+
+  .lista-cuerpo {
+    display: flex;
+    flex: 999 1 520px;
+    flex-direction: column;
+    gap: var(--espacio-3);
+    min-width: 0;
+  }
+
+  .filtro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-1);
+  }
+
+  .filtro-titulo {
+    margin: 0 0 var(--espacio-1);
+    color: var(--texto-tenue);
+    font-size: 0.73rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .filtro-opciones {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* M9: cada opción es un enlace; la elegida lleva aria-current y se distingue también por el borde, no
+     solo por el color. */
+  .filtro-opcion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-2);
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: var(--radio-chico);
+    color: var(--texto);
+    font-size: 0.93rem;
+    text-decoration: none;
+  }
+
+  .filtro-opcion:hover {
+    background: var(--superficie);
+    color: var(--texto);
+  }
+
+  .filtro-opcion[aria-current='true'] {
+    border-color: var(--marca);
+    background: var(--marca-suave);
+    font-weight: 600;
+  }
+
+  .filtro-texto {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .filtro-cuenta {
+    color: var(--texto-tenue);
+    font-size: 0.83rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .filtro-mas summary {
+    min-height: 32px;
+    padding: 6px 10px;
+    color: var(--marca);
+    font-size: 0.87rem;
+    font-weight: 560;
+    cursor: pointer;
+  }
+
+  .filtro-quitar {
+    align-self: flex-start;
+  }
+
+  /* El filtro de productos: una fila de enlaces arriba de la tabla. */
+  .filtro-fila {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espacio-2);
+    align-items: center;
+  }
+
+  .filtro-fila .filtro-opciones {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--espacio-2);
+  }
+
+  .filtro-fila .filtro-opcion {
+    border-color: var(--borde);
+    border-radius: 999px;
+    background: var(--superficie);
+  }
+
+  .filtro-fila .filtro-opcion[aria-current='true'] {
+    border-color: var(--marca);
+    background: var(--marca-suave);
+  }
+
+  /* El encabezado que ordena: el enlace ocupa la celda, y la flecha dice el sentido. */
+  .tabla-lista thead th a.orden {
+    display: inline-flex;
+    gap: var(--espacio-1);
+    align-items: center;
+    color: inherit;
+    font-weight: inherit;
+  }
+
+  .tabla-lista thead th[aria-sort] {
+    color: var(--texto);
+  }
+
+  .orden-flecha {
+    color: var(--marca);
+  }
+
+  .monto-negativo {
+    color: var(--aviso);
+  }
+
+  .tabla-lista td .secundario {
+    font-weight: 400;
+  }
+
+  .pie-nota {
+    color: var(--texto-tenue);
+    font-size: 0.87rem;
+    font-weight: 400 !important;
+  }
+
+  .paginacion {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--texto-tenue);
+    font-size: 0.87rem;
+  }
+
+  .paginacion p {
+    margin: 0;
+  }
+
+  .paginacion-botones {
+    display: flex;
+    gap: var(--espacio-2);
+  }
+
+  .paginacion-botones [aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  /* /buscar: el formulario grande, y los resultados por grupo con la coincidencia marcada. */
+  .busqueda-formulario {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-2);
+    max-width: 640px;
+  }
+
+  .busqueda-formulario label {
+    color: var(--texto-tenue);
+    font-size: 0.93rem;
+  }
+
+  .busqueda-campo {
+    display: flex;
+    gap: var(--espacio-2);
+  }
+
+  .busqueda-campo input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 var(--espacio-3);
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--radio-chico);
+    background: var(--superficie);
+    color: var(--texto);
+    font: inherit;
+  }
+
+  .busqueda-resultados {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .busqueda-resultado {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 44px;
+    padding: var(--espacio-2) var(--espacio-3);
+    border-radius: var(--radio-chico);
+    color: var(--texto);
+    text-decoration: none;
+  }
+
+  .busqueda-resultado:hover {
+    background: var(--marca-suave);
+    color: var(--texto);
+  }
+
+  .busqueda-texto {
+    font-weight: 600;
+  }
+
+  .busqueda-resultado mark {
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--marca) 16%, #ffffff);
+    color: inherit;
+  }
+
+  .busqueda-mas {
+    margin: var(--espacio-2) var(--espacio-3) 0;
+    font-size: 0.87rem;
+  }
+
+  .busqueda-vacia p {
+    margin: 0 0 var(--espacio-2);
+  }
+
+  .busqueda-sugerencias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espacio-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 }
 
 /* ==== Movimiento ==== */

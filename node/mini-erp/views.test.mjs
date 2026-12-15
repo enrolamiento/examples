@@ -106,14 +106,18 @@ const pagina = async (ruta, sitio = sitios.ejemplo) => {
 
 // Las filas del cuerpo de la tabla y los títulos de sus columnas.
 const filas = (html) => (/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1].match(/<tr[\s>]/g) ?? []).length;
-const columnas = (html) => [.../<thead>([\s\S]*?)<\/thead>/.exec(html)?.[1].matchAll(/<th[^>]*>([^<]*)<\/th>/g) ?? []].map((m) => m[1]);
+// El título visible de cada columna: sin lo que es solo para lectores de pantalla ni la flecha del orden.
+const columnas = (html) =>
+  [.../<thead>([\s\S]*?)<\/thead>/.exec(html)?.[1].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g) ?? []].map((m) =>
+    m[1].replace(/<span class="(?:solo-lectores|orden-flecha)"[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ''),
+  );
 
 const SIN_SCRIPTS_NI_ESTILOS_EN_LINEA = /<script(?![^>]*\bsrc=)[^>]*>|<style|\sstyle=|\son[a-z]+=/i;
 
 const LISTAS = [
-  { ruta: '/productos', cuantas: 12, columnas: ['Código', 'Nombre', 'Tipo', 'Precio último'] },
-  { ruta: '/clientes', cuantas: 5, columnas: ['RUT', 'Razón social', 'Documentos', 'Monto total'] },
-  { ruta: '/proveedores', cuantas: 4, columnas: ['RUT', 'Razón social', 'Documentos', 'Monto total'] },
+  { ruta: '/productos', cuantas: 12, columnas: ['Código', 'Nombre', 'Tipo', 'Precio último', 'Vendido neto'] },
+  { ruta: '/clientes', cuantas: 5, columnas: ['RUT', 'Razón social', 'Desde · último documento', 'Documentos', 'Monto total'] },
+  { ruta: '/proveedores', cuantas: 4, columnas: ['RUT', 'Razón social', 'Desde · último documento', 'Documentos', 'Monto total'] },
   { ruta: '/ventas', cuantas: 20, columnas: ['Tipo', 'Folio', 'Fecha', 'Cliente', 'Total'] },
   { ruta: '/compras', cuantas: 10, columnas: ['Tipo', 'Folio', 'Fecha', 'Proveedor', 'Total'] },
 ];

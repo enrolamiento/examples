@@ -107,15 +107,20 @@ export function enLinea(html) {
 // e imagen) del mismo origen, sin ejecutar JavaScript: lo que ve un navegador con JavaScript apagado.
 // Devuelve un Map de ruta → { status, tipo, cabeceras, html (si es una página), desde (quién la enlaza) }.
 // `omitir`: rutas (sin la query) que no se piden, porque todavía no existen; quien llama dice por qué. Una
-// lista, o una función que recibe la ruta sin la query y dice si se omite.
-export async function rastrear(origen, { desde = ['/'], tope = 2000, omitir = [] } = {}) {
-  const omitida = typeof omitir === 'function' ? omitir : (ruta) => omitir.includes(ruta);
+// lista, donde cada una es el texto exacto de la ruta o una expresión regular que la describe (para rutas
+// con un parámetro), o una función que recibe la ruta sin la query y dice si se omite.
+// `clave`: (ruta) → texto; dos rutas con la misma clave son la misma pantalla para el rastreo y se pide
+// solo la primera que aparece. Por omisión, cada ruta es la suya.
+export async function rastrear(origen, { desde = ['/'], tope = 2000, omitir = [], clave = (ruta) => ruta } = {}) {
+  const omitida = typeof omitir === 'function' ? omitir : (camino) => enLaLista(omitir, camino);
   const vistas = new Map();
+  const claves = new Set();
   const cola = desde.map((ruta) => [ruta, null]);
   while (cola.length > 0) {
     const [ruta, quien] = cola.shift();
-    if (vistas.has(ruta) || omitida(ruta.split('?')[0])) continue;
+    if (vistas.has(ruta) || claves.has(clave(ruta)) || omitida(ruta.split('?')[0])) continue;
     if (vistas.size >= tope) throw new Error(`El rastreo pasó de ${tope} páginas: hay enlaces que no terminan.`);
+    claves.add(clave(ruta));
     const respuesta = await fetch(`${origen}${ruta}`, { redirect: 'manual' });
     const tipo = respuesta.headers.get('content-type') ?? '';
     const pagina = { status: respuesta.status, tipo, cabeceras: respuesta.headers, html: null, desde: quien };
@@ -146,6 +151,8 @@ export async function rastrear(origen, { desde = ['/'], tope = 2000, omitir = []
   }
   return vistas;
 }
+
+const enLaLista = (omitir, camino) => omitir.some((o) => (o instanceof RegExp ? o.test(camino) : o === camino));
 
 // La ruta (con su query) de un destino del mismo origen, o null: otro sitio, un ancla o nada.
 function interna(destino, ruta, origen) {
