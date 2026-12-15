@@ -2838,13 +2838,7 @@
   .lista-con-filtros {
     display: flex;
     flex-direction: column;
-    gap: var(--espacio-4);
-  }
-
-  /* Una lista usa el ancho de la pantalla: en una pantalla grande, más espacio para el nombre del
-     cliente o del proveedor, en una línea. El resto de las páginas conserva su ancho de lectura. */
-  .contenido:has(.lista-con-filtros) {
-    max-width: 1480px;
+    gap: 20px;
   }
 
   .filtros {
@@ -2852,6 +2846,20 @@
     flex-direction: column;
     gap: var(--espacio-3);
     min-width: 0;
+  }
+
+  /* En los libros, los filtros van en una sola barra, como el «toolbar» de una tabla de shadcn: el tipo
+     de documento (Tabs) y, a su lado, el cliente o proveedor y el mes, alineados abajo. Baja de línea
+     cuando no cabe. Las listas usan el mismo ancho y el mismo ritmo que las de maestros. */
+  .filtros-arriba {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--espacio-3) var(--espacio-4);
+  }
+
+  .filtros-arriba > .filtros-fila {
+    flex: 1 1 520px;
   }
 
   .lista-cuerpo {
@@ -2887,12 +2895,13 @@
     display: flex;
     align-items: center;
     gap: var(--espacio-2);
-    min-height: 40px;
+    min-height: 36px;
     padding: 0 12px;
-    border: 1px solid var(--borde-fuerte);
+    border: 1px solid var(--borde);
     border-radius: var(--radio-chico);
     background: var(--superficie);
-    font-size: 0.93rem;
+    box-shadow: var(--sombra);
+    font-size: 0.875rem;
     list-style: none;
     cursor: pointer;
   }
@@ -3223,7 +3232,7 @@
 
   .filtro-quitar {
     align-self: flex-end;
-    min-height: 40px;
+    min-height: 36px;
   }
 
   /* El filtro de productos: una fila de enlaces arriba de la tabla. */
