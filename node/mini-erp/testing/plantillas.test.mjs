@@ -80,6 +80,13 @@ export function paginaDeJuguete(config, d) { return pagina(config, { titulo: d.t
 `);
 });
 
+test('G8 acepta un ${…} entre comillas dobles o simples, y un = en el texto fuera de una etiqueta', () => {
+  sinProblemas(`
+export const f = (d) => \`<a href="/x?a=\${escapar(d.a)}&b=\${numero(d.b)}" title='\${escapar(d.t)}'>a=\${escapar(d.c)}</a>
+  <p>total = \${numero(d.n)}</p><img alt="x > y = \${escapar(d.z)}">\`;
+`);
+});
+
 test('G8 acepta una función segura de otra vista y una constante importada', () => {
   const otra = "export const ROTULO = 'Total';\nexport const celda = (v) => `<td>${escapar(v)}</td>`;\nimport { escapar } from './layout.mjs';";
   sinProblemas("import { celda, ROTULO } from './otra.mjs';\nexport const fila = (d) => `<tr>${celda(d.a)}<th>${ROTULO}</th></tr>`;", { 'views/otra.mjs': otra });
@@ -108,6 +115,10 @@ const MALOS = {
   'un await': ['export const f = async (d) => `<b>${await d}</b>`;', 1, /await/],
   'un new': ['export const f = (d) => `<b>${new String(d)}</b>`;', 1, /no se sabe qué trae/],
   'una plantilla etiquetada': ['export const f = (d) => `<b>${String.raw`${d}`}</b>`;', 1, /no se sabe qué trae/],
+  // escapar() no toca los espacios: sin comillas, «x onfocus=algo» suma un atributo.
+  'un valor de atributo sin comillas': ['export const f = (d) => `<a class="c" href=${escapar(d.url)}>x</a>`;', 1, /atributo sin comillas/],
+  'un valor de atributo sin comillas, con espacios': ['export const f = (d) => `<td\n  data-n = ${numero(d.n)}>x</td>`;', 2, /atributo sin comillas/],
+  'un atributo sin comillas en una plantilla que empieza dentro de la etiqueta': ['export const f = (d) => ` data-x=${escapar(d.x)}>`;', 1, /atributo sin comillas/],
 };
 
 for (const [nombre, [vista, linea, dice]] of Object.entries(MALOS)) {

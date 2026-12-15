@@ -713,6 +713,28 @@ const esConstante = (nombre) => /^[A-Z][A-Z0-9_]*$/.test(nombre);
 const conEtiqueta = (texto) => /[<>]/.test(texto);
 const esTrozoDeHtml = (nodo) => (nodo.t === 'literal' && nodo.tipo === 'cadena' && conEtiqueta(nodo.valor)) || (nodo.t === 'plantilla' && nodo.textos.some(conEtiqueta));
 
+// Si el ${…} número k de una plantilla de HTML es el valor de un atributo sin comillas (<a href=${x}>).
+// escapar() cambia < > & " ' pero no los espacios: ahí un dato con «x onfocus=…» sumaría un atributo. Se
+// recorre el texto de la plantilla hasta ese punto (lo interpolado antes cuenta como texto sin comillas, que es
+// lo que deja escapar) viendo si se está dentro de una etiqueta y de unas comillas. Una plantilla que trae un
+// > antes que cualquier < empieza dentro de una etiqueta (` data-x="…">`).
+function valorSinComillas(textos, k) {
+  const antes = textos.slice(0, k + 1).join('x');
+  const toda = textos.join('x');
+  const primerCierre = toda.indexOf('>');
+  let enEtiqueta = primerCierre !== -1 && (toda.indexOf('<') === -1 || primerCierre < toda.indexOf('<'));
+  let comilla = null;
+  for (const c of antes) {
+    if (comilla) {
+      if (c === comilla) comilla = null;
+    } else if (enEtiqueta) {
+      if (c === '"' || c === "'") comilla = c;
+      else if (c === '>') enEtiqueta = false;
+    } else if (c === '<') enEtiqueta = true;
+  }
+  return enEtiqueta && comilla === null && /=\s*$/.test(antes);
+}
+
 // Revisa los módulos de views/: { 'views/x.mjs': fuente }. Devuelve { problemas, seguras, parametrosHtml,
 // interpolaciones }: cada problema es { archivo, linea, motivo }, y una lista vacía es que todo pasa por
 // escapar. `seguras` son las funciones que la guarda dedujo seguras y `parametrosHtml` las que reciben HTML,
@@ -894,10 +916,11 @@ export function revisarVistas(fuentes) {
     for (const nodo of todos(modulo.arbol)) {
       // 1. Cada ${…} de cada plantilla de HTML. Y cada trozo de HTML armado con +, con una lista o con replace.
       if (nodo.t === 'plantilla' && nodo.textos.some(conEtiqueta)) {
-        for (const expresion of nodo.expresiones) {
+        for (const [k, expresion] of nodo.expresiones.entries()) {
           interpolaciones++;
           const m = motivo(modulo, expresion);
           if (m) anotar(modulo, expresion, `\${${texto(expresion)}}: ${m}`);
+          if (valorSinComillas(nodo.textos, k)) anotar(modulo, expresion, `\${${texto(expresion)}}: es el valor de un atributo sin comillas; escapar() no cambia los espacios, así que un dato podría sumar atributos: póngalo entre comillas`);
         }
       }
       if (nodo.t === 'binario' && nodo.operador === '+' && (esTrozoDeHtml(nodo.izquierda) || esTrozoDeHtml(nodo.derecha))) {
