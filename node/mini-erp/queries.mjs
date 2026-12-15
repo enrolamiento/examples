@@ -556,7 +556,8 @@ function fueraDeLaSuma(documentos) {
 function filaDeDocumento(d) {
   const total = typeof d.totales?.total === 'number' ? d.totales.total : null;
   // totalConSigno: como cuenta en el neto (las notas de crédito, en negativo).
-  return { ...d, total, totalConSigno: total === null ? null : tipoDe(d.tipo_dte).signo * total, enSuma: entraEnLaSuma(d) };
+  // moneda: la que cuenta (analytics.monedaDe), así «PESO CL» se lee y se exporta como pesos.
+  return { ...d, moneda: monedaDe(d), total, totalConSigno: total === null ? null : tipoDe(d.tipo_dte).signo * total, enSuma: entraEnLaSuma(d) };
 }
 
 // Una página de documentos de una ficha, con las filas como las de la lista.

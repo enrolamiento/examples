@@ -37,8 +37,14 @@ export const TIPOS_DE_DTE = {
 // Lo que dice la tabla de un tipo; uno desconocido suma en el respaldo y no entra en las cifras.
 export const tipoDe = (tipo) => TIPOS_DE_DTE[tipo] ?? { nombre: null, signo: 1, suma: false };
 
-// La moneda de un documento. Sin moneda, el DTE es en pesos (el SII solo la pide en otra moneda).
-export const monedaDe = (d) => (typeof d.moneda === 'string' && d.moneda !== '' ? d.moneda : 'CLP');
+// La moneda de un documento. Sin moneda, el DTE es en pesos (el SII solo la pide en otra moneda). El
+// respaldo copia TpoMoneda del XML, y en una factura de exportación en pesos ese texto es «PESO CL», de la
+// tabla de monedas del SII: son pesos, y suman.
+const PESOS = new Set(['CLP', 'PESO CL', 'PESO CHILENO']);
+export const monedaDe = (d) => {
+  if (typeof d.moneda !== 'string' || d.moneda.trim() === '') return 'CLP';
+  return PESOS.has(d.moneda.trim().toUpperCase()) ? 'CLP' : d.moneda;
+};
 
 // Un total que no es número cuenta 0, como en la regla C2 (un total null cuenta 0).
 const numeroO0 = (valor) => (typeof valor === 'number' && Number.isFinite(valor) ? valor : 0);

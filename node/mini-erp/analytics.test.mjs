@@ -208,6 +208,13 @@ test('monedas: solo los pesos entran al total; lo demás se cuenta con su moneda
   // Sin moneda, el documento es en pesos; varias monedas, en orden.
   assert.equal(monedaDe({}), 'CLP');
   assert.equal(monedaDe({ moneda: '' }), 'CLP');
+  // El respaldo copia TpoMoneda del XML: una exportación en pesos dice «PESO CL», y suma.
+  assert.equal(monedaDe({ moneda: 'PESO CL' }), 'CLP');
+  assert.equal(monedaDe({ moneda: 'DOLAR USA' }), 'DOLAR USA');
+  const enPesosChilenos = { tipo_dte: 110, moneda: 'PESO CL', fecha_emision: '2026-01-01', totales: { total: 1000, iva: 0 } };
+  assert.equal(entraEnLaSuma(enPesosChilenos), true);
+  assert.equal(cifrasDe({ ventas: [enPesosChilenos], compras: [] }, TODO).ventas, 1000);
+  assert.deepEqual(fueraDeLasCifras([enPesosChilenos], TODO).otrasMonedas, []);
   assert.equal(entraEnLaSuma({ tipo_dte: 33 }), true);
   const mezcla = ['USD', 'EUR', 'USD'].map((moneda) => ({ tipo_dte: 110, moneda, fecha_emision: '2026-01-01', totales: { total: 10 } }));
   assert.deepEqual(fueraDeLasCifras(mezcla, TODO).otrasMonedas.map((m) => [m.moneda, m.documentos]), [['EUR', 1], ['USD', 2]]);
