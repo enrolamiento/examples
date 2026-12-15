@@ -7,11 +7,21 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { cspDe } from './app.mjs';
 import { CRUDOS, armarRespaldo, descripcionAlAzar, respaldoDe } from './testing/backups.mjs';
-import { WIDGET, cuantas, enLinea, etiquetas, levantarSitio, rastrear, textoDe } from './testing/site.mjs';
+import { WIDGET, cuantas, enLinea, etiquetas, levantarSitio, rastrear as rastrearTodo, textoDe } from './testing/site.mjs';
+import { escapar } from './views/layout.mjs';
 
 const EJEMPLO = await readFile(new URL('../node_modules/enrolamiento/assets/respaldo-de-ejemplo.zip', import.meta.url));
 const CSP = cspDe({ widget: WIDGET });
 const abiertos = [];
+
+// TODO(oleada 2): /buscar todavía no existe. El buscador del encabezado ya apunta ahí (sin JavaScript es un
+// formulario GET), y la Fase 4 agrega la ruta: entonces se saca de esta lista y el rastreo la revisa como
+// a todas.
+const TODAVIA_NO_EXISTEN = ['/buscar'];
+const rastrear = (origen, opciones = {}) => rastrearTodo(origen, { omitir: TODAVIA_NO_EXISTEN, ...opciones });
+
+// Las rutas que muestran datos de la empresa: ni el navegador ni un proxy las guardan.
+const CON_DATOS = /^\/(?:(?:ventas|compras|clientes|proveedores|productos|buscar)(?:[/.]|$))?$/;
 
 after(() => Promise.all(abiertos.map((sitio) => sitio.cerrar())));
 
@@ -22,12 +32,19 @@ async function sitioCon(opciones) {
 }
 
 // Lo que cumple toda respuesta del sitio. `ruta` y `desde` van en el mensaje: dicen dónde mirar.
-function revisar(ruta, pagina) {
+// `empresa`: la del respaldo importado ({ rut, razon_social }), o null.
+function revisar(ruta, pagina, empresa = null) {
   const donde = `${ruta} (enlazada desde ${pagina.desde ?? 'el comienzo'})`;
   assert.ok(pagina.status === 200 || pagina.status === 303, `${donde}: respondió ${pagina.status}`);
   // Una redirección no trae cuerpo: no hay tipo que el navegador pueda adivinar.
   if (pagina.status === 303) return;
   assert.equal(pagina.cabeceras.get('x-content-type-options'), 'nosniff', `${donde}: sin nosniff`);
+  // Lo que muestra datos de la empresa no se guarda: por la ruta (las páginas, sus PDF y sus XML) y, para
+  // las pantallas que vengan, por el contenido (si nombra a la empresa, es de ella).
+  const nombraALaEmpresa = empresa !== null && pagina.html !== null && [empresa.rut, escapar(empresa.razon_social)].some((dato) => pagina.html.includes(dato));
+  if (CON_DATOS.test(ruta.split('?')[0]) || nombraALaEmpresa) {
+    assert.equal(pagina.cabeceras.get('cache-control'), 'no-store', `${donde}: trae datos de la empresa y no lleva no-store`);
+  }
   if (pagina.html === null) return;
 
   assert.equal(pagina.cabeceras.get('content-security-policy'), CSP, `${donde}: la política de seguridad`);
@@ -40,6 +57,20 @@ function revisar(ruta, pagina) {
   for (const marco of etiquetas(pagina.html, 'iframe')) assert.ok(marco.title, `${donde}: un <iframe> sin title`);
   for (const imagen of etiquetas(pagina.html, 'img')) assert.ok(Object.hasOwn(imagen, 'alt'), `${donde}: una <img> sin alt`);
   for (const crudo of CRUDOS) assert.ok(!pagina.html.includes(crudo), `${donde}: llegó sin escapar ${JSON.stringify(crudo)}`);
+
+  // El marco: «Saltar al contenido» es el primer enlace y lleva al <main>; el buscador funciona sin
+  // JavaScript; ui.js llega a toda página, con defer.
+  assert.equal(etiquetas(pagina.html, 'a')[0]?.href, '#contenido', `${donde}: el primer enlace no es «Saltar al contenido»`);
+  assert.equal(etiquetas(pagina.html, 'main')[0]?.id, 'contenido', `${donde}: el <main> no es el destino de «Saltar al contenido»`);
+  const buscador = etiquetas(pagina.html, 'form').find((f) => f.role === 'search');
+  assert.ok(buscador && buscador.action === '/buscar' && buscador.method === 'get' && Object.hasOwn(buscador, 'data-buscador'), `${donde}: sin el buscador del encabezado`);
+  assert.ok(etiquetas(pagina.html, 'script').some((s) => s.src === '/public/ui.js' && Object.hasOwn(s, 'defer')), `${donde}: sin /public/ui.js con defer`);
+  // Todo campo tiene su etiqueta.
+  const etiquetados = new Set(etiquetas(pagina.html, 'label').map((l) => l.for));
+  for (const campo of [...etiquetas(pagina.html, 'input'), ...etiquetas(pagina.html, 'select'), ...etiquetas(pagina.html, 'textarea')]) {
+    if (campo.type === 'hidden' || campo.type === 'submit') continue;
+    assert.ok(etiquetados.has(campo.id) || campo['aria-label'], `${donde}: un campo sin etiqueta (${campo.name ?? campo.id})`);
+  }
 }
 
 const RESPALDOS = {
@@ -60,7 +91,8 @@ for (const [nombre, zip] of Object.entries(RESPALDOS)) {
   test(`con ${nombre}, toda página que se alcanza desde el inicio cumple las reglas del sitio`, async () => {
     const sitio = await sitioCon({ zip: zip() });
     const paginas = await rastrear(sitio.url);
-    for (const [ruta, pagina] of paginas) revisar(ruta, pagina);
+    const { empresa } = sitio.almacen.resumen();
+    for (const [ruta, pagina] of paginas) revisar(ruta, pagina, empresa);
 
     // El rastreo llegó a todo: las cinco listas, el recorrido y el detalle de cada documento.
     for (const ruta of ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/recorrido', '/public/app.css', '/marca.css']) {
@@ -89,13 +121,13 @@ test('con el ERP vacío, el rastreo ve el inicio, el recorrido y que las listas 
 test('en modo real, con y sin el RUT de la empresa, el sitio cumple las mismas reglas', async () => {
   for (const rut of ['11111111-1', null]) {
     const sitio = await sitioCon({ zip: EJEMPLO, modo: 'real', rut });
-    for (const [ruta, pagina] of await rastrear(sitio.url)) revisar(ruta, pagina);
+    for (const [ruta, pagina] of await rastrear(sitio.url)) revisar(ruta, pagina, sitio.almacen.resumen().empresa);
   }
 });
 
 test('una marca con HTML en el nombre no llega cruda a ninguna página', async () => {
   const sitio = await sitioCon({ zip: EJEMPLO, marca: { nombre: '<script>hostil1()</script>' } });
-  for (const [ruta, pagina] of await rastrear(sitio.url)) revisar(ruta, pagina);
+  for (const [ruta, pagina] of await rastrear(sitio.url)) revisar(ruta, pagina, sitio.almacen.resumen().empresa);
 });
 
 test('una ruta que no existe responde 404 con las mismas cabeceras y la misma forma', async () => {

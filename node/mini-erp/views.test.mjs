@@ -320,3 +320,30 @@ test('«Empezar de nuevo» borra lo importado solo con POST desde el mismo ERP',
   assert.ok(html.includes('Trae tu empresa desde el facturador gratuito'));
   assert.equal((await fetch(`${sitio}/ventas`, { redirect: 'manual' })).status, 303);
 });
+
+test('las páginas con datos de la empresa, y sus PDF y XML, no se guardan; ui.js se sirve como script', async () => {
+  for (const ruta of ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', `/ventas/${VENTA}`, `/ventas/${VENTA}/pdf`, `/compras/${COMPRA}/xml`]) {
+    const respuesta = await fetch(`${sitios.ejemplo}${ruta}`);
+    await respuesta.arrayBuffer();
+    assert.equal(respuesta.status, 200, ruta);
+    assert.equal(respuesta.headers.get('cache-control'), 'no-store', ruta);
+  }
+  // El inicio vacío tampoco: lo que muestra depende del almacén, que cambia.
+  assert.equal((await fetch(`${sitios.vacio}/`)).headers.get('cache-control'), 'no-store');
+
+  const ui = await fetch(`${sitios.ejemplo}/public/ui.js`);
+  assert.equal(ui.status, 200);
+  assert.equal(ui.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  assert.equal(ui.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('toda pantalla trae «Saltar al contenido», el buscador del encabezado y ui.js con defer', async () => {
+  for (const ruta of ['/', '/ventas', `/ventas/${VENTA}`, '/recorrido', '/no-existe']) {
+    const { html } = await pagina(ruta);
+    assert.match(html, /<a class="saltar" href="#contenido">Saltar al contenido<\/a>/, ruta);
+    assert.match(html, /<main id="contenido"/, ruta);
+    assert.match(html, /<form class="buscador" role="search" action="\/buscar" method="get" data-buscador>/, ruta);
+    assert.match(html, /<script src="\/public\/ui.js" defer><\/script>/, ruta);
+    assert.doesNotMatch(html, SIN_SCRIPTS_NI_ESTILOS_EN_LINEA, ruta);
+  }
+});
