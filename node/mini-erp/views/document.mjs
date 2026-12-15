@@ -2,7 +2,7 @@
 // sentidos, las partes, las líneas y el XML plegado. Los datos llegan de queries.documento (app.mjs los
 // pide): esta vista no lee nada.
 
-import { cuantos, escapar, fecha, monto, numero, pagina } from './layout.mjs';
+import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
 import { LIBROS, nombreDelTipo } from './lists.mjs';
 import { botonCopiar, enlaceAFicha, regionDeAnuncios, rutConPuntos } from './records.mjs';
 
@@ -78,7 +78,7 @@ const NOTAS_DE_CREDITO = [61, 112];
 // Una referencia como enlace a su documento si está en el respaldo, o como texto si no.
 function documentoReferido(r, rutaDelLibro) {
   const texto = `${tipoCorto(r.tipo)} N° ${r.folio ?? '—'}`;
-  return r.id ? `<a href="${escapar(`${rutaDelLibro}/${r.id}`)}">${escapar(texto)}</a>` : `${escapar(texto)} <span class="tenue">(no está en el respaldo)</span>`;
+  return r.id ? `<a href="${escapar(hrefDeDocumento(rutaDelLibro, r.id))}">${escapar(texto)}</a>` : `${escapar(texto)} <span class="tenue">(no está en el respaldo)</span>`;
 }
 
 // Las referencias en los dos sentidos: a qué documentos se refiere este, y cuáles se refieren a él (una
@@ -191,7 +191,7 @@ function compraContraVenta(documento, lineas) {
 // referencias en los dos sentidos, la contraparte y el producto de cada línea.
 export function paginaDocumento(config, libro, documento, { xml, hayPdf, refiereA = null, referidoPor = [], contraparte = null, lineas = [], conteos = null }) {
   const { titulo, ruta } = LIBROS[libro];
-  const base = `${ruta}/${documento.id}`;
+  const base = hrefDeDocumento(ruta, documento.id);
   const nombre = `${nombreDelTipo(documento)} N° ${documento.folio}`;
   const moneda = documento.moneda;
   const filasHtml = (documento.detalle ?? []).map((linea) => lineaDelDetalle(linea, moneda));

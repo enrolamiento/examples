@@ -213,3 +213,10 @@ test('el ejemplo no nombra lo que el lector no tiene: rutas de una máquina, ram
   }
   assert.deepEqual(hallados, []);
 });
+
+test('las vistas arman la dirección de un documento con hrefDeDocumento, que codifica el id', async () => {
+  for (const archivo of VISTAS) {
+    const codigo = (await leer(archivo)).replace(/^\s*\/\/.*$/gm, '');
+    assert.doesNotMatch(codigo, /\/\$\{[^}]*\bid\}/, `${archivo}: un id interpolado en una ruta sin hrefDeDocumento`);
+  }
+});

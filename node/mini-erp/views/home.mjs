@@ -179,7 +179,10 @@ const queCuenta = (valor) =>
 // inicio sin ?llego=1: funciona sin JavaScript. data-llegada le dice a ui.js que la dirección trae el cartel,
 // para quitarle el ?llego=1 y que recargar o volver atrás no lo repita.
 function cartelDeLlegada(config, resumen, razon) {
-  const { conteos } = resumen;
+  const { conteos, periodo } = resumen;
+  // Cerrar deja el inicio como estaba, sin el cartel: con el año elegido, si se eligió uno.
+  const anio = periodo?.anio;
+  const cerrar = Number.isInteger(anio) ? `/?anio=${anio}` : '/';
   const documentos = conteos.ventas + conteos.compras;
   const items = [
     [documentos, 'documento', 'documentos'],
@@ -195,7 +198,7 @@ function cartelDeLlegada(config, resumen, razon) {
           <ul class="llegada-cifras">
             ${items.map(([n, uno, varios]) => `<li><strong>${queCuenta(n)}</strong> ${escapar(n === 1 ? uno : varios)}</li>`).join('\n            ')}
           </ul>
-          <a class="llegada-cerrar" href="/" aria-label="Cerrar el aviso de llegada">Cerrar</a>
+          <a class="llegada-cerrar" href="${escapar(cerrar)}" aria-label="Cerrar el aviso de llegada">Cerrar</a>
         </section>
 `;
 }

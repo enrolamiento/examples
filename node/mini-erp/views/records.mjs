@@ -3,7 +3,7 @@
 // Los datos llegan ya armados de queries.ficha (app.mjs los pide): esta vista no lee nada. Las listas del
 // ERP enlazan cada contraparte y cada producto con hrefDeFicha, así una ficha nueva entra sola al rastreo.
 
-import { cuantos, escapar, fecha, monto, numero, pagina } from './layout.mjs';
+import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
 
 // Cada ficha: su lista, sus palabras y el libro de sus documentos.
 export const FICHAS = {
@@ -212,7 +212,7 @@ export function paginaFichaContraparte(config, cual, ficha, { conteos = null } =
 
   const filasDocsHtml = docs.filas.map(
     (d) => `<tr class="fila-enlace">
-                  <td><a class="estirar" href="${escapar(`/${libro}/${d.id}`)}">${escapar(nombreCorto(d))}</a>${d.enSuma ? '' : '<span class="secundario">No entra en el total</span>'}</td>
+                  <td><a class="estirar" href="${escapar(hrefDeDocumento(`/${libro}`, d.id))}">${escapar(nombreCorto(d))}</a>${d.enSuma ? '' : '<span class="secundario">No entra en el total</span>'}</td>
                   <td class="sin-corte">${escapar(fecha(d.fecha_emision))}</td>
                   <td>${escapar(condicion(d))}</td>
                   <td class="num">${escapar(monto(d.totalConSigno, d.moneda))}</td>
@@ -306,7 +306,7 @@ export function paginaFichaProducto(config, ficha, { conteos = null } = {}) {
 
   const filasMovsHtml = movs.filas.map(
     (m) => `<tr class="fila-enlace">
-                  <td><a class="estirar" href="${escapar(`/${m.libro}/${m.id}`)}">${escapar(nombreCorto(m))}</a><span class="secundario">${escapar(fecha(m.fecha_emision))}</span>${m.enSuma ? '' : '<span class="secundario">No entra en el total</span>'}</td>
+                  <td><a class="estirar" href="${escapar(hrefDeDocumento(`/${m.libro}`, m.id))}">${escapar(nombreCorto(m))}</a><span class="secundario">${escapar(fecha(m.fecha_emision))}</span>${m.enSuma ? '' : '<span class="secundario">No entra en el total</span>'}</td>
                   <td>${m.contraparte?.rut ? enlaceAFicha('clientes', m.contraparte.rut, m.contraparte.razon_social ?? m.contraparte.rut) : escapar(m.contraparte?.razon_social ?? '—')}</td>
                   <td class="num">${escapar(numero(m.signo * m.cantidad))}</td>
                   <td class="num">${escapar(monto(m.precio, m.moneda ?? moneda))}</td>

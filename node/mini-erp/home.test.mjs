@@ -394,3 +394,12 @@ test('un monto de más de 21 cifras no rompe el inicio, las listas ni las fichas
   // Con todas sus cifras: 22, en ocho grupos.
   assert.match((await pedir(sitio, '/ventas')).html, /\$\d{1,3}(?:\.\d{3}){7}\b/);
 });
+
+test('«Cerrar» en el cartel deja el inicio como estaba: con el año elegido, si se eligió uno', async () => {
+  const sitio = await sitioCon({ zip: respaldoDe('varios_anios') });
+  const cerrar = (html) => etiquetas(/<section class="llegada"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '', 'a').find((a) => a.class === 'llegada-cerrar')?.href;
+  assert.equal(cerrar((await pedir(sitio, '/?llego=1')).html), '/');
+  assert.equal(cerrar((await pedir(sitio, '/?anio=2024&llego=1')).html), '/?anio=2024');
+  // Un año sin documentos se ignora, como en el selector: cerrar lleva al inicio a secas.
+  assert.equal(cerrar((await pedir(sitio, '/?anio=1999&llego=1')).html), '/');
+});

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { enLinea, etiquetas, textoDe } from './testing/site.mjs';
-import { monto, numero, pagina, tabla } from './views/layout.mjs';
+import { hrefDeDocumento, monto, numero, pagina, tabla } from './views/layout.mjs';
 
 const CONFIG = { modo: 'prueba', marca: { nombre: 'Andes ERP', color: '#1D4ED8' } };
 const armar = (opciones = {}) => pagina(CONFIG, { titulo: 'Ventas', actual: '/ventas', cuerpo: '<h1>Ventas</h1>', ...opciones });
@@ -122,4 +122,10 @@ test('numero() escribe entero un número desde 1e21, donde toFixed pasaría a no
   assert.equal(numero(999999999999999.9), '999.999.999.999.999,875');
   assert.equal(monto(-2e21), '-$2.000.000.000.000.000.000.000');
   assert.equal(numero(Number.MAX_VALUE).replaceAll('.', ''), BigInt(Number.MAX_VALUE).toString());
+});
+
+test('hrefDeDocumento: la ruta del libro y el id codificado', () => {
+  assert.equal(hrefDeDocumento('/ventas', '11111111-1_33_1201'), '/ventas/11111111-1_33_1201');
+  assert.equal(hrefDeDocumento('/compras', 'a/b?c#d e'), '/compras/a%2Fb%3Fc%23d%20e');
+  assert.equal(hrefDeDocumento('/ventas', '..'), '/ventas/..'.replace('..', encodeURIComponent('..')));
 });

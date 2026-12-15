@@ -5,7 +5,7 @@
 // la tecla Atrás hace lo esperado. Cada enlace lleva solo los parámetros que no valen lo de omisión, en
 // un orden fijo: la misma lista tiene una sola dirección.
 
-import { cuantos, escapar, fecha, monto, numero, pagina } from './layout.mjs';
+import { cuantos, escapar, fecha, hrefDeDocumento, monto, numero, pagina } from './layout.mjs';
 import { hrefDeFicha } from './records.mjs';
 
 export const LIBROS = {
@@ -246,7 +246,7 @@ export function paginaDocumentos(config, libro, lista, { conteos = null } = {}) 
     const fueraHtml = d.enSuma ? '' : '<span class="secundario">No entra en el total</span>';
     return `<tr class="fila-enlace">
                 <td><span class="codigo-tipo">${escapar(d.tipo_dte)}</span> ${escapar(nombreDelTipo(d))}</td>
-                <td class="num"><a class="estirar" href="${escapar(`${ruta}/${encodeURIComponent(d.id)}`)}">${escapar(d.folio)}</a></td>
+                <td class="num"><a class="estirar" href="${escapar(hrefDeDocumento(ruta, d.id))}">${escapar(d.folio)}</a></td>
                 <td class="sin-corte">${escapar(fecha(d.fecha_emision))}</td>
                 <td>${contraparteHtml}</td>
                 <td class="num${total < 0 ? ' monto-negativo' : ''}">${escapar(monto(total, d.moneda ?? 'CLP'))}${fueraHtml}</td>

@@ -193,4 +193,8 @@ export function encabezadoDeLista(titulo, entrada) {
 }
 
 // Una cantidad con su palabra: «1 producto», «12 productos».
+// La dirección de un documento: la ruta de su libro y su id, codificado. Hoy un id solo trae dígitos, un
+// guion, una K y guiones bajos ({RUT}_{TIPO}_{FOLIO}), pero el enlace no depende de que siga siendo así.
+export const hrefDeDocumento = (ruta, id) => `${ruta}/${encodeURIComponent(String(id))}`;
+
 export const cuantos = (n, singular, plural) => `${numero(n)} ${n === 1 ? singular : plural}`;

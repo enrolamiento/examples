@@ -104,7 +104,7 @@ const lineaDe = (fuente, texto) => fuente.slice(0, fuente.indexOf(texto)).split(
 for (const [archivo, antes, despues] of [
   ['views/layout.mjs', '<li aria-current="page">${escapar(m.texto)}</li>', '<li aria-current="page">${m.texto}</li>'],
   ['views/home.mjs', '<h1>${escapar(razon)}</h1>', '<h1>${razon}</h1>'],
-  ['views/records.mjs', '${escapar(`/${libro}/${d.id}`)}">${escapar(nombreCorto(d))}</a>', '${escapar(`/${libro}/${d.id}`)}">${nombreCorto(d)}</a>'],
+  ['views/records.mjs', '${escapar(hrefDeDocumento(`/${libro}`, d.id))}">${escapar(nombreCorto(d))}</a>', '${escapar(hrefDeDocumento(`/${libro}`, d.id))}">${nombreCorto(d)}</a>'],
   ['views/search.mjs', 'value="${escapar(q)}"', 'value="${q}"'],
   ['views/document.mjs', '<dd>${escapar(valor)}</dd></div>`).join(\'\\n              \')}\n            </dl>\n          </div>`;', '<dd>${valor}</dd></div>`).join(\'\\n              \')}\n            </dl>\n          </div>`;'],
 ]) {
