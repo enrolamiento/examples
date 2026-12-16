@@ -39,25 +39,31 @@ export function paginaRecorrido(config) {
           <h1>Traer empresa</h1>
           <p class="entrada">La empresa autoriza a ${nombreHtml} y certifica su facturación electrónica. ${escapar(SESION_DE[config.modo])}</p>
         </header>`;
+  return pagina(config, {
+    titulo: 'Traer empresa',
+    actual: '/recorrido',
+    cuerpo: `${encabezadoHtml}
+${bloqueDelRecorrido(config)}`,
+    scripts: scriptsDelRecorrido(config),
+  });
+}
+
+// Los scripts del recorrido: el del widget y journey.js. Sin RUT no hay widget que montar.
+export const scriptsDelRecorrido = (config) => (config.rut === null ? [] : [`${config.widget}/v1/enrolamiento.js`, '/public/journey.js']);
+
+// El recorrido sin su encabezado: el inicio de una empresa sin datos lo monta igual, con su propio título.
+export function bloqueDelRecorrido(config) {
+  const nombreHtml = escapar(config.marca.nombre);
   if (config.rut === null) {
-    return pagina(config, {
-      titulo: 'Traer empresa',
-      actual: '/recorrido',
-      cuerpo: `${encabezadoHtml}
-        <div class="aviso aviso-error recorrido-aviso" role="alert">
+    return `        <div class="aviso aviso-error recorrido-aviso" role="alert">
           ${ICONO_DE_ERROR}
           <div class="recorrido-aviso-texto">
             <strong>Falta el RUT de la empresa</strong>
             <p>${escapar(SIN_RUT)}</p>
           </div>
-        </div>`,
-    });
+        </div>`;
   }
-  return pagina(config, {
-    titulo: 'Traer empresa',
-    actual: '/recorrido',
-    cuerpo: `${encabezadoHtml}
-        <div id="recorrido-error" class="aviso aviso-error recorrido-aviso" role="alert" hidden>
+  return `        <div id="recorrido-error" class="aviso aviso-error recorrido-aviso" role="alert" hidden>
           ${ICONO_DE_ERROR}
           <p id="recorrido-error-texto" class="recorrido-aviso-texto"></p>
           <button id="reintentar" class="boton recorrido-reintentar" type="button">Reintentar</button>
@@ -98,9 +104,7 @@ export function paginaRecorrido(config) {
             <div id="esperando-acciones" class="panel-acciones"></div>
           </div>
         </section>
-        <div class="recorrido-alojada" data-tarjeta-alojada></div>`,
-    scripts: [`${config.widget}/v1/enrolamiento.js`, '/public/journey.js'],
-  });
+        <div class="recorrido-alojada" data-tarjeta-alojada></div>`;
 }
 
 // Lo que no existe: el motivo probable y un buscador, que manda a /buscar por GET y funciona sin JavaScript.

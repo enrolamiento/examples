@@ -17,15 +17,17 @@ test('el menú va en grupos, con un nombre que lo rotula para el lector de panta
   assert.equal(new Set(grupos.map((g) => g[1])).size, 2, 'cada grupo con su id');
   // Configuración, al final y aparte: no es la operación. Traer la empresa vive ahí.
   const enlaces = etiquetas(menu(html), 'a').map((a) => a.href);
-  assert.deepEqual(enlaces, ['/', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/guias', '/configuracion']);
+  // Traer empresa, arriba y a la vista: es lo primero que hace quien contrata el ERP.
+  assert.deepEqual(enlaces, ['/', '/recorrido', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/guias', '/configuracion']);
   // Cada sección con su ícono, decorativo: el nombre está al lado.
-  assert.equal((menu(html).match(/<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">/g) ?? []).length, 8);
+  assert.equal((menu(html).match(/<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">/g) ?? []).length, 9);
   assert.match(menu(html), /<li class="menu-aparte"><a href="\/configuracion">(?:<svg class="menu-icono"[^>]*>[\s\S]*?<\/svg>)?<span class="menu-texto">Configuración<\/span><\/a><\/li>/);
 });
 
-test('la página de traer la empresa marca Configuración como la sección actual', () => {
+test('la página de traer la empresa tiene su propia entrada en el menú, y la marca como la actual', () => {
   const marcadas = etiquetas(menu(armar({ actual: '/recorrido' })), 'a').filter((a) => a['aria-current'] === 'page');
-  assert.deepEqual(marcadas.map((a) => a.href), ['/configuracion']);
+  assert.deepEqual(marcadas.map((a) => a.href), ['/recorrido']);
+  assert.match(menu(armar()), /<a href="\/recorrido">(?:<svg class="menu-icono"[^>]*>[\s\S]*?<\/svg>)?<span class="menu-texto">Traer empresa<\/span><\/a>/);
 });
 
 test('la sección actual, y solo esa, lleva aria-current', () => {

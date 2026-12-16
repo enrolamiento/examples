@@ -193,7 +193,7 @@ test('sin credenciales en el servidor, la sesión dice qué falta y el servidor 
   assert.equal((await fetch(sitioSinCredenciales)).status, 200);
 });
 
-test('el inicio sin datos invita a traer la empresa, con la política de seguridad y la marca escapada', async () => {
+test('el inicio sin datos monta el widget, con la política de seguridad y la marca escapada', async () => {
   const respuesta = await fetch(sitio);
   const html = await respuesta.text();
   assert.equal(respuesta.status, 200);
@@ -201,7 +201,8 @@ test('el inicio sin datos invita a traer la empresa, con la política de segurid
   assert.equal(respuesta.headers.get('content-security-policy'), CSP);
   assert.equal(respuesta.headers.get('x-content-type-options'), 'nosniff');
   assert.ok(html.includes('Trae tu empresa desde el facturador gratuito'));
-  assert.match(html, /<a [^>]*href="\/recorrido"/);
+  assert.ok(html.includes(`<script src="${WIDGET}/v1/enrolamiento.js"></script>`));
+  assert.ok(html.includes('<div id="portabilidad"></div>'));
   assert.ok(html.includes('&lt;b&gt;x'));
   assert.ok(!html.includes('<b>x'));
 });

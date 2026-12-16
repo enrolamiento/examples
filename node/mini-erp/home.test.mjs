@@ -44,34 +44,37 @@ function conteosDelMenu(html) {
 
 // --- Los estados sin datos ---------------------------------------------------------------------------
 
-test('vacío: la invitación a traer la empresa, «Cómo funciona» y la nota del modo, sin conteos en el menú', async () => {
+test('vacío: el inicio es el onboarding, con el widget montado, «Cómo funciona» y la nota del modo, sin conteos en el menú', async () => {
   const sitio = await sitioCon({ zip: null });
   const pagina = await pedir(sitio);
   comoPagina(pagina);
   assert.equal(textoDe(pagina.html, 'h1'), 'Trae tu empresa desde el facturador gratuito');
-  assert.ok(etiquetas(pagina.html, 'a').some((a) => a.href === '/recorrido' && a.class === 'boton boton-primario'));
+  // El widget, acá mismo: sin un clic más hasta /recorrido.
+  assert.match(pagina.html, /<div class="onboarding">\s*<div class="onboarding-widget">[\s\S]*?<section id="widget" class="tarjeta tarjeta-widget"[\s\S]*?<div id="portabilidad"><\/div>/);
+  assert.match(pagina.html, /<script src="[^"]+\/v1\/enrolamiento\.js"><\/script>\s*<script src="\/public\/journey\.js"><\/script>/);
+  assert.ok(!etiquetas(pagina.html, 'a').some((a) => a.href === '/recorrido' && /boton-primario/.test(a.class ?? '')), 'sin el botón que llevaba al widget');
   assert.match(pagina.texto, /Cómo funciona/);
-  assert.equal((pagina.html.match(/<li class="tarjeta">/g) ?? []).length, 3, 'los tres pasos');
+  assert.equal((/<ol class="onboarding-pasos">([\s\S]*?)<\/ol>/.exec(pagina.html)?.[1].match(/<li>/g) ?? []).length, 3, 'los tres pasos');
+  assert.ok(pagina.html.indexOf('onboarding-widget') < pagina.html.indexOf('onboarding-guia'), 'el widget primero, la guía al lado');
   assert.match(pagina.texto, /Modo prueba: la sesión no consulta al SII/);
-  assert.doesNotMatch(pagina.html, /Esperando el aviso|data-confirmar|action="\/reiniciar"/);
+  // Sin recorrido empezado, el aviso de arriba no está (el panel «Esperando el aviso» del widget va oculto).
+  assert.doesNotMatch(pagina.html, /inicio-espera|data-confirmar|action="\/reiniciar"/);
+  assert.match(pagina.html, /<section id="esperando" class="tarjeta panel-esperando recorrido-espera" hidden>/);
   assert.deepEqual(conteosDelMenu(pagina.html), {});
 
   const real = await sitioCon({ zip: null, modo: 'real' });
   assert.match((await pedir(real)).texto, /Modo real: la empresa certifica ante el SII/);
 });
 
-test('esperando: la invitación sigue, y arriba dice qué falta y lleva al recorrido', async () => {
+test('esperando: un recorrido empezado deja el mismo onboarding, con el widget, sin un aviso encima', async () => {
   const sitio = await sitioCon({ zip: null, estado: { fase: 'esperando' } });
   const pagina = await pedir(sitio);
   comoPagina(pagina);
-  // Puede ser un recorrido abandonado: la invitación sigue siendo lo principal.
+  // Pedir la sesión ya anota «esperando»: recargar el inicio no puede perder el widget ni llenarlo de avisos.
   assert.equal(textoDe(pagina.html, 'h1'), 'Trae tu empresa desde el facturador gratuito');
-  const espera = /<section class="aviso inicio-espera"[\s\S]*?<\/section>/.exec(pagina.html)?.[0] ?? '';
-  assert.match(espera, /role="status"/);
-  assert.match(espera, /<h2 id="espera-titulo">Esperando el aviso<\/h2>/);
-  assert.match(espera, /Falta que la empresa termine los pasos del widget y que llegue el aviso/);
-  assert.match(espera, /<a class="boton boton-chico" href="\/recorrido">Seguirlo en Traer empresa<\/a>/);
-  assert.ok(pagina.html.indexOf('inicio-espera') < pagina.html.indexOf('<h1'), 'el aviso va antes de la invitación');
+  assert.match(pagina.html, /<div id="portabilidad"><\/div>/);
+  assert.doesNotMatch(pagina.html, /inicio-espera/);
+  assert.equal(pagina.html, (await pedir(await sitioCon({ zip: null }))).html, 'igual que vacío');
 });
 
 test('importando: lo dice en el título, qué falta y dónde ver el avance', async () => {

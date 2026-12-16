@@ -33,6 +33,7 @@ const ICONOS = {
   ventas: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path>',
   compras: '<circle cx="9" cy="20" r="1.3"></circle><circle cx="18" cy="20" r="1.3"></circle><path d="M2.5 4H5l2.3 11h11.2l2-8H6.2"></path>',
   guias: '<path d="M2.5 6h11v10h-11z"></path><path d="M13.5 9.5h4l3 3.5v3h-7"></path><circle cx="6.5" cy="17.5" r="1.8"></circle><circle cx="17" cy="17.5" r="1.8"></circle>',
+  traer: '<path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path>',
   configuracion: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle>',
 };
 
@@ -41,6 +42,9 @@ const iconoDelMenu = (nombre) =>
 
 const SECCIONES = [
   { ruta: '/', nombre: 'Inicio', icono: 'inicio' },
+  // Traer la empresa: el widget de Enrolamiento. Sin datos, el inicio ya lo monta; con datos, esta es la entrada
+  // para volver a traerlos. Va arriba y a la vista: es lo que hace quien recién contrata el ERP.
+  { ruta: '/recorrido', nombre: 'Traer empresa', icono: 'traer' },
   {
     grupo: 'Maestros',
     secciones: [
@@ -57,9 +61,8 @@ const SECCIONES = [
       { ruta: '/guias', nombre: 'Guías de despacho', conteo: 'guias', icono: 'guias' },
     ],
   },
-  // Configuración, al final y aparte: no es la operación. Traer la empresa vive ahí, y su página también
-  // la marca como la sección actual.
-  { ruta: '/configuracion', nombre: 'Configuración', tambien: ['/recorrido'], aparte: true, icono: 'configuracion' },
+  // Configuración, al final y aparte: no es la operación.
+  { ruta: '/configuracion', nombre: 'Configuración', aparte: true, icono: 'configuracion' },
 ];
 
 // Montos y fechas como se leen en Chile. Devuelven texto: se escapan al interpolar, como todo.
