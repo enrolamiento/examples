@@ -42,14 +42,10 @@ async function abrirBuscador(t) {
 // inicio con la empresa y el cartel de llegada. Con `teclado`, todo con Tab y Enter.
 async function traerLaEmpresa(t, { teclado = false } = {}) {
   const { page } = t;
-  t.igual(await h1(t), 'Trae tu empresa desde el facturador gratuito', 'el inicio vacío invita a traer la empresa');
-  if (teclado) {
-    await t.tabular((f) => f.href === '/recorrido');
-    await page.keyboard.press('Enter');
-  } else {
-    await page.getByRole('link', { name: 'Traer mi empresa' }).click();
-  }
-  await t.esperarRuta('/recorrido');
+  t.igual(await h1(t), 'Trae tu empresa desde el facturador gratuito', 'el inicio vacío es el onboarding');
+  // El widget, en el inicio mismo: sin un clic más hasta otra página.
+  t.igual(t.ruta(), '/', 'el widget se monta en el inicio');
+  t.ok(await page.locator('.onboarding-guia').isVisible(), 'al lado, cómo funciona y lo que llega');
   // El esqueleto se va cuando el widget avisa ready.
   await page.locator('#cargando').waitFor({ state: 'hidden' });
   const marco = t.marco();
@@ -99,7 +95,7 @@ async function traerLaEmpresa(t, { teclado = false } = {}) {
   // Al llegar, la marca verde y, un momento después, el inicio: el recorrido va a /?llego=1, que trae el cartel,
   // y ui.js deja la dirección en / para que recargar no lo repita.
   await page.locator('#esperando h2', { hasText: 'Llegó el respaldo' }).waitFor();
-  await page.waitForURL((url) => url.pathname === '/');
+  // Ya estaba en /: espera la página nueva, la del cartel.
   await page.locator('section.llegada').waitFor();
   await t.esperarRuta('/');
   t.igual(await h1(t), EMPRESA, 'el inicio ya muestra la empresa');

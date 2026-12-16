@@ -40,8 +40,8 @@ En la prueba sirve cualquier texto, porque el aviso lo firma el CLI con ese mism
 ERP. Pero uno de menos de 8 caracteres aparece tal cual en la salida de «Simular el aviso». Para recibir el aviso
 de Enrolamiento, es el secreto de su suscripción de prueba ([Aviso real de prueba](#aviso-real-de-prueba)).
 
-1. Abra `http://localhost:3000`. El ERP está vacío: «Trae tu empresa desde el facturador gratuito». Pulse
-   **Traer mi empresa**.
+1. Abra `http://localhost:3000`. El ERP está vacío, y su inicio es el onboarding: «Trae tu empresa desde el
+   facturador gratuito», con el widget ya montado y, al lado, cómo funciona.
 2. Recorra el widget, como en el ejemplo `portability-widget`. Suba cualquier archivo `.pfx` o `.p12` de hasta
    75 KB, escriba cualquier contraseña y acepte el uso del certificado. Confirme los datos de ejemplo. Si el
    widget pide productos o servicios, agregue uno de cada uno con su precio en números. En cerca de un minuto el
@@ -345,14 +345,14 @@ Además de las de [`node/README.md`](../README.md#configuración):
 ## Las pantallas
 
 Lo que la empresa ve después de traer sus datos: un tablero, las listas, las fichas, los documentos y un
-buscador. Hablan de la empresa, como un ERP de verdad: la portabilidad es la primera entrada (el inicio vacío,
-el widget y el cartel de llegada), y de ahí en adelante lo que tiene que ver con la importación y la
-demostración está en Configuración. Es la interfaz del ERP ficticio, no la integración: muestra y busca lo que trajo el respaldo, sin crear
+buscador. Hablan de la empresa, como un ERP de verdad: la portabilidad es la primera entrada (el inicio vacío
+es el widget, y al llegar los datos, el cartel de llegada); después, «Traer empresa» queda en el menú, debajo de
+Inicio, para volver a traerlos, y lo demás de la importación y la demostración está en Configuración. Es la interfaz del ERP ficticio, no la integración: muestra y busca lo que trajo el respaldo, sin crear
 ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles copiar](#los-archivos-y-cuáles-copiar)).
 
 | Ruta | Qué muestra |
 |---|---|
-| `/` | El inicio. Sin datos, la invitación a traer la empresa y «Cómo funciona». Mientras espera el aviso o importa, qué falta y dónde seguirlo; si la importación falló, el motivo y qué hacer. Con datos, el tablero de la empresa: su giro y comuna; ventas y compras, con cuánto cambiaron respecto del mismo período un año antes (si los datos lo cubren entero); IVA débito menos crédito; lo vendido a crédito, también como parte de las ventas; las ventas por mes, los mejores clientes, lo que más vende y los mejores proveedores |
+| `/` | El inicio. Sin datos, el onboarding: el widget montado ahí mismo, con «Cómo funciona» y lo que llega al lado; igual con un recorrido empezado, porque pedir la sesión ya lo anota y recargar no debe perder el widget. Mientras importa, qué falta y dónde seguirlo; si la importación falló, el motivo y qué hacer. Con datos, el tablero de la empresa: su giro y comuna; ventas y compras, con cuánto cambiaron respecto del mismo período un año antes (si los datos lo cubren entero); IVA débito menos crédito; lo vendido a crédito, también como parte de las ventas; las ventas por mes, los mejores clientes, lo que más vende y los mejores proveedores |
 | `/?anio=2025` | Las cifras de un año. El selector de año aparece solo con más de un año de historia, y un año sin documentos se ignora |
 | `/?llego=1` | El tablero con el cartel «Llegó tu empresa», que se cierra con un enlace. El recorrido va acá al llegar el aviso. Solo con `llego=1` exacto y el aviso en «listo»: otro valor, o un aviso que espera, importa o falló, muestra el inicio de siempre. Sin datos, el estado que corresponde |
 | `/ventas`, `/compras` | Los libros, de a 50 por página, sin las guías de despacho. Se filtran por tipo de documento, contraparte y mes, se ordenan por columna, y al pie va el total de lo filtrado, no solo de la página |
@@ -363,7 +363,7 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 | `/productos/<código>` | La ficha: el precio en cada venta y su rango habitual (un precio muy lejos de los demás, como un $1 entre ventas de $800, se nombra aparte y no entra en el rango ni en el gráfico), su parte de lo vendido, quién más lo compra, los otros nombres con que aparece en los documentos y sus movimientos |
 | `/ventas/<id>`, `/compras/<id>` | El documento: el PDF (con la página al ancho, sin las miniaturas del visor, y «Abrir el PDF» aparte; en un teléfono, solo el botón), la línea de tiempo, las referencias en los dos sentidos, su contraparte y sus productos enlazados, el detalle, los totales y el XML plegado. En una compra, a cuánto la empresa compra cada producto y a cuánto lo vende |
 | `/buscar?q=…` | Lo que calza con la consulta, por grupo: clientes, proveedores, productos, ventas y compras. Busca por nombre, RUT con o sin puntos, folio o código, sin importar tildes ni mayúsculas |
-| `/recorrido` | Traer empresa: el widget, el avance de la copia, «Esperando el aviso» y «Simular el aviso». En el menú, cuenta como Configuración |
+| `/recorrido` | Traer empresa: el widget, el avance de la copia, «Esperando el aviso» y «Simular el aviso». Tiene su entrada en el menú, debajo de Inicio, para volver a traer los datos |
 | `/configuracion` | La empresa (razón social, RUT, giro y comuna); los datos desde el SII: cuántos hay de cada cosa, lo que no entra en las cifras del inicio en toda la historia, los documentos que el SII no entregó y cómo quedó el catálogo; «Traer de nuevo desde el SII», un recorrido en curso, una importación o un error; el modo de la demostración y «Borrar los datos» |
 
 Los filtros, el orden y la página van en la dirección, como `GET`:
@@ -560,7 +560,7 @@ correrlos en el contenedor de Playwright de la misma versión, sin red. CI los c
 
 | Recorrido | Qué cubre |
 |---|---|
-| `de_vacio_a_lleno` | Inicio vacío, el widget con su avance, `completed`, «Simular el aviso», «importando» y el inicio con el cartel de llegada y las cifras del respaldo, con la dirección ya en `/`; volver atrás o recargar no repite el cartel, y su enlace lo cierra |
+| `de_vacio_a_lleno` | El inicio vacío con el widget montado, su avance, `completed`, «Simular el aviso», «importando» y el inicio con el cartel de llegada y las cifras del respaldo, con la dirección ya en `/`; volver atrás o recargar no repite el cartel, y su enlace lo cierra |
 | `buscar_y_llegar` | ⌘K, «robles», la ficha, el documento, la nota de crédito enlazada y volver |
 | `listas` | Filtrar (por enlace y con el desplegable, que se cierra con Esc o con un clic afuera), ordenar, paginar, quitar filtros, la tecla Atrás, descargar el CSV, y que la tabla no tenga su propio desplazamiento vertical |
 | `solo_teclado` | Los dos primeros sin ratón: el foco siempre visible y en orden, el cartel de llegada se cierra con Enter, y el diálogo devuelve el foco al cerrarse |

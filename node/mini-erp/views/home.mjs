@@ -1,5 +1,5 @@
-// El inicio, en sus estados: vacío (la invitación a traer la empresa), esperando el aviso, importando,
-// con error, y con datos (el tablero de la empresa). Todo sale de queries.resumen() y del estado del aviso:
+// El inicio, en sus estados: sin datos (el onboarding, con el widget montado; también con un recorrido
+// empezado), importando, con error, y con datos (el tablero de la empresa). Todo sale de queries.resumen() y del estado del aviso:
 // esta vista no lee nada por su cuenta.
 //
 // El tablero habla de la empresa, como un ERP: sus ventas, compras, IVA, clientes, proveedores y
@@ -10,6 +10,7 @@
 import { nombreLegible, nombreSinCodigo } from './maestros.mjs';
 import { barraProporcional, graficoDeBarras } from './charts.mjs';
 import { cuantos, escapar, monto, numero, pagina } from './layout.mjs';
+import { bloqueDelRecorrido, scriptsDelRecorrido } from './journey.mjs';
 import { hrefDeFicha } from './records.mjs';
 import { NOTA_DEL_MODO, zonaDeReinicio } from './settings.mjs';
 
@@ -29,71 +30,62 @@ export function paginaInicio(config, { resumen = null, estado = null, llego = fa
   const fase = estado?.fase;
   if (fase === 'importando') return paginaImportando(config);
   if (fase === 'error') return paginaConError(config, estado);
-  return paginaVacia(config, { esperando: fase === 'esperando' });
+  // Vacío o con un recorrido empezado (pedir la sesión ya lo anota): el onboarding, con el widget, que dice en qué va.
+  return paginaVacia(config);
 }
 
 // --- Sin datos -----------------------------------------------------------------------------------------
 
-
-function paginaVacia(config, { esperando = false } = {}) {
+// Sin datos, el inicio es el onboarding: quien contrata el ERP trae su empresa acá mismo, con el widget montado
+// al lado de cómo funciona. /recorrido es el mismo widget, para volver a traer los datos más adelante. Mientras
+// hay un recorrido empezado, el inicio es el mismo: el widget dice en qué va, y recargar no lo pierde.
+function paginaVacia(config) {
   const nombreHtml = escapar(config.marca.nombre);
-  return pagina(config, {
-    titulo: 'Inicio',
-    actual: '/',
-    cuerpo: `${esperando ? avisoEsperando(config) : ''}        <section class="vacio">
-          <svg class="vacio-icono" viewBox="0 0 48 48" aria-hidden="true">
-            <rect x="6" y="10" width="36" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"></rect>
-            <path d="M6 18h36M16 27h16M16 33h10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
-          </svg>
-          <h1>Trae tu empresa desde el facturador gratuito</h1>
-          <p class="entrada">La empresa certifica su facturación electrónica sin salir de ${nombreHtml}. Al terminar, el respaldo
-            del facturador gratuito del SII llega solo, con lo que la empresa ya tenía ahí.</p>
-          <ul class="vacio-lista">
+  const guiaHtml = `        <aside class="onboarding-guia" aria-labelledby="como-funciona">
+          <h2 id="como-funciona">Cómo funciona</h2>
+          <ol class="onboarding-pasos">
+            <li>
+              <h3>La empresa autoriza</h3>
+              <p class="tenue">Sube su certificado digital y confirma sus datos en el widget de Enrolamiento.</p>
+            </li>
+            <li>
+              <h3>Se certifica ante el SII</h3>
+              <p class="tenue">Enrolamiento hace la certificación; la empresa no tiene que hacer nada más.</p>
+            </li>
+            <li>
+              <h3>Llega su historia</h3>
+              <p class="tenue">Un aviso firmado trae el respaldo, y ${nombreHtml} lo importa solo.</p>
+            </li>
+          </ol>
+          <h2 id="lo-que-llega">Lo que llega</h2>
+          <ul class="vacio-lista onboarding-llega" aria-labelledby="lo-que-llega">
             <li>Productos</li>
             <li>Clientes</li>
             <li>Proveedores</li>
             <li>Ventas con XML y PDF</li>
             <li>Compras con XML y PDF</li>
           </ul>
-          <a class="boton boton-primario" href="/recorrido">Traer mi empresa</a>
           <p class="tenue inicio-nota">${escapar(NOTA_DEL_MODO[config.modo] ?? '')}</p>
-        </section>
-        <section class="inicio-como" aria-labelledby="como-funciona">
-          <h2 id="como-funciona">Cómo funciona</h2>
-          <ol class="rejilla-3 inicio-pasos">
-            <li class="tarjeta">
-              <h3>La empresa autoriza</h3>
-              <p class="tenue">Sube su certificado digital y confirma sus datos en el widget de Enrolamiento.</p>
-            </li>
-            <li class="tarjeta">
-              <h3>Se certifica ante el SII</h3>
-              <p class="tenue">Enrolamiento hace la certificación; la empresa no tiene que hacer nada más.</p>
-            </li>
-            <li class="tarjeta">
-              <h3>Llega su historia</h3>
-              <p class="tenue">Un aviso firmado trae el respaldo, y ${nombreHtml} lo importa solo.</p>
-            </li>
-          </ol>
-        </section>`,
+        </aside>`;
+  return pagina(config, {
+    titulo: 'Inicio',
+    actual: '/',
+    cuerpo: `        <header class="encabezado">
+          <p class="sobretitulo">Primer paso</p>
+          <h1>Trae tu empresa desde el facturador gratuito</h1>
+          <p class="entrada">La empresa certifica su facturación electrónica sin salir de ${nombreHtml}. Al terminar, el respaldo
+            del facturador gratuito del SII llega solo, con lo que la empresa ya tenía ahí.</p>
+        </header>
+        <div class="onboarding">
+          <div class="onboarding-widget">
+${bloqueDelRecorrido(config)}
+          </div>
+${guiaHtml}
+        </div>`,
+    scripts: scriptsDelRecorrido(config),
   });
 }
 
-// Esperando el aviso, sin datos. La fase se anota al pedir la sesión del widget, antes de que la empresa
-// haga nada: puede ser un recorrido abandonado. Por eso la invitación sigue siendo lo principal, y arriba
-// va qué falta y dónde seguirlo.
-function avisoEsperando(config) {
-  const marcaHtml = escapar(config.marca.nombre);
-  return `        <section class="aviso inicio-espera" aria-labelledby="espera-titulo" role="status">
-          <span class="pulso" aria-hidden="true"></span>
-          <div class="inicio-espera-texto">
-            <h2 id="espera-titulo">Esperando el aviso</h2>
-            <p>Hay un recorrido empezado. Falta que la empresa termine los pasos del widget y que llegue el aviso de
-              Enrolamiento con el respaldo, que suele tardar uno o dos minutos; después ${marcaHtml} lo importa solo.</p>
-          </div>
-          <a class="boton boton-chico" href="/recorrido">Seguirlo en Traer empresa</a>
-        </section>
-`;
-}
 
 // Importando, sin datos: llegó el aviso y el respaldo se está copiando.
 function paginaImportando(config) {

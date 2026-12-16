@@ -477,9 +477,14 @@
   /* Las páginas de lectura (Configuración, el inicio sin datos, traer la empresa) conservan un ancho
      cómodo para leer; las de trabajo (tablero, listas, fichas, documentos) usan la pantalla. */
   .contenido:has(.config-datos),
-  .contenido:has(.inicio-como),
-  .contenido:has(.recorrido-hueso) {
+  .contenido:has(.recorrido-hueso):not(:has(.onboarding)) {
     max-width: 1120px;
+  }
+
+  /* El onboarding: el widget a la izquierda, con todo el ancho que pide, y al lado cómo funciona y lo que
+     llega. Más angosta, la guía baja debajo del widget. */
+  .contenido:has(.onboarding) {
+    max-width: 1280px;
   }
 
   .migas {
@@ -811,7 +816,6 @@
 
   /* Rejillas que se acomodan solas: pasan a una columna cuando no caben. */
   .rejilla-2,
-  .rejilla-3,
   .rejilla-4 {
     display: grid;
     gap: 14px;
@@ -821,9 +825,6 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   }
 
-  .rejilla-3 {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  }
 
   .rejilla-4 {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
@@ -1022,14 +1023,6 @@
     max-width: 52ch;
   }
 
-  .vacio-icono {
-    width: 52px;
-    height: 52px;
-    padding: 10px;
-    border-radius: 12px;
-    background: var(--marca-suave);
-    color: var(--marca);
-  }
 
   .vacio-lista {
     display: flex;
@@ -2025,61 +2018,14 @@
     font-size: 0.86rem;
   }
 
-  .inicio-como {
-    display: grid;
-    gap: var(--espacio-3);
-  }
 
-  .inicio-pasos {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: paso;
-  }
 
-  .inicio-pasos > li {
-    display: grid;
-    gap: var(--espacio-1);
-    padding: 18px 20px;
-    counter-increment: paso;
-  }
 
-  /* El número del paso sale del contador: la lista ordenada ya lo dice al lector de pantalla. */
-  .inicio-pasos > li::before {
-    content: counter(paso);
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    margin-bottom: var(--espacio-1);
-    border-radius: 50%;
-    background: var(--marca-suave);
-    color: var(--marca);
-    font-weight: 700;
-    font-size: 0.9rem;
-  }
 
-  /* Esperando el aviso, arriba de la invitación; e importando, en lugar de ella. */
-  .inicio-espera {
-    flex-wrap: nowrap;
-    align-items: flex-start;
-    background: var(--marca-suave);
-    border-color: var(--marca-borde);
-  }
 
-  .inicio-espera-texto {
-    display: grid;
-    flex: 1;
-    gap: var(--espacio-1);
-  }
 
-  .inicio-espera-texto p {
-    max-width: 68ch;
-    color: var(--texto-tenue);
-  }
 
-  .inicio-importando .pulso,
-  .inicio-espera .pulso {
+  .inicio-importando .pulso {
     margin: 8px 4px 0;
   }
 
@@ -3882,6 +3828,113 @@
   .inicio-bloque-cabeza a::after,
   .ficha-ver-todo::after {
     content: ' →';
+  }
+
+
+  /* ==== El onboarding: el inicio de una empresa sin datos ==== */
+  .onboarding {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+    gap: 24px;
+  }
+
+  .onboarding-widget {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .onboarding-guia {
+    position: sticky;
+    top: 76px;
+    display: grid;
+    gap: 12px;
+    padding: 20px 22px;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    background: var(--apagado);
+  }
+
+  .onboarding-guia h2 {
+    margin: 0;
+    font-size: 0.875rem;
+  }
+
+  .onboarding-guia h2 + .onboarding-llega,
+  .onboarding-guia h2 + .onboarding-pasos {
+    margin-top: -2px;
+  }
+
+  .onboarding-guia h2:not(:first-child) {
+    margin-top: 8px;
+  }
+
+  .onboarding-pasos {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: paso;
+  }
+
+  .onboarding-pasos li {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    column-gap: 10px;
+    counter-increment: paso;
+  }
+
+  .onboarding-pasos li::before {
+    content: counter(paso);
+    display: grid;
+    grid-row: span 2;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--superficie);
+    box-shadow: inset 0 0 0 1px var(--borde);
+    color: var(--texto);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .onboarding-pasos h3 {
+    margin: 1px 0 2px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .onboarding-pasos p {
+    margin: 0;
+    font-size: 0.8125rem;
+  }
+
+  .onboarding-llega {
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  .onboarding-llega li {
+    background: var(--superficie);
+    font-size: 0.8125rem;
+  }
+
+  .onboarding-guia .inicio-nota {
+    margin: 4px 0 0;
+    font-size: 0.8125rem;
+  }
+
+  @media (max-width: 1100px) {
+    .onboarding {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .onboarding-guia {
+      position: static;
+    }
   }
 
 }
