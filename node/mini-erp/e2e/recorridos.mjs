@@ -552,7 +552,8 @@ const errores = {
     await t.capturar('aviso-con-error');
     await t.ir('/');
     t.igual(await h1(t), 'No se pudo traer la empresa', 'el inicio lo dice también');
-    t.ok((await textoDe(page.locator('main'))).includes(FALLA_DEL_AVISO), 'con el motivo');
+    const dicho = await textoDe(page.locator('main'));
+    t.ok(dicho.includes('La copia de los datos desde el SII no se pudo completar.') && dicho.includes('RESPALDO_FALLIDO'), 'con el motivo en claro y el código para soporte');
 
     // Lo que no existe: 404, el motivo y un buscador.
     for (const ruta of ['/no-existe', '/ventas/no-existe']) {
