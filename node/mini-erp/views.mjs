@@ -14,3 +14,4 @@ export { paginaDocumento } from './views/document.mjs';
 export { claveDeFicha, hrefDeFicha, paginaFichaContraparte, paginaFichaProducto } from './views/records.mjs';
 export { paginaNoEncontrada, paginaRecorrido } from './views/journey.mjs';
 export { paginaConfiguracion } from './views/settings.mjs';
+export { mensajeEnClaro } from './views/reasons.mjs';

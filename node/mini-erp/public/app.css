@@ -147,6 +147,12 @@
     box-shadow: 0 0 0 4px var(--anillo);
   }
 
+  /* Un título que recibe el foco por código, para que se lea, no es un control: no lleva el recuadro. */
+  :is(h1, h2)[tabindex='-1']:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
   /* El destino de «Saltar al contenido» recibe el foco sin dibujar un marco alrededor de todo. */
   main:focus {
     outline: none;
@@ -526,6 +532,8 @@
      siempre abierto: se ve todo, solo ocupa más. */
   @media (max-width: 760px) {
     .marco {
+      /* Sin esto, en una página corta la barra de arriba se estira para llenar el alto. */
+      grid-template-rows: auto 1fr;
       grid-template-columns: minmax(0, 1fr);
     }
 
@@ -1370,7 +1378,7 @@
     margin: 0;
   }
 
-  /* Traer empresa: el widget, el avance de la copia y la espera del aviso. */
+  /* Facturación electrónica: el widget, el avance de la copia y la espera del aviso. */
   .tarjeta-widget {
     padding: 8px;
   }
@@ -1658,7 +1666,7 @@
     }
   }
 
-  /* ==== Traer empresa ====
+  /* ==== Facturación electrónica ====
      El recorrido alrededor del widget y la página no encontrada. El widget se dibuja solo, en su
      iframe: acá va lo que el ERP pone alrededor. */
   /* Los avisos de error: el ícono, el texto que ocupa el ancho y «Reintentar» a la derecha. */
@@ -1792,31 +1800,41 @@
     background: var(--peligro);
   }
 
-  /* Qué falta y dónde seguirlo. */
-  .recorrido-falta {
-    display: grid;
-    gap: 8px;
-    margin: 0;
-    padding: 12px 16px;
-    border: 1px solid var(--borde);
-    border-radius: var(--radio);
-    background: var(--fondo);
+  /* La prueba va aparte de lo que ve la empresa: una línea arriba y su propio título. */
+  .recorrido-simular {
+    margin-top: 8px;
+    padding-top: 16px;
+    border-top: 1px dashed var(--borde);
   }
 
-  .recorrido-falta > div {
-    display: grid;
-    grid-template-columns: 9.5em minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  .recorrido-falta dt {
+  .panel-esperando .recorrido-simular-titulo {
     color: var(--texto);
+    font-size: 0.8125rem;
     font-weight: 600;
   }
 
-  .recorrido-falta dd {
+  /* Con los datos ya adentro: en qué quedó la activación. */
+  .activacion-lista {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    max-width: 760px;
+    padding: 28px;
+  }
+
+  .activacion-cuerpo {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .activacion-cuerpo h2,
+  .activacion-cuerpo p {
     margin: 0;
-    color: var(--texto-tenue);
+  }
+
+  .activacion-cuerpo .panel-acciones {
+    margin-top: 8px;
   }
 
   /* Vacío, el detalle no ocupa lugar; sigue en la página para que se anuncie lo que llegue. */
@@ -1998,10 +2016,6 @@
   }
 
   @media (max-width: 560px) {
-    .recorrido-falta > div {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2px;
-    }
 
     .no-encontrada {
       margin-top: 0;

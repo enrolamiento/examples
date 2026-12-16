@@ -485,7 +485,7 @@ test('con movimiento reducido, sin matchMedia o sin requestAnimationFrame, no cu
 // El cartel como lo deja views/home.mjs, con una cifra que cuenta.
 const conCartel = (documento) => {
   const cifra = documento.crear('span', { 'aria-hidden': 'true', 'data-contar': '30' }, '30');
-  documento.body.append(documento.crear('section', { class: 'llegada', 'data-llegada': '' }, documento.crear('h2', {}, 'Llegó tu empresa'), cifra, documento.crear('a', { href: '/' }, 'Cerrar')));
+  documento.body.append(documento.crear('section', { class: 'llegada', 'data-llegada': '' }, documento.crear('h2', {}, 'Tus datos ya están aquí'), cifra, documento.crear('a', { href: '/' }, 'Cerrar')));
 };
 const cartelDe = (documento) => documento.querySelector('[data-llegada]');
 const AL_LLEGAR = { pathname: '/', search: '?llego=1', hash: '' };

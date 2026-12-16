@@ -41,13 +41,13 @@ test('con datos: la empresa, lo que se trajo enlazado a cada lista, traerla de n
     assert.ok(empresa.includes(`<dt>${k}</dt><dd>${v}</dd>`), k);
   }
   // De dónde vinieron, y cuántos hay de cada cosa, cada uno a su lista.
-  assert.match(texto, /Los datos de Ferretería El Faro SpA vienen del facturador gratuito del SII, traídos con Enrolamiento/);
+  assert.match(texto, /Los datos de Ferretería El Faro SpA vienen del facturador gratuito del SII: llegaron al activar tu facturación electrónica/);
   for (const [ruta, n] of [['/productos', 12], ['/clientes', 5], ['/proveedores', 4], ['/ventas', 20], ['/compras', 10]]) {
     assert.match(html, new RegExp(`<a class="cifra" href="${ruta}">\\s*<span class="cifra-numero">${n}</span>`), ruta);
   }
   // Traerla de nuevo: el recorrido del widget.
   assert.ok(etiquetas(html, 'a').some((a) => a.href === '/recorrido' && a.class === 'boton'));
-  assert.match(texto, /Traer de nuevo desde el SII/);
+  assert.match(texto, /Ver la activación/);
   // El catálogo del ejemplo llegó normalizado: se dice cómo quedó.
   assert.match(texto, /Quedaron 12 productos/);
   // La demostración: qué es y en qué modo corre.
@@ -92,23 +92,23 @@ test('sin datos: invita a traer la empresa, y no hay nada que borrar', async () 
   const { html, texto } = await configuracion(await sitioCon({}));
   assert.doesNotMatch(html, /<dl class="datos">|class="cifras"/);
   assert.ok(etiquetas(html, 'a').some((a) => a.href === '/recorrido' && a.class === 'boton boton-primario'));
-  assert.match(texto, /Traer mi empresa/);
+  assert.match(texto, /Activar mi facturación electrónica/);
   assert.doesNotMatch(html, /action="\/reiniciar"/);
 });
 
 test('un recorrido empezado, una importación o un error se dicen acá, con dónde seguirlo y «Borrar los datos»', async () => {
   for (const [estado, texto] of [
     [{ fase: 'esperando' }, /Hay una actualización pendiente desde el SII\. Cuando termine, estos datos se reemplazan por los nuevos\./],
-    [{ fase: 'importando' }, /se están importando los datos\. Hasta que termine, se ven los anteriores\./],
-    [{ fase: 'error', detalle: HOSTILES.atributo }, /La última importación falló:.*hostil2.*Se ven los datos anteriores\./],
+    [{ fase: 'importando' }, /Tus datos llegaron y los estamos cargando\. Hasta que termine, ves los anteriores\./],
+    [{ fase: 'error', detalle: HOSTILES.atributo }, /No pudimos traer tus datos:.*hostil2.*Ves los datos anteriores\./],
   ]) {
     const pagina = await configuracion(await sitioCon({ zip: EJEMPLO, estado }));
     assert.match(pagina.texto, texto, estado.fase);
-    assert.ok(etiquetas(pagina.html, 'a').some((a) => a.href === '/recorrido' && a.class === 'boton boton-chico'), estado.fase);
+    assert.ok(etiquetas(pagina.html, 'a').some((a) => a.href === (estado.fase === 'importando' ? '/configuracion' : '/recorrido?abrir=1') && a.class === 'boton boton-chico'), estado.fase);
   }
   // Sin datos y con un recorrido empezado, también se puede borrar lo que quedó.
   const sinDatos = await configuracion(await sitioCon({ estado: { fase: 'esperando' } }));
-  assert.match(sinDatos.texto, /La empresa todavía no termina de traer sus datos desde el SII\./);
+  assert.match(sinDatos.texto, /Todavía no terminas de activar tu facturación electrónica\./);
   assert.equal(etiquetas(sinDatos.html, 'form').find((f) => f.action === '/reiniciar')['data-confirmar'], '¿Borrar lo que quedó del recorrido? Andes ERP queda como recién instalado.');
 });
 

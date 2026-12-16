@@ -275,7 +275,7 @@ test('el recorrido revisa que cargó el script del widget antes de pedir la sesi
 test('el panel de espera simula el aviso con POST /simular, consulta /estado cada 2 s y va al inicio al quedar listo', async () => {
   const js = await readFile(new URL('./public/journey.js', import.meta.url), 'utf8');
   assert.match(js, /fetch\('\/simular', \{ method: 'POST' \}\)/);
-  assert.match(js, /fetch\('\/estado'/);
+  assert.match(js, /fetch\('\/estado\?para=pantalla'/);
   assert.match(js, /setInterval\(consultarEstado, 2000\)/);
   assert.match(js, /fase === 'listo'/);
   // Va al inicio, con ?llego=1 para el cartel de llegada: la dirección en una constante, la misma de la ida.

@@ -19,6 +19,7 @@ import {
   columnasCsv,
   hojaDeMarca,
   hrefDeFicha,
+  mensajeEnClaro,
   paginaBuscar,
   paginaContrapartes,
   paginaDocumento,
@@ -146,7 +147,7 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
 
   // Una lista del respaldo, una página de 50 con los filtros, el orden y la página de la query. Lo que
   // llega en la query solo se compara con los valores de la lista (queries.mjs); lo desconocido se ignora.
-  // Sin nada importado, lleva al inicio, que invita a traer la empresa.
+  // Sin nada importado, lleva al inicio, que es la activación.
   // Las guías no tienen JSON propio: salen de ventas y compras.
   const sinDatos = (nombre) => (nombre === 'guias' ? !consultas.indice().hayDatos : almacen.leer(nombre) === null);
   const lista = (nombre, vista) => (pedido, respuesta, url) => {
@@ -284,9 +285,12 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
 
   // GET /estado: en qué va el aviso y, en modo prueba, la salida de «Simular el aviso». La página lo
   // consulta cada 2 segundos. Sin direcciones: ni la URL firmada ni la de la API llegan al navegador.
-  function estadoDelAviso(pedido, respuesta) {
+  function estadoDelAviso(pedido, respuesta, url) {
     const { fase, detalle } = almacen.estado();
     const cuerpo = { fase, detalle: sinDirecciones(detalle) };
+    // ?para=pantalla: suma lo mismo en palabras de la empresa, que es lo que pinta journey.js. Sin eso, la respuesta
+    // es la de siempre: hay sistemas que la copiaron.
+    if (url.searchParams.get('para') === 'pantalla') cuerpo.mensaje = sinDirecciones(mensajeEnClaro({ fase, detalle }));
     if (simulador) cuerpo.simulacion = { corriendo: simulador.corriendo(), ...simulador.salida() };
     json(respuesta, 200, cuerpo);
   }
@@ -307,7 +311,11 @@ export function crearErp({ config, almacen, receptor, simulador = null, sesiones
         }),
       );
     },
-    'GET /recorrido': (pedido, respuesta) => html(respuesta, 200, paginaRecorrido(config)),
+    // Facturación electrónica: la activación, con el widget. Con datos, el widget se abre solo si se pide (?abrir=1).
+    'GET /recorrido': (pedido, respuesta, url) => {
+      const { hayDatos } = consultas.indice();
+      return conDatos(respuesta, 200, paginaRecorrido(config, { hayDatos, abrir: url.searchParams.get('abrir') === '1', conteos: hayDatos ? consultas.conteos() : null }));
+    },
     // Configuración: la empresa, de dónde vinieron sus datos, traerla de nuevo y «Borrar los datos».
     'GET /configuracion': (pedido, respuesta) =>
       conDatos(respuesta, 200, paginaConfiguracion(config, { importacion: consultas.importacion(), estado: almacen.estado(), conteos: consultas.indice().hayDatos ? consultas.conteos() : null })),
