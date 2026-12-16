@@ -3899,8 +3899,14 @@
     }
   }
 
-  .lateral {
-    view-transition-name: menu;
+  /* El menú queda quieto solo donde es la barra lateral, igual en todas las páginas. En un teléfono el
+     menú es la cabecera con el plegable, abierto en la página de origen y cerrado en la de destino: con
+     nombre, WebKit (Safari en iPhone) no logra capturar ese par y muestra la pantalla en negro durante
+     la transición. Ahí la página entera se funde, sin piezas con nombre. */
+  @media (min-width: 761px) {
+    .lateral {
+      view-transition-name: menu;
+    }
   }
 
   ::view-transition-old(root),
