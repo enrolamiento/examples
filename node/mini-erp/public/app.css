@@ -2034,6 +2034,22 @@
     max-width: 62ch;
   }
 
+  .inicio-error h2 {
+    margin-top: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .inicio-error-pasos {
+    display: grid;
+    gap: 8px;
+    max-width: 62ch;
+    margin: 0 0 8px;
+    padding-left: 20px;
+    color: var(--texto-tenue);
+    text-align: left;
+  }
+
   .inicio-aviso p {
     flex: 1 1 320px;
   }

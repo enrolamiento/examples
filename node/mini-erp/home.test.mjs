@@ -94,13 +94,13 @@ test('error: el motivo, escapado, qué hacer, «Reintentar» y «Borrar los dato
   assert.equal(textoDe(pagina.html, 'h1'), 'No se pudo traer la empresa');
   const alerta = /<div class="aviso aviso-error" role="alert">[\s\S]*?<\/div>/.exec(pagina.html)?.[0] ?? '';
   assert.ok(alerta.includes('El respaldo falló: &lt;script&gt;hostil1()&lt;/script&gt;'), alerta);
-  assert.match(pagina.texto, /Qué hacer: vuelve a Traer empresa y reinténtalo/);
+  assert.match(pagina.texto, /Qué hacer Vuelve a Traer empresa para repetir el recorrido de prueba/);
   assert.ok(etiquetas(pagina.html, 'a').some((a) => a.href === '/recorrido'));
   assert.ok(etiquetas(pagina.html, 'form').some((f) => f.action === '/reiniciar' && f.method === 'post' && f['data-confirmar']));
 
   // Sin detalle, lo dice.
   const sinDetalle = await sitioCon({ zip: null, estado: { fase: 'error' } });
-  assert.match((await pedir(sinDetalle)).texto, /Motivo: El aviso no dijo el motivo\./);
+  assert.match((await pedir(sinDetalle)).texto, /El aviso no dijo el motivo\./);
 });
 
 // --- Con datos -------------------------------------------------------------------------------------------

@@ -12,6 +12,7 @@ import { barraProporcional, graficoDeBarras } from './charts.mjs';
 import { cuantos, escapar, monto, numero, pagina } from './layout.mjs';
 import { bloqueDelRecorrido, scriptsDelRecorrido } from './journey.mjs';
 import { hrefDeFicha } from './records.mjs';
+import { motivoEnClaro } from './reasons.mjs';
 import { NOTA_DEL_MODO, zonaDeReinicio } from './settings.mjs';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -102,21 +103,31 @@ function paginaImportando(config) {
   });
 }
 
+// No llegaron los datos. En modo prueba el recorrido se puede repetir entero. En real no: volver al widget no pide
+// la copia otra vez, así que se dice qué hacer y no se ofrece reintentar ni empezar de nuevo.
 function paginaConError(config, estado) {
-  const motivo = estado?.detalle ? estado.detalle : 'El aviso no dijo el motivo.';
+  const { texto, hacer, codigo } = motivoEnClaro(estado?.detalle);
+  const esReal = config.modo === 'real';
+  const pasosHtml = (esReal ? hacer : ['Vuelve a Traer empresa para repetir el recorrido de prueba, o borra lo que quedó y empieza de nuevo.', ...hacer]).map((paso) => `            <li>${escapar(paso)}</li>`).join('\n');
+  const accionHtml = !esReal
+    ? '          <a class="boton boton-primario" href="/recorrido">Reintentar en Traer empresa</a>\n'
+    : config.cambiarDeEmpresa
+      ? `          <a class="boton boton-primario" href="${escapar(config.cambiarDeEmpresa)}">Cambiar de empresa</a>\n`
+      : '';
   return pagina(config, {
     titulo: 'No se pudo traer la empresa',
     actual: '/',
     cuerpo: `        <section class="vacio inicio-error" aria-labelledby="inicio-estado">
           <h1 id="inicio-estado">No se pudo traer la empresa</h1>
           <div class="aviso aviso-error" role="alert">
-            <p><strong>Motivo:</strong> ${escapar(motivo)}</p>
+            <p><strong>${escapar(texto)}</strong></p>
           </div>
-          <p class="entrada">Qué hacer: vuelve a Traer empresa y reinténtalo; el motivo dice qué revisar. Si se repite,
-            borra lo que quedó y empieza de nuevo.</p>
-          <a class="boton boton-primario" href="/recorrido">Reintentar en Traer empresa</a>
-        </section>
-${zonaDeReinicio(config, null)}`,
+          <h2>Qué hacer</h2>
+          <ul class="inicio-error-pasos">
+${pasosHtml}
+          </ul>
+${accionHtml}${codigo === null ? '' : `          <p class="tenue inicio-nota">Código para soporte: <span class="mono">${escapar(codigo)}</span></p>\n`}        </section>
+${esReal ? '' : zonaDeReinicio(config, null)}`,
   });
 }
 
@@ -136,7 +147,7 @@ function avisoDelEstado(estado) {
   }
   if (fase === 'error') {
     return `        <div class="aviso aviso-error inicio-aviso" role="alert">
-          <p><strong>La última importación falló:</strong> ${escapar(estado.detalle || 'el aviso no dijo el motivo.')} Ves los datos anteriores.</p>
+          <p><strong>La última importación falló:</strong> ${escapar(motivoEnClaro(estado.detalle).texto)} Ves los datos anteriores.</p>
           <a class="boton boton-chico" href="/configuracion">Ver en Configuración</a>
         </div>
 `;

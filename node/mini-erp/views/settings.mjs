@@ -5,6 +5,7 @@
 // quiera saberlo.
 
 import { cuantos, escapar, monto, numero, pagina } from './layout.mjs';
+import { motivoEnClaro } from './reasons.mjs';
 
 // Lo que dice cada modo: en prueba no se toca nada de verdad.
 export const NOTA_DEL_MODO = {
@@ -99,7 +100,7 @@ function catalogo(c) {
 }
 
 // En qué va el aviso, si no está en reposo: un recorrido empezado, una importación o un error.
-function estadoDelAviso(estado, hayDatos) {
+function estadoDelAviso(config, estado, hayDatos) {
   const fase = estado?.fase;
   if (fase === 'esperando') {
     return `          <div class="aviso" role="status">
@@ -117,9 +118,8 @@ function estadoDelAviso(estado, hayDatos) {
   }
   if (fase === 'error') {
     return `          <div class="aviso aviso-error" role="alert">
-            <p><strong>La última importación falló:</strong> ${escapar(estado.detalle || 'el aviso no dijo el motivo.')}${hayDatos ? ' Se ven los datos anteriores.' : ''}</p>
-            <a class="boton boton-chico" href="/recorrido">Reintentar</a>
-          </div>
+            <p><strong>La última importación falló:</strong> ${escapar(motivoEnClaro(estado.detalle).texto)}${hayDatos ? ' Se ven los datos anteriores.' : ''}</p>
+${config.modo === 'real' ? '' : '            <a class="boton boton-chico" href="/recorrido">Reintentar</a>\n'}          </div>
 `;
   }
   return '';
@@ -175,7 +175,7 @@ ${empresaHtml}        <section class="tarjeta seccion config-datos" aria-labelle
           <p>${hayDatos
             ? `Los datos de ${escapar(razon ?? 'la empresa')} vienen del facturador gratuito del SII, traídos con Enrolamiento al certificar la empresa.`
             : `Todavía no hay datos. Con Enrolamiento, la empresa certifica su facturación electrónica sin salir de ${escapar(config.marca.nombre)}, y lo que tenía en el facturador gratuito del SII llega solo.`}</p>
-${estadoDelAviso(estado, hayDatos)}${conteosHtml}${hayDatos ? `${fueraDeLasCifras(importacion)}${faltantes(importacion.faltantes)}${catalogo(importacion.catalogo)}` : ''}        </section>
+${estadoDelAviso(config, estado, hayDatos)}${conteosHtml}${hayDatos ? `${fueraDeLasCifras(importacion)}${faltantes(importacion.faltantes)}${catalogo(importacion.catalogo)}` : ''}        </section>
         <section class="tarjeta seccion" aria-labelledby="config-demo">
           <h2 class="tarjeta-titulo" id="config-demo">Demostración</h2>
           <p>${escapar(config.marca.nombre)} es un ERP de ejemplo: muestra cómo un sistema integra la portabilidad de Enrolamiento.</p>
