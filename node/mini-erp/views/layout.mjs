@@ -34,6 +34,7 @@ const ICONOS = {
   compras: '<circle cx="9" cy="20" r="1.3"></circle><circle cx="18" cy="20" r="1.3"></circle><path d="M2.5 4H5l2.3 11h11.2l2-8H6.2"></path>',
   guias: '<path d="M2.5 6h11v10h-11z"></path><path d="M13.5 9.5h4l3 3.5v3h-7"></path><circle cx="6.5" cy="17.5" r="1.8"></circle><circle cx="17" cy="17.5" r="1.8"></circle>',
   traer: '<path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path>',
+  cambiar: '<path d="M4 8h15"></path><path d="m15 4 4 4-4 4"></path><path d="M20 16H5"></path><path d="m9 12-4 4 4 4"></path>',
   configuracion: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle>',
 };
 
@@ -103,8 +104,17 @@ function enlaceDelMenu(seccion, actual, conteos) {
   return `<li${seccion.aparte ? ' class="menu-aparte"' : ''}><a href="${escapar(seccion.ruta)}"${esLaActual ? ' aria-current="page"' : ''}>${iconoDelMenu(seccion.icono)}<span class="menu-texto">${escapar(seccion.nombre)}</span>${cuentaHtml}</a></li>`;
 }
 
-function menuDe(actual, conteos) {
-  return SECCIONES.map((s, i) => {
+// Quien aloja este ERP para varias empresas pasa en `config.cambiarDeEmpresa` la ruta donde se elige otra: va al pie
+// del menú, junto a Configuración. En una máquina hay una sola empresa, no viene y el menú no la muestra.
+function seccionesDe(config) {
+  if (!config.cambiarDeEmpresa) return SECCIONES;
+  return SECCIONES.flatMap((s) =>
+    s.aparte ? [{ ruta: config.cambiarDeEmpresa, nombre: 'Cambiar de empresa', aparte: true, icono: 'cambiar' }, { ...s, aparte: false }] : [s],
+  );
+}
+
+function menuDe(config, actual, conteos) {
+  return seccionesDe(config).map((s, i) => {
     if (!s.grupo) return enlaceDelMenu(s, actual, conteos);
     const id = `menu-grupo-${i}`;
     return `<li class="menu-seccion">
@@ -167,7 +177,7 @@ export function pagina(config, { titulo, actual, cuerpo: cuerpoHtml, scripts = [
         </div>
         <nav class="navegacion" aria-label="Secciones">
           <ul class="menu">
-            ${menuDe(actual, conteos)}
+            ${menuDe(config, actual, conteos)}
           </ul>
         </nav>
       </aside>

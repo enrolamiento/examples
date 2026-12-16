@@ -15,13 +15,23 @@ test('el menú va en grupos, con un nombre que lo rotula para el lector de panta
   assert.deepEqual(grupos.map((g) => g[2]), ['Maestros', 'Libros']);
   for (const [, id, , rotulo] of grupos) assert.equal(id, rotulo);
   assert.equal(new Set(grupos.map((g) => g[1])).size, 2, 'cada grupo con su id');
-  // Configuración, al final y aparte: no es la operación. Traer la empresa vive ahí.
+  // Configuración, al final y aparte: no es la operación.
   const enlaces = etiquetas(menu(html), 'a').map((a) => a.href);
   // Traer empresa, arriba y a la vista: es lo primero que hace quien contrata el ERP.
   assert.deepEqual(enlaces, ['/', '/recorrido', '/productos', '/clientes', '/proveedores', '/ventas', '/compras', '/guias', '/configuracion']);
   // Cada sección con su ícono, decorativo: el nombre está al lado.
   assert.equal((menu(html).match(/<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">/g) ?? []).length, 9);
   assert.match(menu(html), /<li class="menu-aparte"><a href="\/configuracion">(?:<svg class="menu-icono"[^>]*>[\s\S]*?<\/svg>)?<span class="menu-texto">Configuración<\/span><\/a><\/li>/);
+});
+
+test('«Cambiar de empresa» va al pie del menú solo si quien aloja el ERP dice dónde se elige', () => {
+  assert.doesNotMatch(menu(armar()), /Cambiar de empresa/, 'en una máquina hay una sola empresa');
+  const html = menu(pagina({ ...CONFIG, cambiarDeEmpresa: '/empresas?a=1&b="2"' }, { titulo: 'Ventas', actual: '/ventas', cuerpo: '' }));
+  assert.match(html, /<li class="menu-aparte"><a href="\/empresas\?a=1&amp;b=&quot;2&quot;"><svg class="menu-icono"[^>]*>[\s\S]*?<\/svg><span class="menu-texto">Cambiar de empresa<\/span><\/a><\/li>/);
+  // Encabeza el pie: una sola línea lo separa, y Configuración sigue al final.
+  assert.equal(html.match(/menu-aparte/g).length, 1);
+  assert.equal(etiquetas(html, 'a').at(-1).href, '/configuracion');
+  assert.deepEqual(etiquetas(html, 'a').filter((a) => a['aria-current']).map((a) => a.href), ['/ventas']);
 });
 
 test('la página de traer la empresa tiene su propia entrada en el menú, y la marca como la actual', () => {
