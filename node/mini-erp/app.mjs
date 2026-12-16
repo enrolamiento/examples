@@ -73,7 +73,8 @@ export async function servirPublico(respuesta, [archivo, tipo]) {
   respuesta.writeHead(200, { 'Content-Type': tipo, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' }).end(contenido);
 }
 
-// config, almacen y receptor: los de la empresa. simulador: solo en modo prueba, o null.
+// config, almacen y receptor: los de la empresa. config.cambiarDeEmpresa: la ruta donde quien aloja el ERP para
+// varias empresas deja elegir otra; el menú la enlaza, o no la muestra si no viene. simulador: solo en modo prueba, o null.
 // sesiones: { crear(parametros) }, que devuelve la sesión del widget (con su client_secret).
 // origenes: los Origin desde los que se aceptan los POST. exigirOrigen: si un POST sin Origin se rechaza
 // (un servidor público) o se acepta (su máquina, para curl).

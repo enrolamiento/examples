@@ -347,7 +347,8 @@ Además de las de [`node/README.md`](../README.md#configuración):
 Lo que la empresa ve después de traer sus datos: un tablero, las listas, las fichas, los documentos y un
 buscador. Hablan de la empresa, como un ERP de verdad: la portabilidad es la primera entrada (el inicio vacío
 es el widget, y al llegar los datos, el cartel de llegada); después, «Traer empresa» queda en el menú, debajo de
-Inicio, para volver a traerlos, y lo demás de la importación y la demostración está en Configuración. Es la interfaz del ERP ficticio, no la integración: muestra y busca lo que trajo el respaldo, sin crear
+Inicio, para volver a traerlos, y lo demás de la importación y la demostración está en Configuración. Si usted aloja el ERP para varias
+empresas, pase en `config.cambiarDeEmpresa` la ruta donde se elige otra, y el menú suma «Cambiar de empresa» al pie. Es la interfaz del ERP ficticio, no la integración: muestra y busca lo que trajo el respaldo, sin crear
 ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles copiar](#los-archivos-y-cuáles-copiar)).
 
 | Ruta | Qué muestra |
