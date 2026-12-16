@@ -77,6 +77,20 @@ test('G2: toda animación y transición vive en @layer movimiento, y cada bloque
   }
 });
 
+test('G2: en un teléfono la transición entre páginas no nombra piezas: WebKit la muestra en negro', async () => {
+  const css = (await leer('public/app.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  // Cada view-transition-name que no sea none vive dentro de un @media (min-width: 761px) { … }.
+  for (const m of css.matchAll(/view-transition-name:\s*([\w-]+)/g)) {
+    if (m[1] === 'none') continue;
+    const antes = css.slice(0, m.index);
+    const media = antes.lastIndexOf('@media');
+    const bloque = antes.slice(media);
+    const abiertas = (bloque.match(/{/g) ?? []).length - (bloque.match(/}/g) ?? []).length;
+    assert.ok(media !== -1 && /^@media \(min-width: 761px\)/.test(bloque) && abiertas >= 2, `view-transition-name: ${m[1]} fuera de @media (min-width: 761px)`);
+  }
+  assert.match(css, /@view-transition\s*{\s*navigation:\s*auto;/, 'la transición entre páginas sigue activa');
+});
+
 test('G2: la guarda del movimiento ve lo que está fuera de lugar', () => {
   const malo = capasDeMovimiento('@layer pantallas { .a { transition: opacity 1s; } } @layer movimiento { .b { animation: x 1s; } }');
   assert.match(malo.resto, MOVIMIENTO);

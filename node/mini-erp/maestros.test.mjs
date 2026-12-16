@@ -35,17 +35,32 @@ const EN_RIESGO = contraparte(12121212, 'En Riesgo Ltda.');
 const INACTIVO = contraparte(13131313, 'INACTIVO S A');
 const SIN_VENTAS = contraparte(14141414, 'Solo Guías SpA');
 const NUEVO = contraparte(15151515, 'Nuevo EIRL');
-const RESPALDO = () =>
+// Las fechas van a tantos días de `hoy`: con HOY son las de siempre (del 2026-11-20 al 2025-03-01), y el
+// sitio, que cuenta los días con la fecha de la máquina, recibe el día de hoy y ve las mismas distancias.
+const antesDe = (hoy, dias) => {
+  const [a, m, d] = hoy.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, d - dias)).toISOString().slice(0, 10);
+};
+const hoyDeLaMaquina = () => {
+  const ahora = new Date();
+  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+};
+const RESPALDO = (hoy = HOY) =>
   armarRespaldo({
     ventas: [
-      { folio: 1, fecha: '2026-11-20', contraparte: ACTIVO, lineas: [linea('Pellet (0040)', 10, 1000, { codigo: '0040' })] },
-      { folio: 2, fecha: '2025-03-01', contraparte: ACTIVO, lineas: [linea('Pellet (0040)', 5, 1000, { codigo: '0040' })] },
-      { folio: 3, fecha: '2026-06-01', contraparte: EN_RIESGO, lineas: [linea('Flete', 1, 3000, { codigo: 'SRV-1' })] },
-      { folio: 4, fecha: '2025-06-01', contraparte: INACTIVO, lineas: [linea('Flete', 1, 1000, { codigo: 'SRV-1' })] },
-      { tipo: 52, folio: 5, fecha: '2026-12-01', contraparte: SIN_VENTAS, lineas: [linea('Flete', 1, 1000, { codigo: 'SRV-1' })] },
-      { folio: 6, fecha: '2026-12-10', contraparte: NUEVO, lineas: [linea('Pellet (0040)', 1, 6000, { codigo: '0040' })] },
+      { folio: 1, fecha: antesDe(hoy, 25), contraparte: ACTIVO, lineas: [linea('Pellet (0040)', 10, 1000, { codigo: '0040' })] },
+      { folio: 2, fecha: antesDe(hoy, 654), contraparte: ACTIVO, lineas: [linea('Pellet (0040)', 5, 1000, { codigo: '0040' })] },
+      { folio: 3, fecha: antesDe(hoy, 197), contraparte: EN_RIESGO, lineas: [linea('Flete', 1, 3000, { codigo: 'SRV-1' })] },
+      { folio: 4, fecha: antesDe(hoy, 562), contraparte: INACTIVO, lineas: [linea('Flete', 1, 1000, { codigo: 'SRV-1' })] },
+      { tipo: 52, folio: 5, fecha: antesDe(hoy, 14), contraparte: SIN_VENTAS, lineas: [linea('Flete', 1, 1000, { codigo: 'SRV-1' })] },
+      { folio: 6, fecha: antesDe(hoy, 5), contraparte: NUEVO, lineas: [linea('Pellet (0040)', 1, 6000, { codigo: '0040' })] },
     ],
   });
+
+test('el respaldo de estas pruebas, con HOY, trae las fechas de siempre', () => {
+  assert.deepEqual([25, 654, 197, 562, 14, 5].map((d) => antesDe(HOY, d)), ['2026-11-20', '2025-03-01', '2026-06-01', '2025-06-01', '2026-12-01', '2026-12-10']);
+  assert.equal(antesDe('2027-03-01', 1), '2027-02-28');
+});
 
 test('diasEntre cuenta días civiles, con años bisiestos, y no inventa fechas', () => {
   assert.equal(diasEntre('2026-01-01', '2026-12-15'), 348);
@@ -197,7 +212,7 @@ test('nombreSinCodigo quita el código repetido al final, solo si es el suyo', (
 });
 
 test('/clientes y /productos: cifras arriba, filtro por estado, avatar, participación y la forma de las ventas', async () => {
-  const sitio = await levantarSitio({ zip: RESPALDO() });
+  const sitio = await levantarSitio({ zip: RESPALDO(hoyDeLaMaquina()) });
   abiertos.push(sitio);
   const html = await (await fetch(`${sitio.url}/clientes`)).text();
   assert.equal(etiquetas(html, 'ul').filter((u) => u.class === 'maestro-cifras').length, 1);
@@ -275,7 +290,7 @@ test('la ficha de un producto: el rango habitual sin el precio de tipeo, que se 
 });
 
 test('la ficha de un cliente: avatar, estado, etiquetas, seis cifras y lo que más compra', async () => {
-  const sitio = await levantarSitio({ zip: RESPALDO() });
+  const sitio = await levantarSitio({ zip: RESPALDO(hoyDeLaMaquina()) });
   abiertos.push(sitio);
   const html = await (await fetch(`${sitio.url}/clientes/${ACTIVO.rut}`)).text();
   assert.equal(textoDe(html, 'h1'), 'Activo SpA');
