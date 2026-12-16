@@ -42,7 +42,7 @@ async function abrirBuscador(t) {
 // inicio con la empresa y el cartel de llegada. Con `teclado`, todo con Tab y Enter.
 async function traerLaEmpresa(t, { teclado = false } = {}) {
   const { page } = t;
-  t.igual(await h1(t), 'Trae tu empresa desde el facturador gratuito', 'el inicio vacío es el onboarding');
+  t.igual(await h1(t), 'Activa tu facturación electrónica', 'el inicio vacío es el onboarding');
   // El widget, en el inicio mismo: sin un clic más hasta otra página.
   t.igual(t.ruta(), '/', 'el widget se monta en el inicio');
   t.ok(await page.locator('.onboarding-guia').isVisible(), 'al lado, cómo funciona y lo que llega');
@@ -50,7 +50,7 @@ async function traerLaEmpresa(t, { teclado = false } = {}) {
   await page.locator('#cargando').waitFor({ state: 'hidden' });
   const marco = t.marco();
   await marco.locator('#terminar:enabled').waitFor();
-  t.igual(await textoDe(marco.locator('#titulo')), 'Trae tu empresa a Andes ERP', 'el widget recibió la marca del ERP');
+  t.igual(await textoDe(marco.locator('#titulo')), 'Tu facturación electrónica en Andes ERP', 'el widget recibió la marca del ERP');
   t.igual(t.sitio.sesiones.map((s) => s.escenario), ['camino_feliz'], 'una sesión, con el guion desde el principio');
   await t.capturar('widget');
 
@@ -91,15 +91,15 @@ async function traerLaEmpresa(t, { teclado = false } = {}) {
   }
   // La salida del CLI (la del simulador falso) y la fase en que va el aviso.
   await page.locator('.recorrido-cli-salida', { hasText: 'Firmando el aviso' }).waitFor();
-  await page.locator('#esperando h2', { hasText: 'Importando el respaldo…' }).waitFor();
+  await page.locator('#esperando h2', { hasText: 'Estamos cargando tus datos…' }).waitFor();
   // Al llegar, la marca verde y, un momento después, el inicio: el recorrido va a /?llego=1, que trae el cartel,
   // y ui.js deja la dirección en / para que recargar no lo repita.
-  await page.locator('#esperando h2', { hasText: 'Llegó el respaldo' }).waitFor();
+  await page.locator('#esperando h2', { hasText: 'Tus datos ya están en' }).waitFor();
   // Ya estaba en /: espera la página nueva, la del cartel.
   await page.locator('section.llegada').waitFor();
   await t.esperarRuta('/');
   t.igual(await h1(t), EMPRESA, 'el inicio ya muestra la empresa');
-  t.igual(await page.title(), 'Llegó tu empresa · Andes ERP', 'el recorrido llega al cartel de llegada');
+  t.igual(await page.title(), 'Tus datos ya están aquí · Andes ERP', 'el recorrido llega al cartel de llegada');
 }
 
 const deVacioALleno = {
@@ -355,7 +355,7 @@ const soloTeclado = {
 };
 
 // Las pantallas del teléfono que se revisan: ninguna se corre de lado.
-const PANTALLAS_DEL_TELEFONO = ['/', '/?llego=1', '/ventas', '/compras', '/clientes', '/proveedores', '/productos', ROBLES.ficha, FACTURA, '/buscar?q=robles', '/guias', '/recorrido', '/configuracion', '/no-existe'];
+const PANTALLAS_DEL_TELEFONO = ['/', '/?llego=1', '/ventas', '/compras', '/clientes', '/proveedores', '/productos', ROBLES.ficha, FACTURA, '/buscar?q=robles', '/guias', '/recorrido', '/recorrido?abrir=1', '/configuracion', '/no-existe'];
 
 const telefono = {
   nombre: 'telefono',
@@ -386,7 +386,7 @@ const telefono = {
 
     for (const ruta of PANTALLAS_DEL_TELEFONO) {
       await t.ir(ruta);
-      if (ruta === '/recorrido') await t.marco().locator('#terminar:enabled').waitFor();
+      if (ruta === '/recorrido?abrir=1') await t.marco().locator('#terminar:enabled').waitFor();
       const lado = await page.evaluate(() => {
         const ancho = document.documentElement.clientWidth;
         // Lo que se sale, para el mensaje: elementos más anchos que la ventana fuera de una caja que se desplaza.
@@ -503,11 +503,12 @@ const sinJavascript = {
     await inicioNuevo;
     await page.waitForLoadState('load');
     await t.esperarRuta('/');
-    t.igual(await h1(t), 'Trae tu empresa desde el facturador gratuito', 'borrado, el inicio vuelve a estar vacío');
+    t.igual(await h1(t), 'Activa tu facturación electrónica', 'borrado, el inicio vuelve a estar vacío');
   },
 };
 
 const FALLA_DEL_AVISO = 'El respaldo falló: RESPALDO_FALLIDO.';
+const FALLA_EN_CLARO = 'No pudimos completar la copia de tus datos desde el SII.';
 
 const errores = {
   nombre: 'errores',
@@ -523,7 +524,7 @@ const errores = {
     await t.ir('/recorrido');
     const error = page.locator('#recorrido-error');
     await error.waitFor();
-    t.igual(await textoDe(page.locator('#recorrido-error-texto')), 'No se pudo crear la sesión. El widget no está habilitado para su cuenta.', 'el motivo de la API, en palabras');
+    t.igual(await textoDe(page.locator('#recorrido-error-texto')), 'No pudimos abrir la activación. El widget no está habilitado para su cuenta.', 'el motivo de la API, en palabras');
     t.ok(await page.locator('#widget').isHidden(), 'sin sesión, el recuadro del widget no queda vacío a la vista');
     await t.capturar('sesion-fallida');
     await page.getByRole('button', { name: 'Reintentar' }).click();
@@ -546,14 +547,14 @@ const errores = {
     // El aviso llega con error: el motivo, y el botón para reintentar.
     await marco.locator('#terminar').click();
     await page.getByRole('button', { name: 'Simular el aviso' }).click();
-    await page.locator('#esperando h2', { hasText: 'No se importó el respaldo' }).waitFor();
-    t.igual(await textoDe(page.locator('#esperando-detalle')), FALLA_DEL_AVISO, 'el detalle del error');
+    await page.locator('#esperando h2', { hasText: 'No pudimos traer tus datos' }).waitFor();
+    t.igual(await textoDe(page.locator('#esperando-detalle')), FALLA_EN_CLARO, 'el detalle del error');
     await page.locator('.recorrido-simular button', { hasText: 'Reintentar' }).waitFor();
     await t.capturar('aviso-con-error');
     await t.ir('/');
-    t.igual(await h1(t), 'No se pudo traer la empresa', 'el inicio lo dice también');
+    t.igual(await h1(t), 'No pudimos traer tus datos', 'el inicio lo dice también');
     const dicho = await textoDe(page.locator('main'));
-    t.ok(dicho.includes('La copia de los datos desde el SII no se pudo completar.') && dicho.includes('RESPALDO_FALLIDO'), 'con el motivo en claro y el código para soporte');
+    t.ok(dicho.includes(FALLA_EN_CLARO) && dicho.includes('RESPALDO_FALLIDO'), 'con el motivo en claro y el código para soporte');
 
     // Lo que no existe: 404, el motivo y un buscador.
     for (const ruta of ['/no-existe', '/ventas/no-existe']) {
@@ -610,6 +611,7 @@ const accesibilidad = {
     const pantallas = [
       ['el inicio con datos', '/'],
       ['el cartel de llegada', '/?llego=1'],
+      ['la facturación electrónica, con datos', '/recorrido'],
       ['las ventas', '/ventas'],
       ['las ventas filtradas', '/ventas?tipo=61&orden=total'],
       ['las compras', '/compras'],

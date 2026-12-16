@@ -304,7 +304,7 @@ test('una sesión que falla: se oculta el recuadro, se dice el motivo y «Reinte
     servidor: { sesion: { ok: false, status: 503, cuerpo: { mensaje: 'La API no responde.' } } },
   });
   assert.equal($('#recorrido-error').hidden, false);
-  assert.equal($('#recorrido-error-texto').textContent, 'No se pudo crear la sesión. La API no responde.');
+  assert.equal($('#recorrido-error-texto').textContent, 'No pudimos abrir la activación. La API no responde.');
   assert.equal($('#widget').hidden, true);
   assert.equal($('#cargando').hidden, true);
 
@@ -322,7 +322,7 @@ test('sin el script del widget, el error lo dice en vez de quedar en el esquelet
   const { $ } = await recorrido({ conWidget: false });
   assert.equal($('#cargando').hidden, true);
   assert.equal($('#widget').hidden, true);
-  assert.match($('#recorrido-error-texto').textContent, /^No cargó el script del widget \(enrolamiento\.js\)/);
+  assert.match($('#recorrido-error-texto').textContent, /^No pudimos abrir la activación\. Revisa tu conexión/);
 });
 
 // Un estado de /estado en modo prueba, con la simulación.
@@ -348,7 +348,7 @@ async function esperando(opciones = {}) {
 test('en modo prueba, «Esperando el aviso» arma el botón y el comando a mano, y la salida oculta', async () => {
   const { $, raiz, boton } = await esperando({ servidor: { estado: enPrueba() } });
   assert.equal($('#esperando').hidden, false);
-  assert.equal($('#esperando h2').textContent, 'Esperando el aviso');
+  assert.equal($('#esperando h2').textContent, 'Estamos trayendo tus datos');
   assert.equal($('#esperando-punto').dataset.fase, 'esperando');
   assert.equal(boton.textContent, 'Simular el aviso');
   assert.equal(boton.type, 'button');
@@ -362,7 +362,7 @@ test('en modo prueba, «Esperando el aviso» arma el botón y el comando a mano,
 test('en modo real no hay nada que pulsar: el panel queda vacío', async () => {
   const { $ } = await esperando({ servidor: { estado: { fase: 'esperando', detalle: null } } });
   assert.equal($('#esperando-acciones').hijos.length, 0);
-  assert.equal($('#esperando h2').textContent, 'Esperando el aviso');
+  assert.equal($('#esperando h2').textContent, 'Estamos trayendo tus datos');
 });
 
 test('las líneas del CLI entran de a una, y las que ya estaban no se repiten', async () => {
@@ -500,16 +500,16 @@ test('409 al simular: ya corría uno, y la consulta muestra su salida igual', as
 });
 
 test('cada fase cambia el título, el punto y el detalle anunciable', async () => {
-  const r = await esperando({ servidor: { estado: enPrueba({}, { fase: 'importando', detalle: 'Importando 3 de 9 partes.' }) } });
-  assert.equal(r.$('#esperando h2').textContent, 'Importando el respaldo…');
+  const r = await esperando({ servidor: { estado: enPrueba({}, { fase: 'importando', mensaje: 'Importando 3 de 9 partes.' }) } });
+  assert.equal(r.$('#esperando h2').textContent, 'Estamos cargando tus datos…');
   assert.equal(r.$('#esperando-punto').dataset.fase, 'importando');
   assert.equal(r.$('#esperando-detalle').textContent, 'Importando 3 de 9 partes.');
   assert.equal(r.$('#esperando-detalle').classList.contains('recorrido-detalle-error'), false);
 
-  r.servidor.estado = enPrueba({}, { fase: 'error', detalle: 'El respaldo venció.' });
+  r.servidor.estado = enPrueba({}, { fase: 'error', detalle: 'X', mensaje: 'El respaldo venció.' });
   r.relojes.intervalos[0].fn();
   await esperar();
-  assert.equal(r.$('#esperando h2').textContent, 'No se importó el respaldo');
+  assert.equal(r.$('#esperando h2').textContent, 'No pudimos traer tus datos');
   assert.equal(r.$('#esperando-punto').dataset.fase, 'error');
   assert.equal(r.$('#esperando-detalle').textContent, 'El respaldo venció.');
   assert.equal(r.$('#esperando-detalle').classList.contains('recorrido-detalle-error'), true);
@@ -518,14 +518,14 @@ test('cada fase cambia el título, el punto y el detalle anunciable', async () =
   r.servidor.estado = enPrueba({}, { fase: 'otra', detalle: null });
   r.relojes.intervalos[0].fn();
   await esperar();
-  assert.equal(r.$('#esperando h2').textContent, 'Esperando el aviso');
+  assert.equal(r.$('#esperando h2').textContent, 'Estamos trayendo tus datos');
   assert.equal(r.$('#esperando-punto').dataset.fase, 'esperando');
   assert.equal(r.$('#esperando-detalle').textContent, '');
 });
 
 test('si /estado no responde, el detalle lo dice y la consulta sigue', async () => {
   const r = await esperando();
-  assert.equal(r.$('#esperando-detalle').textContent, 'No se pudo consultar el estado del ERP. ¿Sigue corriendo el servidor?');
+  assert.equal(r.$('#esperando-detalle').textContent, 'No pudimos revisar en qué van tus datos. Lo intentamos de nuevo en unos segundos.');
   assert.equal(r.$('#esperando-detalle').classList.contains('recorrido-detalle-error'), true);
   assert.equal(r.relojes.intervalos[0].ms, 2000);
   assert.deepEqual(r.relojes.detenidos, []);
@@ -533,18 +533,18 @@ test('si /estado no responde, el detalle lo dice y la consulta sigue', async () 
 
 test('al llegar: la marca verde, el enlace y, un momento después, el inicio con el cartel de llegada', async () => {
   const r = await esperando({ servidor: { estado: enPrueba() } });
-  r.servidor.estado = { fase: 'listo', detalle: 'Respaldo importado: 20 ventas y 12 compras.', simulacion: enPrueba().simulacion };
+  r.servidor.estado = { fase: 'listo', mensaje: 'Llegaron 20 ventas y 12 compras.', simulacion: enPrueba().simulacion };
   r.relojes.intervalos[0].fn();
   await esperar();
   assert.deepEqual(r.relojes.detenidos, [1], 'deja de consultar');
-  assert.equal(r.$('#esperando h2').textContent, 'Llegó el respaldo: la empresa ya está en Andes ERP');
+  assert.equal(r.$('#esperando h2').textContent, 'Tus datos ya están en Andes ERP');
   assert.equal(r.$('#esperando-punto').dataset.fase, 'listo');
-  assert.equal(r.$('#esperando-detalle').textContent, 'Respaldo importado: 20 ventas y 12 compras.');
+  assert.equal(r.$('#esperando-detalle').textContent, 'Llegaron 20 ventas y 12 compras.');
   const ver = r.$('#esperando-acciones').hijos.at(-1);
   assert.equal(ver.etiqueta, 'a');
   // El enlace y la ida sola van al mismo lugar: el inicio con ?llego=1, que muestra el cartel.
   assert.equal(ver.href, '/?llego=1');
-  assert.equal(ver.textContent, 'Ver la empresa en Andes ERP');
+  assert.equal(ver.textContent, 'Ver mis datos');
   assert.deepEqual(r.navegacion, [], 'todavía no se va: primero se ve la marca');
   const ida = r.relojes.pendientes.find((p) => p.ms === 1200);
   assert.ok(ida);
@@ -568,7 +568,7 @@ test('journey.js no dibuja los pasos del widget ni un porcentaje', () => {
 
 // --- La página, del servidor ------------------------------------------------------------------------
 
-test('la página del recorrido: esqueleto, «Qué falta» y el lugar de la tarjeta alojada', async () => {
+test('la página del recorrido: esqueleto, la espera y el lugar de la tarjeta alojada', async () => {
   for (const modo of ['prueba', 'real']) {
     const sitio = await levantarSitio({ modo });
     try {
@@ -581,15 +581,12 @@ test('la página del recorrido: esqueleto, «Qué falta» y el lugar de la tarje
       assert.equal(huesos.length, 4);
       for (const hueso of huesos) assert.equal(hueso['aria-hidden'], 'true');
       // El texto queda para los lectores de pantalla, en una región que se anuncia.
-      assert.match(cargando, /<p class="solo-lectores" role="status">Preparando la sesión…<\/p>/);
+      assert.match(cargando, /<p class="solo-lectores" role="status">Abriendo la activación…<\/p>/);
 
       const espera = /<section id="esperando"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
-      assert.deepEqual(etiquetas(espera, 'dt').length, 2);
-      assert.ok(textoDe(espera, 'dl').includes('Qué falta'));
-      assert.ok(
-        textoDe(espera, 'dl').includes(modo === 'prueba' ? 'En modo prueba el aviso lo manda la línea de comandos del SDK' : 'En la consola donde corre el Mini ERP'),
-        modo,
-      );
+      // Lo que es de quien integra (el aviso, dónde seguirlo) lo agrega journey.js, solo en modo prueba.
+      assert.match(espera, /Ya hiciste tu parte\./);
+      assert.doesNotMatch(espera, /aviso|webhook|consola/i);
       assert.match(espera, /<p id="esperando-detalle" class="recorrido-detalle" role="status"><\/p>/);
 
       // La tarjeta del modo alojado: un contenedor vacío, después del widget y de la espera.
@@ -597,7 +594,7 @@ test('la página del recorrido: esqueleto, «Qué falta» y el lugar de la tarje
       assert.ok(html.indexOf('data-tarjeta-alojada') > html.indexOf('id="esperando"'));
 
       // El ERP no dibuja los pasos del widget ni repite su avance en porcentaje.
-      assert.equal(cuantas(html, 'ol'), 0);
+      assert.equal(cuantas(/<section id="widget"[\s\S]*?<\/section>/.exec(html)[0], 'ol'), 0);
       assert.doesNotMatch(textoDe(html, 'main'), /\d\s?%/);
     } finally {
       await sitio.cerrar();

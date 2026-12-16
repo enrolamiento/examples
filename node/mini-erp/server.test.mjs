@@ -200,7 +200,7 @@ test('el inicio sin datos monta el widget, con la política de seguridad y la ma
   assert.equal(respuesta.headers.get('content-type'), 'text/html; charset=utf-8');
   assert.equal(respuesta.headers.get('content-security-policy'), CSP);
   assert.equal(respuesta.headers.get('x-content-type-options'), 'nosniff');
-  assert.ok(html.includes('Trae tu empresa desde el facturador gratuito'));
+  assert.ok(html.includes('Activa tu facturación electrónica'));
   assert.ok(html.includes(`<script src="${WIDGET}/v1/enrolamiento.js"></script>`));
   assert.ok(html.includes('<div id="portabilidad"></div>'));
   assert.ok(html.includes('&lt;b&gt;x'));
@@ -221,7 +221,7 @@ test('el recorrido carga el widget desde su origen y le pasa la marca en atribut
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>|<style|\sstyle=|\son[a-z]+=/i);
   // El panel de «Esperando el aviso» viene listo y oculto, para que lo muestre el script.
   assert.match(html, /<section [^>]*id="esperando"[^>]*hidden/);
-  assert.ok(html.includes('Esperando el aviso'));
+  assert.ok(html.includes('Estamos trayendo tus datos'));
 });
 
 test('los colores de la marca llegan como variables CSS, desde una hoja del mismo origen', async () => {
@@ -286,13 +286,13 @@ test('en modo real crea una sesión real con la empresa de MINI_ERP_RUT, sin esc
   assert.deepEqual(pedidos[1].cuerpo, { rut: '22222222-2', prueba: false });
 });
 
-test('en modo real el recorrido dice que la sesión es real; en modo prueba, que es de prueba', async () => {
+test('la activación dice qué alcance tiene: en real, ante el SII; en prueba, ninguno', async () => {
   const real = await (await fetch(`${sitioReal}/recorrido`)).text();
-  assert.match(real, /Es una sesión real/);
-  assert.doesNotMatch(real, /sesión de prueba/);
+  assert.match(real, /lo que confirmes aquí se hace ante el SII/);
+  assert.doesNotMatch(real, /nada de lo que hagas aquí llega al SII/);
   assert.ok(real.includes('<script src="/public/journey.js"></script>'));
   const prueba = await (await fetch(`${sitio}/recorrido`)).text();
-  assert.match(prueba, /Es una sesión de prueba/);
+  assert.match(prueba, /nada de lo que hagas aquí llega al SII/);
 });
 
 test('en modo real sin un MINI_ERP_RUT válido, el servidor arranca, y la sesión y el recorrido nombran la variable', async () => {

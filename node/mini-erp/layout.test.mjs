@@ -37,7 +37,7 @@ test('«Cambiar de empresa» va al pie del menú solo si quien aloja el ERP dice
 test('la página de traer la empresa tiene su propia entrada en el menú, y la marca como la actual', () => {
   const marcadas = etiquetas(menu(armar({ actual: '/recorrido' })), 'a').filter((a) => a['aria-current'] === 'page');
   assert.deepEqual(marcadas.map((a) => a.href), ['/recorrido']);
-  assert.match(menu(armar()), /<a href="\/recorrido">(?:<svg class="menu-icono"[^>]*>[\s\S]*?<\/svg>)?<span class="menu-texto">Traer empresa<\/span><\/a>/);
+  assert.match(menu(armar()), /<a href="\/recorrido">(?:<svg class="menu-icono"[^>]*>[\s\S]*?<\/svg>)?<span class="menu-texto">Facturación electrónica<\/span><\/a>/);
 });
 
 test('la sección actual, y solo esa, lleva aria-current', () => {

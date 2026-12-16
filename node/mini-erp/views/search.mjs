@@ -66,7 +66,7 @@ export function paginaBuscar(config, resultado, { conteos = null, sugerencias = 
   if (!hayDatos) {
     cuerpoHtml = `        <section class="tarjeta busqueda-vacia">
           <p>Todavía no hay datos donde buscar.</p>
-          <p><a class="boton boton-primario" href="/recorrido">Trae tu empresa</a></p>
+          <p><a class="boton boton-primario" href="/recorrido">Activa tu facturación electrónica</a></p>
         </section>`;
   } else if (!q) {
     cuerpoHtml = `        <section class="tarjeta busqueda-vacia">

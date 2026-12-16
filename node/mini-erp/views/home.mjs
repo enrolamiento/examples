@@ -10,10 +10,10 @@
 import { nombreLegible, nombreSinCodigo } from './maestros.mjs';
 import { barraProporcional, graficoDeBarras } from './charts.mjs';
 import { cuantos, escapar, monto, numero, pagina } from './layout.mjs';
-import { bloqueDelRecorrido, scriptsDelRecorrido } from './journey.mjs';
+import { paginaDeActivacion } from './journey.mjs';
 import { hrefDeFicha } from './records.mjs';
 import { motivoEnClaro } from './reasons.mjs';
-import { NOTA_DEL_MODO, zonaDeReinicio } from './settings.mjs';
+import { zonaDeReinicio } from './settings.mjs';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const FORMA_DEL_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -31,74 +31,23 @@ export function paginaInicio(config, { resumen = null, estado = null, llego = fa
   const fase = estado?.fase;
   if (fase === 'importando') return paginaImportando(config);
   if (fase === 'error') return paginaConError(config, estado);
-  // Vacío o con un recorrido empezado (pedir la sesión ya lo anota): el onboarding, con el widget, que dice en qué va.
-  return paginaVacia(config);
+  // Vacío o con un recorrido empezado (pedir la sesión ya lo anota): la activación, con el widget, que dice en qué va.
+  return paginaDeActivacion(config, '/');
 }
 
 // --- Sin datos -----------------------------------------------------------------------------------------
 
-// Sin datos, el inicio es el onboarding: quien contrata el ERP trae su empresa acá mismo, con el widget montado
-// al lado de cómo funciona. /recorrido es el mismo widget, para volver a traer los datos más adelante. Mientras
-// hay un recorrido empezado, el inicio es el mismo: el widget dice en qué va, y recargar no lo pierde.
-function paginaVacia(config) {
-  const nombreHtml = escapar(config.marca.nombre);
-  const guiaHtml = `        <aside class="onboarding-guia" aria-labelledby="como-funciona">
-          <h2 id="como-funciona">Cómo funciona</h2>
-          <ol class="onboarding-pasos">
-            <li>
-              <h3>La empresa autoriza</h3>
-              <p class="tenue">Sube su certificado digital y confirma sus datos en el widget de Enrolamiento.</p>
-            </li>
-            <li>
-              <h3>Se certifica ante el SII</h3>
-              <p class="tenue">Enrolamiento hace la certificación; la empresa no tiene que hacer nada más.</p>
-            </li>
-            <li>
-              <h3>Llega su historia</h3>
-              <p class="tenue">Un aviso firmado trae el respaldo, y ${nombreHtml} lo importa solo.</p>
-            </li>
-          </ol>
-          <h2 id="lo-que-llega">Lo que llega</h2>
-          <ul class="vacio-lista onboarding-llega" aria-labelledby="lo-que-llega">
-            <li>Productos</li>
-            <li>Clientes</li>
-            <li>Proveedores</li>
-            <li>Ventas con XML y PDF</li>
-            <li>Compras con XML y PDF</li>
-          </ul>
-          <p class="tenue inicio-nota">${escapar(NOTA_DEL_MODO[config.modo] ?? '')}</p>
-        </aside>`;
-  return pagina(config, {
-    titulo: 'Inicio',
-    actual: '/',
-    cuerpo: `        <header class="encabezado">
-          <p class="sobretitulo">Primer paso</p>
-          <h1>Trae tu empresa desde el facturador gratuito</h1>
-          <p class="entrada">La empresa certifica su facturación electrónica sin salir de ${nombreHtml}. Al terminar, el respaldo
-            del facturador gratuito del SII llega solo, con lo que la empresa ya tenía ahí.</p>
-        </header>
-        <div class="onboarding">
-          <div class="onboarding-widget">
-${bloqueDelRecorrido(config)}
-          </div>
-${guiaHtml}
-        </div>`,
-    scripts: scriptsDelRecorrido(config),
-  });
-}
-
-
 // Importando, sin datos: llegó el aviso y el respaldo se está copiando.
 function paginaImportando(config) {
   return pagina(config, {
-    titulo: 'Importando el respaldo',
+    titulo: 'Estamos cargando tus datos',
     actual: '/',
     cuerpo: `        <section class="vacio inicio-importando" aria-labelledby="inicio-estado">
           <span class="pulso" aria-hidden="true"></span>
-          <h1 id="inicio-estado">Importando el respaldo</h1>
-          <p class="entrada">Llegó el aviso y ${escapar(config.marca.nombre)} está copiando el respaldo de la empresa: falta terminar de
-            copiar los documentos, con su XML y su PDF. Esta página no se actualiza sola; el avance se ve en Traer empresa.</p>
-          <a class="boton boton-primario" href="/recorrido">Ver el avance en Traer empresa</a>
+          <h1 id="inicio-estado">Estamos cargando tus datos</h1>
+          <p class="entrada">Tus documentos del SII ya llegaron y los estamos guardando en ${escapar(config.marca.nombre)}, cada uno con su XML y
+            su PDF. Esta página no se actualiza sola: vuelve a revisar en un momento.</p>
+          <a class="boton boton-primario" href="/">Revisar de nuevo</a>
         </section>`,
   });
 }
@@ -106,19 +55,19 @@ function paginaImportando(config) {
 // No llegaron los datos. En modo prueba el recorrido se puede repetir entero. En real no: volver al widget no pide
 // la copia otra vez, así que se dice qué hacer y no se ofrece reintentar ni empezar de nuevo.
 function paginaConError(config, estado) {
-  const { texto, hacer, codigo } = motivoEnClaro(estado?.detalle);
+  const { texto, hacer, tecnico } = motivoEnClaro(estado?.detalle);
   const esReal = config.modo === 'real';
-  const pasosHtml = (esReal ? hacer : ['Vuelve a Traer empresa para repetir el recorrido de prueba, o borra lo que quedó y empieza de nuevo.', ...hacer]).map((paso) => `            <li>${escapar(paso)}</li>`).join('\n');
+  const pasosHtml = (esReal ? hacer : ['Vuelve a intentarlo, o borra lo que quedó y empieza de nuevo.', ...hacer]).map((paso) => `            <li>${escapar(paso)}</li>`).join('\n');
   const accionHtml = !esReal
-    ? '          <a class="boton boton-primario" href="/recorrido">Reintentar en Traer empresa</a>\n'
+    ? '          <a class="boton boton-primario" href="/recorrido">Volver a intentarlo</a>\n'
     : config.cambiarDeEmpresa
       ? `          <a class="boton boton-primario" href="${escapar(config.cambiarDeEmpresa)}">Cambiar de empresa</a>\n`
       : '';
   return pagina(config, {
-    titulo: 'No se pudo traer la empresa',
+    titulo: 'No pudimos traer tus datos',
     actual: '/',
     cuerpo: `        <section class="vacio inicio-error" aria-labelledby="inicio-estado">
-          <h1 id="inicio-estado">No se pudo traer la empresa</h1>
+          <h1 id="inicio-estado">No pudimos traer tus datos</h1>
           <div class="aviso aviso-error" role="alert">
             <p><strong>${escapar(texto)}</strong></p>
           </div>
@@ -126,7 +75,7 @@ function paginaConError(config, estado) {
           <ul class="inicio-error-pasos">
 ${pasosHtml}
           </ul>
-${accionHtml}${codigo === null ? '' : `          <p class="tenue inicio-nota">Código para soporte: <span class="mono">${escapar(codigo)}</span></p>\n`}        </section>
+${accionHtml}${tecnico === null ? '' : `          <p class="tenue inicio-nota">Detalle para soporte: <span class="mono">${escapar(tecnico)}</span></p>\n`}        </section>
 ${esReal ? '' : zonaDeReinicio(config, null)}`,
   });
 }
@@ -140,14 +89,14 @@ function avisoDelEstado(estado) {
   const fase = estado?.fase;
   if (fase === 'importando') {
     return `        <div class="aviso inicio-aviso" role="status">
-          <p>Se están importando datos nuevos. Hasta que termine, ves los anteriores.</p>
+          <p>Estamos cargando datos nuevos. Hasta que termine, ves los anteriores.</p>
           <a class="boton boton-chico" href="/configuracion">Ver en Configuración</a>
         </div>
 `;
   }
   if (fase === 'error') {
     return `        <div class="aviso aviso-error inicio-aviso" role="alert">
-          <p><strong>La última importación falló:</strong> ${escapar(motivoEnClaro(estado.detalle).texto)} Ves los datos anteriores.</p>
+          <p><strong>No pudimos actualizar tus datos:</strong> ${escapar(motivoEnClaro(estado.detalle).texto)} Ves los datos anteriores.</p>
           <a class="boton boton-chico" href="/configuracion">Ver en Configuración</a>
         </div>
 `;
@@ -160,7 +109,7 @@ function avisoDelEstado(estado) {
 const queCuenta = (valor) =>
   `<span class="solo-lectores">${escapar(numero(valor))}</span><span aria-hidden="true" data-contar="${escapar(String(valor))}">${escapar(numero(valor))}</span>`;
 
-// El cartel «Llegó tu empresa»: solo al volver del recorrido y con datos. Se cierra con un enlace al
+// El cartel «Tus datos ya están aquí»: solo al volver del recorrido y con datos. Se cierra con un enlace al
 // inicio sin ?llego=1: funciona sin JavaScript. data-llegada le dice a ui.js que la dirección trae el cartel,
 // para quitarle el ?llego=1 y que recargar o volver atrás no lo repita.
 function cartelDeLlegada(config, resumen, razon) {
@@ -177,8 +126,8 @@ function cartelDeLlegada(config, resumen, razon) {
   ];
   return `        <section class="llegada" aria-labelledby="llegada-titulo" data-llegada>
           <div class="llegada-texto">
-            <h2 id="llegada-titulo">Llegó tu empresa</h2>
-            <p>${escapar(razon)} ya está en ${escapar(config.marca.nombre)}: llegó con el respaldo del facturador gratuito del SII, sin digitar nada.</p>
+            <h2 id="llegada-titulo">Tus datos ya están aquí</h2>
+            <p>${escapar(razon)} ya está en ${escapar(config.marca.nombre)}, con lo que tenías en el facturador gratuito del SII y sin digitar nada.</p>
           </div>
           <ul class="llegada-cifras">
             ${items.map(([n, uno, varios]) => `<li><strong>${queCuenta(n)}</strong> ${escapar(n === 1 ? uno : varios)}</li>`).join('\n            ')}
@@ -335,7 +284,7 @@ function paginaConDatos(config, resumen, { estado, llego }) {
   const quien = [empresa.giro, empresa.comuna].filter((x) => typeof x === 'string' && x.trim() !== '').join(' · ');
   return pagina(config, {
     // Cada variante dice cuál es en el título: el cartel y cada año son páginas distintas para el navegador.
-    titulo: `${llego ? 'Llegó tu empresa' : 'Inicio'}${conAnio ? `, ${periodo.anio}` : ''}`,
+    titulo: `${llego ? 'Tus datos ya están aquí' : 'Inicio'}${conAnio ? `, ${periodo.anio}` : ''}`,
     actual: '/',
     conteos: resumen.conteos,
     cuerpo: `${avisoDelEstado(estado)}${llego ? cartelDeLlegada(config, resumen, razon) : ''}        <header class="encabezado">

@@ -48,7 +48,7 @@ test('vacío: el inicio es el onboarding, con el widget montado, «Cómo funcion
   const sitio = await sitioCon({ zip: null });
   const pagina = await pedir(sitio);
   comoPagina(pagina);
-  assert.equal(textoDe(pagina.html, 'h1'), 'Trae tu empresa desde el facturador gratuito');
+  assert.equal(textoDe(pagina.html, 'h1'), 'Activa tu facturación electrónica');
   // El widget, acá mismo: sin un clic más hasta /recorrido.
   assert.match(pagina.html, /<div class="onboarding">\s*<div class="onboarding-widget">[\s\S]*?<section id="widget" class="tarjeta tarjeta-widget"[\s\S]*?<div id="portabilidad"><\/div>/);
   assert.match(pagina.html, /<script src="[^"]+\/v1\/enrolamiento\.js"><\/script>\s*<script src="\/public\/journey\.js"><\/script>/);
@@ -56,14 +56,14 @@ test('vacío: el inicio es el onboarding, con el widget montado, «Cómo funcion
   assert.match(pagina.texto, /Cómo funciona/);
   assert.equal((/<ol class="onboarding-pasos">([\s\S]*?)<\/ol>/.exec(pagina.html)?.[1].match(/<li>/g) ?? []).length, 3, 'los tres pasos');
   assert.ok(pagina.html.indexOf('onboarding-widget') < pagina.html.indexOf('onboarding-guia'), 'el widget primero, la guía al lado');
-  assert.match(pagina.texto, /Modo prueba: la sesión no consulta al SII/);
+  assert.match(pagina.texto, /nada de lo que hagas aquí llega al SII/);
   // Sin recorrido empezado, el aviso de arriba no está (el panel «Esperando el aviso» del widget va oculto).
   assert.doesNotMatch(pagina.html, /inicio-espera|data-confirmar|action="\/reiniciar"/);
   assert.match(pagina.html, /<section id="esperando" class="tarjeta panel-esperando recorrido-espera" hidden>/);
   assert.deepEqual(conteosDelMenu(pagina.html), {});
 
   const real = await sitioCon({ zip: null, modo: 'real' });
-  assert.match((await pedir(real)).texto, /Modo real: la empresa certifica ante el SII/);
+  assert.match((await pedir(real)).texto, /lo que confirmes aquí se hace ante el SII/);
 });
 
 test('esperando: un recorrido empezado deja el mismo onboarding, con el widget, sin un aviso encima', async () => {
@@ -71,7 +71,7 @@ test('esperando: un recorrido empezado deja el mismo onboarding, con el widget, 
   const pagina = await pedir(sitio);
   comoPagina(pagina);
   // Pedir la sesión ya anota «esperando»: recargar el inicio no puede perder el widget ni llenarlo de avisos.
-  assert.equal(textoDe(pagina.html, 'h1'), 'Trae tu empresa desde el facturador gratuito');
+  assert.equal(textoDe(pagina.html, 'h1'), 'Activa tu facturación electrónica');
   assert.match(pagina.html, /<div id="portabilidad"><\/div>/);
   assert.doesNotMatch(pagina.html, /inicio-espera/);
   assert.equal(pagina.html, (await pedir(await sitioCon({ zip: null }))).html, 'igual que vacío');
@@ -81,26 +81,26 @@ test('importando: lo dice en el título, qué falta y dónde ver el avance', asy
   const sitio = await sitioCon({ zip: null, estado: { fase: 'importando' } });
   const pagina = await pedir(sitio);
   comoPagina(pagina);
-  assert.equal(textoDe(pagina.html, 'h1'), 'Importando el respaldo');
-  assert.equal(textoDe(pagina.html, 'title'), 'Importando el respaldo · Andes ERP');
-  assert.match(pagina.texto, /falta terminar de copiar los documentos/);
-  assert.ok(etiquetas(pagina.html, 'a').some((a) => a.href === '/recorrido' && /Ver el avance/.test(pagina.html)));
+  assert.equal(textoDe(pagina.html, 'h1'), 'Estamos cargando tus datos');
+  assert.equal(textoDe(pagina.html, 'title'), 'Estamos cargando tus datos · Andes ERP');
+  assert.match(pagina.texto, /ya llegaron y los estamos guardando/);
+  assert.ok(etiquetas(pagina.html, 'a').some((a) => a.href === '/' && /Revisar de nuevo/.test(pagina.html)));
 });
 
 test('error: el motivo, escapado, qué hacer, «Reintentar» y «Borrar los datos»', async () => {
   const sitio = await sitioCon({ zip: null, estado: { fase: 'error', detalle: `El respaldo falló: ${HOSTILES.etiqueta}` } });
   const pagina = await pedir(sitio);
   comoPagina(pagina);
-  assert.equal(textoDe(pagina.html, 'h1'), 'No se pudo traer la empresa');
+  assert.equal(textoDe(pagina.html, 'h1'), 'No pudimos traer tus datos');
   const alerta = /<div class="aviso aviso-error" role="alert">[\s\S]*?<\/div>/.exec(pagina.html)?.[0] ?? '';
   assert.ok(alerta.includes('El respaldo falló: &lt;script&gt;hostil1()&lt;/script&gt;'), alerta);
-  assert.match(pagina.texto, /Qué hacer Vuelve a Traer empresa para repetir el recorrido de prueba/);
+  assert.match(pagina.texto, /Qué hacer Vuelve a intentarlo, o borra lo que quedó/);
   assert.ok(etiquetas(pagina.html, 'a').some((a) => a.href === '/recorrido'));
   assert.ok(etiquetas(pagina.html, 'form').some((f) => f.action === '/reiniciar' && f.method === 'post' && f['data-confirmar']));
 
   // Sin detalle, lo dice.
   const sinDetalle = await sitioCon({ zip: null, estado: { fase: 'error' } });
-  assert.match((await pedir(sinDetalle)).texto, /El aviso no dijo el motivo\./);
+  assert.match((await pedir(sinDetalle)).texto, /No sabemos el motivo\./);
 });
 
 // --- Con datos -------------------------------------------------------------------------------------------
@@ -239,8 +239,8 @@ test('con un solo año de datos no hay selector', async () => {
 
 test('con datos y una importación o un error, los datos siguen y arriba se dice qué pasa; un recorrido empezado, no', async () => {
   for (const [estado, texto] of [
-    [{ fase: 'importando' }, /Se están importando datos nuevos\. Hasta que termine, ves los anteriores\./],
-    [{ fase: 'error', detalle: HOSTILES.atributo }, /La última importación falló:.*hostil2.*Ves los datos anteriores\./],
+    [{ fase: 'importando' }, /Estamos cargando datos nuevos\. Hasta que termine, ves los anteriores\./],
+    [{ fase: 'error', detalle: HOSTILES.atributo }, /No pudimos actualizar tus datos:.*hostil2.*Ves los datos anteriores\./],
   ]) {
     const pagina = await pedir(await sitioCon({ zip: EJEMPLO, estado }));
     comoPagina(pagina);
@@ -257,18 +257,18 @@ test('con datos y una importación o un error, los datos siguen y arriba se dice
 
 // --- El cartel de llegada ---------------------------------------------------------------------------
 
-test('el cartel «Llegó tu empresa» sale solo con ?llego=1 y datos, con los números del respaldo', async () => {
+test('el cartel «Tus datos ya están aquí» sale solo con ?llego=1 y datos, con los números del respaldo', async () => {
   const sitio = await sitioCon({ zip: EJEMPLO });
   assert.doesNotMatch((await pedir(sitio)).html, /class="llegada"/, 'sin ?llego=1 no sale');
   assert.doesNotMatch((await pedir(sitio, '/?llego=0')).html, /class="llegada"/);
 
   const pagina = await pedir(sitio, '/?llego=1');
   comoPagina(pagina);
-  assert.equal(textoDe(pagina.html, 'title'), 'Llegó tu empresa · Andes ERP');
+  assert.equal(textoDe(pagina.html, 'title'), 'Tus datos ya están aquí · Andes ERP');
   // data-llegada: ui.js le quita el ?llego=1 a la dirección para que recargar no lo repita.
   assert.match(pagina.html, /<section class="llegada" aria-labelledby="llegada-titulo" data-llegada>/);
   const cartel = /<section class="llegada"[\s\S]*?<\/section>/.exec(pagina.html)?.[0] ?? '';
-  assert.match(cartel, /<h2 id="llegada-titulo">Llegó tu empresa<\/h2>/);
+  assert.match(cartel, /<h2 id="llegada-titulo">Tus datos ya están aquí<\/h2>/);
   assert.match(cartel, /Ferretería El Faro SpA ya está en Andes ERP/);
   // No promete «toda su historia»: el respaldo puede traer faltantes, y el cartel no los mira.
   assert.doesNotMatch(cartel, /toda su historia/);
@@ -306,7 +306,7 @@ test('?llego= con otro valor no es el del recorrido: sin cartel, y el inicio de 
   // Junto a otros parámetros, llego=1 sigue valiendo.
   const conAnio = await pedir(sitio, '/?anio=2025&llego=1');
   assert.match(conAnio.html, /<section class="llegada"[^>]* data-llegada>/);
-  assert.match(textoDe(conAnio.html, 'title'), /^Llegó tu empresa/);
+  assert.match(textoDe(conAnio.html, 'title'), /^Tus datos ya están aquí/);
 });
 
 test('con datos pero el aviso en otra fase que listo, ?llego=1 no muestra el cartel: los datos son los de antes', async () => {
@@ -366,7 +366,7 @@ test('«Borrar los datos» está en Configuración, no en el tablero; pide confi
   const respuesta = await fetch(`${sitio.url}/reiniciar`, { method: 'POST', redirect: 'manual', headers: { Origin: sitio.url } });
   assert.equal(respuesta.status, 303);
   assert.equal(respuesta.headers.get('location'), '/');
-  assert.equal(textoDe((await pedir(sitio)).html, 'h1'), 'Trae tu empresa desde el facturador gratuito');
+  assert.equal(textoDe((await pedir(sitio)).html, 'h1'), 'Activa tu facturación electrónica');
 });
 
 // --- Los conteos del menú --------------------------------------------------------------------------------

@@ -25,7 +25,7 @@
     if (!mensaje) return;
     if (mensaje.tipo === 'iniciar') {
       const nombre = mensaje.appearance && mensaje.appearance.nombre;
-      titulo.textContent = nombre ? `Trae tu empresa a ${nombre}` : 'Widget de prueba';
+      titulo.textContent = nombre ? `Tu facturación electrónica en ${nombre}` : 'Widget de prueba';
       estado.textContent = `Sesión ${mensaje.clientSecret ? 'recibida' : 'sin secreto'}.`;
       for (const boton of botones) boton.disabled = false;
       mandar('ready');

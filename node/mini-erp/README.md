@@ -40,13 +40,13 @@ En la prueba sirve cualquier texto, porque el aviso lo firma el CLI con ese mism
 ERP. Pero uno de menos de 8 caracteres aparece tal cual en la salida de «Simular el aviso». Para recibir el aviso
 de Enrolamiento, es el secreto de su suscripción de prueba ([Aviso real de prueba](#aviso-real-de-prueba)).
 
-1. Abra `http://localhost:3000`. El ERP está vacío, y su inicio es el onboarding: «Trae tu empresa desde el
-   facturador gratuito», con el widget ya montado y, al lado, cómo funciona.
+1. Abra `http://localhost:3000`. El ERP está vacío, y su inicio es el onboarding: «Activa tu
+   facturación electrónica», con el widget ya montado y, al lado, cómo funciona.
 2. Recorra el widget, como en el ejemplo `portability-widget`. Suba cualquier archivo `.pfx` o `.p12` de hasta
    75 KB, escriba cualquier contraseña y acepte el uso del certificado. Confirme los datos de ejemplo. Si el
    widget pide productos o servicios, agregue uno de cada uno con su precio en números. En cerca de un minuto el
    recorrido termina.
-3. La página pasa a **Esperando el aviso**. Pulse **Simular el aviso**: debajo aparecen el comando y su salida,
+3. La página pasa a **Estamos trayendo tus datos**. Pulse **Simular el aviso**: debajo aparecen el comando y su salida,
    línea por línea.
 4. Cuando el respaldo queda importado, la página vuelve al inicio con la empresa, «Ferretería El Faro SpA»
    (`11111111-1`): sus ventas y compras del período, el IVA, las ventas por mes, los mejores clientes, lo que
@@ -94,7 +94,7 @@ consola. El script apunta al puerto 3000. Si usted cambió `PUERTO`, la página 
 El respaldo de ejemplo es de «Ferretería El Faro SpA», un RUT sintético, con 20 ventas y 10 compras, su XML y su
 PDF, en el formato del respaldo real. Los documentos no tienen firma ni validez tributaria.
 
-El ERP importa un aviso solo si antes se creó una sesión, es decir, si ya pulsó **Traer mi empresa** y no borró
+El ERP importa un aviso solo si antes se creó una sesión, es decir, si ya abrió la activación (el inicio sin datos) y no borró
 los datos desde entonces, y si el RUT del aviso es el de la sesión. Otro aviso se responde con 200 y se ignora.
 
 ### Probar el aviso `respaldo.finalizado`
@@ -141,8 +141,8 @@ ERP toma el tamaño del `Content-Length` del archivo, con el mismo [tope](#el-ta
    `https://<su túnel>/webhooks/certificacion` para `certificacion.finalizada` y guarde. Copie el secreto de esa
    suscripción a `ENROLAMIENTO_WEBHOOK_SECRETO` y reinicie el ERP. La dirección sigue las reglas de una real:
    `https` pública, en el puerto 443.
-3. Pulse **Traer mi empresa** y recorra el widget. No pulse **Simular el aviso**. Uno o dos minutos después de
-   terminar el recorrido, Enrolamiento manda el aviso por el túnel, y la página pasa de **Esperando el aviso** al
+3. Abra el inicio y recorra el widget. No pulse **Simular el aviso**. Uno o dos minutos después de
+   terminar el recorrido, Enrolamiento manda el aviso por el túnel, y la página pasa de **Estamos trayendo tus datos** al
    inicio con la empresa.
 
 - **Un aviso de prueba nunca va a una suscripción real**, ni uno real a una de prueba.
@@ -204,8 +204,8 @@ portabilidad.on('progress', (e) => {
 | `listados`, `completos` | Cuántos documentos hay y cuántos están copiados. `null` mientras no se sabe, en `buscando` |
 | `proximo_intento` | Cuándo sale el próximo intento, con desfase (`2026-12-12T15:40:00-03:00`), o `null`. Puede venir en cualquier etapa |
 
-Llega cada vez que el avance cambia. El Mini ERP lo pinta sobre el widget, en el bloque `#avance` de la página
-«Traer empresa», con un `<progress>` nativo: «Copiando documentos desde el SII: 812 de 1.280». Lo muestra con el
+Llega cada vez que el avance cambia. El Mini ERP lo pinta sobre el widget, en el bloque `#avance` de
+la activación, con un `<progress>` nativo: «Copiando documentos desde el SII: 812 de 1.280». Lo muestra con el
 primer `progress` y lo oculta con `completed` o al pulsar **Reintentar**. Sin porcentaje ni tiempo estimado: la
 copia depende del SII. En `reintentando` agrega «Próximo intento a las 15:40», solo si esa hora no pasó.
 
@@ -344,10 +344,15 @@ Además de las de [`node/README.md`](../README.md#configuración):
 
 ## Las pantallas
 
+Están escritas para la empresa que contrató el ERP, no para quien lo integra: le hablan de activar su facturación
+electrónica, no del widget, del respaldo ni de los avisos. Lo de quien integra («Simular el aviso») sale solo en
+modo prueba y aparte. `GET /estado` no cambia; con `?para=pantalla` suma `mensaje`, el detalle en palabras de la
+empresa ([`views/reasons.mjs`](views/reasons.mjs)).
+
 Lo que la empresa ve después de traer sus datos: un tablero, las listas, las fichas, los documentos y un
 buscador. Hablan de la empresa, como un ERP de verdad: la portabilidad es la primera entrada (el inicio vacío
-es el widget, y al llegar los datos, el cartel de llegada); después, «Traer empresa» queda en el menú, debajo de
-Inicio, para volver a traerlos, y lo demás de la importación y la demostración está en Configuración. Si usted aloja el ERP para varias
+es el widget, y al llegar los datos, el cartel de llegada); después, «Facturación electrónica» queda en el menú, debajo de
+Inicio, para ver en qué quedó la activación, y lo demás de la importación y la demostración está en Configuración. Si usted aloja el ERP para varias
 empresas, pase en `config.cambiarDeEmpresa` la ruta donde se elige otra, y el menú suma «Cambiar de empresa» al pie. Es la interfaz del ERP ficticio, no la integración: muestra y busca lo que trajo el respaldo, sin crear
 ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles copiar](#los-archivos-y-cuáles-copiar)).
 
@@ -355,7 +360,7 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 |---|---|
 | `/` | El inicio. Sin datos, el onboarding: el widget montado ahí mismo, con «Cómo funciona» y lo que llega al lado; igual con un recorrido empezado, porque pedir la sesión ya lo anota y recargar no debe perder el widget. Mientras importa, qué falta y dónde seguirlo; si la importación falló, el motivo en palabras simples, qué hacer y el código para soporte (en real no ofrece reintentar, porque volver al widget no repite la copia). Con datos, el tablero de la empresa: su giro y comuna; ventas y compras, con cuánto cambiaron respecto del mismo período un año antes (si los datos lo cubren entero); IVA débito menos crédito; lo vendido a crédito, también como parte de las ventas; las ventas por mes, los mejores clientes, lo que más vende y los mejores proveedores |
 | `/?anio=2025` | Las cifras de un año. El selector de año aparece solo con más de un año de historia, y un año sin documentos se ignora |
-| `/?llego=1` | El tablero con el cartel «Llegó tu empresa», que se cierra con un enlace. El recorrido va acá al llegar el aviso. Solo con `llego=1` exacto y el aviso en «listo»: otro valor, o un aviso que espera, importa o falló, muestra el inicio de siempre. Sin datos, el estado que corresponde |
+| `/?llego=1` | El tablero con el cartel «Tus datos ya están aquí», que se cierra con un enlace. El recorrido va acá al llegar el aviso. Solo con `llego=1` exacto y el aviso en «listo»: otro valor, o un aviso que espera, importa o falló, muestra el inicio de siempre. Sin datos, el estado que corresponde |
 | `/ventas`, `/compras` | Los libros, de a 50 por página, sin las guías de despacho. Se filtran por tipo de documento, contraparte y mes, se ordenan por columna, y al pie va el total de lo filtrado, no solo de la página |
 | `/guias` | Las guías de despacho, emitidas y recibidas: trasladan mercadería, no son venta ni compra, así que no suman. Se filtran por emitidas o recibidas, contraparte y mes; el detalle de cada una sigue en `/ventas/<id>` o `/compras/<id>` |
 | `/clientes`, `/proveedores`, `/productos` | Los maestros, paginados y ordenables, con cuatro cifras arriba. Clientes y proveedores: cuántos están activos (un documento en los últimos 90 días), cuántos son nuevos (el primero en los últimos 12 meses), cuánto suman los cinco primeros y cuántos están en riesgo (sin documentos hace entre 91 y 365 días); se filtran por ese estado, y cada fila dice hace cuánto fue su último documento y su parte del total. Productos: lo vendido mes a mes en los últimos 12 meses, en un gráfico chico por fila, y su parte de lo vendido; se filtran por producto o servicio |
@@ -364,8 +369,8 @@ ni editar nada, y no hace falta copiarla a su sistema ([Los archivos, y cuáles 
 | `/productos/<código>` | La ficha: el precio en cada venta y su rango habitual (un precio muy lejos de los demás, como un $1 entre ventas de $800, se nombra aparte y no entra en el rango ni en el gráfico), su parte de lo vendido, quién más lo compra, los otros nombres con que aparece en los documentos y sus movimientos |
 | `/ventas/<id>`, `/compras/<id>` | El documento: el PDF (con la página al ancho, sin las miniaturas del visor, y «Abrir el PDF» aparte; en un teléfono, solo el botón), la línea de tiempo, las referencias en los dos sentidos, su contraparte y sus productos enlazados, el detalle, los totales y el XML plegado. En una compra, a cuánto la empresa compra cada producto y a cuánto lo vende |
 | `/buscar?q=…` | Lo que calza con la consulta, por grupo: clientes, proveedores, productos, ventas y compras. Busca por nombre, RUT con o sin puntos, folio o código, sin importar tildes ni mayúsculas |
-| `/recorrido` | Traer empresa: el widget, el avance de la copia, «Esperando el aviso» y «Simular el aviso». Tiene su entrada en el menú, debajo de Inicio, para volver a traer los datos |
-| `/configuracion` | La empresa (razón social, RUT, giro y comuna); los datos desde el SII: cuántos hay de cada cosa, lo que no entra en las cifras del inicio en toda la historia, los documentos que el SII no entregó y cómo quedó el catálogo; «Traer de nuevo desde el SII», un recorrido en curso, una importación o un error; el modo de la demostración y «Borrar los datos» |
+| `/recorrido` | Facturación electrónica. Sin datos, la activación, igual que el inicio: el widget, el avance de la copia, la espera de los datos y, en modo prueba, «Simular el aviso». Con datos, en qué quedó; el widget se abre solo al pedirlo (`?abrir=1`), porque montarlo crea una sesión y puede ofrecer pasos ante el SII |
+| `/configuracion` | La empresa (razón social, RUT, giro y comuna); los datos desde el SII: cuántos hay de cada cosa, lo que no entra en las cifras del inicio en toda la historia, los documentos que el SII no entregó y cómo quedó el catálogo; «Ver la activación», un recorrido en curso, una importación o un error; el modo de la demostración y «Borrar los datos» |
 
 Los filtros, el orden y la página van en la dirección, como `GET`:
 `/ventas?tipo=33&contraparte=22222222-2&mes=2026-05&orden=fecha&sentido=desc&pagina=2`. En ventas y compras,
@@ -602,10 +607,10 @@ está en [`e2e/REVISION-MANUAL.md`](e2e/REVISION-MANUAL.md).
 | `No cargó el script del widget (enrolamiento.js)…` | El navegador no pudo bajar el script del widget | Revise su conexión, los bloqueadores de contenido y `ENROLAMIENTO_WIDGET`, si la definió |
 | `Falta MINI_ERP_RUT en el .env, o no es un RUT válido…` | Modo real sin el RUT de la empresa, o con un dígito verificador que no corresponde | Defina `MINI_ERP_RUT` y reinicie el ERP |
 | `El comando terminó con el código 2.` | Falta `ENROLAMIENTO_WEBHOOK_SECRETO`, o el comando está mal escrito | La salida dice cuál. Complete el `.env` y reinicie el ERP |
-| El comando espera 120 s y termina con el código 1 | El ERP ignoró el aviso: no se había creado una sesión | Pulse **Traer mi empresa** y recorra el widget antes de mandar el aviso |
+| El comando espera 120 s y termina con el código 1 | El ERP ignoró el aviso: no se había creado una sesión | Abra el inicio y recorra el widget antes de mandar el aviso |
 | `No está instalado el paquete enrolamiento…` | Falta instalar el SDK | `npm install`, desde `node/` |
 | `El respaldo pesa … bytes: este ejemplo importa hasta 52428800.` o `El respaldo pasa el tope de 52428800 bytes.` | El respaldo pasa el tope del ejemplo | Vea [El tamaño: en memoria o por partes](#el-tamaño-en-memoria-o-por-partes) |
-| Con la suscripción de prueba, la página sigue en **Esperando el aviso** más de dos minutos después del recorrido | El aviso no llegó al ERP: el túnel no está arriba, la dirección registrada no termina en `/webhooks/certificacion`, o la suscripción no está en el grupo **De prueba**. Si llegó con otro secreto, la consola dice `Aviso rechazado en /webhooks/certificacion` | Revise el túnel, la dirección y `ENROLAMIENTO_WEBHOOK_SECRETO`, y reinicie el ERP. Enrolamiento reintenta la entrega: el último intento sale unas 32,6 horas después del primero |
+| Con la suscripción de prueba, la página sigue en **Estamos trayendo tus datos** más de dos minutos después del recorrido | El aviso no llegó al ERP: el túnel no está arriba, la dirección registrada no termina en `/webhooks/certificacion`, o la suscripción no está en el grupo **De prueba**. Si llegó con otro secreto, la consola dice `Aviso rechazado en /webhooks/certificacion` | Revise el túnel, la dirección y `ENROLAMIENTO_WEBHOOK_SECRETO`, y reinicie el ERP. Enrolamiento reintenta la entrega: el último intento sale unas 32,6 horas después del primero |
 | `La url del respaldo no es de la API configurada…` | En modo real llegó un aviso con una URL local, como el del CLI | En modo real, el aviso lo manda Enrolamiento |
 | `Abra el ERP en http://localhost:3000.` (403) | El pedido llegó con otro `Host`: por un túnel, o con un nombre que no es `localhost` ni `127.0.0.1` | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió. Por el túnel solo llegan los avisos |
 | `Solo se borran los datos desde el propio ERP.` o `Solo se crea la sesión desde el propio ERP.` | La página se abrió desde otra dirección | Abra el ERP en `http://localhost:3000` o `http://127.0.0.1:3000`, con su `PUERTO` si lo cambió |

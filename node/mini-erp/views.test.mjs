@@ -164,7 +164,7 @@ test('el inicio con datos muestra la empresa, y el menú cuántos hay de cada co
   assert.equal(respuesta.status, 200);
   assert.ok(html.includes('Ferretería El Faro SpA'));
   assert.ok(html.includes(RUT));
-  assert.ok(!html.includes('Trae tu empresa desde el facturador gratuito'));
+  assert.ok(!html.includes('Activa tu facturación electrónica'));
   for (const { ruta, cuantas } of LISTAS) {
     assert.match(html, new RegExp(`<a href="${ruta}">(?:<svg[\\s\\S]*?</svg>)?<span class="menu-texto">[^<]+</span><span class="menu-cuenta"><span class="solo-lectores">, </span>${cuantas}</span></a>`), ruta);
   }
@@ -286,19 +286,19 @@ test('con el almacén vacío, las listas llevan al inicio', async () => {
     assert.equal(respuesta.headers.get('location'), '/');
   }
   assert.equal((await fetch(`${sitios.vacio}/ventas/${VENTA}`, { redirect: 'manual' })).status, 404);
-  assert.ok((await pagina('/', sitios.vacio)).html.includes('Trae tu empresa desde el facturador gratuito'));
+  assert.ok((await pagina('/', sitios.vacio)).html.includes('Activa tu facturación electrónica'));
 });
 
-test('Esperando el aviso dice cuánto suele tardar', async () => {
-  const { respuesta, html } = await pagina('/recorrido');
+test('la espera de los datos dice cuánto suele tardar', async () => {
+  const { respuesta, html } = await pagina('/recorrido', sitios.vacio);
   assert.equal(respuesta.status, 200);
   const esperando = /<section id="esperando"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
-  assert.match(esperando, /<h2>Esperando el aviso<\/h2>/);
-  assert.ok(esperando.includes('Suele llegar en uno o dos minutos.'), esperando);
+  assert.match(esperando, /<h2>Estamos trayendo tus datos<\/h2>/);
+  assert.ok(/suele tardar uno\s+o dos minutos/.test(esperando), esperando);
 });
 
 test('el bloque del avance viene oculto, con su texto anunciable y una barra <progress> nativa', async () => {
-  const { html } = await pagina('/recorrido');
+  const { html } = await pagina('/recorrido', sitios.vacio);
   const avance = /<section id="avance"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
   assert.match(avance, /^<section [^>]*aria-labelledby="avance-titulo"[^>]*hidden>/);
   assert.match(avance, /<p id="avance-texto" role="status"><\/p>/);
@@ -325,7 +325,7 @@ test('«Empezar de nuevo» borra lo importado solo con POST desde el mismo ERP',
   assert.equal(respuesta.status, 303);
   assert.equal(respuesta.headers.get('location'), '/');
   const { html } = await pagina('/', sitio);
-  assert.ok(html.includes('Trae tu empresa desde el facturador gratuito'));
+  assert.ok(html.includes('Activa tu facturación electrónica'));
   assert.equal((await fetch(`${sitio}/ventas`, { redirect: 'manual' })).status, 303);
 });
 

@@ -104,22 +104,22 @@ function estadoDelAviso(config, estado, hayDatos) {
   const fase = estado?.fase;
   if (fase === 'esperando') {
     return `          <div class="aviso" role="status">
-            <p>${hayDatos ? 'Hay una actualización pendiente desde el SII. Cuando termine, estos datos se reemplazan por los nuevos.' : 'La empresa todavía no termina de traer sus datos desde el SII.'}</p>
-            <a class="boton boton-chico" href="/recorrido">Seguirla</a>
+            <p>${hayDatos ? 'Hay una actualización pendiente desde el SII. Cuando termine, estos datos se reemplazan por los nuevos.' : 'Todavía no terminas de activar tu facturación electrónica.'}</p>
+            <a class="boton boton-chico" href="/recorrido?abrir=1">Continuar</a>
           </div>
 `;
   }
   if (fase === 'importando') {
     return `          <div class="aviso" role="status">
-            <p>Llegó el aviso y se están importando los datos.${hayDatos ? ' Hasta que termine, se ven los anteriores.' : ''}</p>
-            <a class="boton boton-chico" href="/recorrido">Ver el avance</a>
+            <p>Tus datos llegaron y los estamos cargando.${hayDatos ? ' Hasta que termine, ves los anteriores.' : ''}</p>
+            <a class="boton boton-chico" href="/configuracion">Revisar de nuevo</a>
           </div>
 `;
   }
   if (fase === 'error') {
     return `          <div class="aviso aviso-error" role="alert">
-            <p><strong>La última importación falló:</strong> ${escapar(motivoEnClaro(estado.detalle).texto)}${hayDatos ? ' Se ven los datos anteriores.' : ''}</p>
-${config.modo === 'real' ? '' : '            <a class="boton boton-chico" href="/recorrido">Reintentar</a>\n'}          </div>
+            <p><strong>No pudimos traer tus datos:</strong> ${escapar(motivoEnClaro(estado.detalle).texto)}${hayDatos ? ' Ves los datos anteriores.' : ''}</p>
+${config.modo === 'real' ? '' : '            <a class="boton boton-chico" href="/recorrido?abrir=1">Reintentar</a>\n'}          </div>
 `;
   }
   return '';
@@ -170,11 +170,11 @@ export function paginaConfiguracion(config, { importacion = null, estado = null,
 ${empresaHtml}        <section class="tarjeta seccion config-datos" aria-labelledby="config-datos">
           <div class="config-cabeza">
             <h2 class="tarjeta-titulo" id="config-datos">Datos desde el SII</h2>
-            <a class="boton${hayDatos ? '' : ' boton-primario'}" href="/recorrido">${hayDatos ? 'Traer de nuevo desde el SII' : 'Traer mi empresa'}</a>
+            <a class="boton${hayDatos ? '' : ' boton-primario'}" href="/recorrido">${hayDatos ? 'Ver la activación' : 'Activar mi facturación electrónica'}</a>
           </div>
           <p>${hayDatos
-            ? `Los datos de ${escapar(razon ?? 'la empresa')} vienen del facturador gratuito del SII, traídos con Enrolamiento al certificar la empresa.`
-            : `Todavía no hay datos. Con Enrolamiento, la empresa certifica su facturación electrónica sin salir de ${escapar(config.marca.nombre)}, y lo que tenía en el facturador gratuito del SII llega solo.`}</p>
+            ? `Los datos de ${escapar(razon ?? 'tu empresa')} vienen del facturador gratuito del SII: llegaron al activar tu facturación electrónica.`
+            : `Todavía no hay datos. Al activar tu facturación electrónica, lo que tenías en el facturador gratuito del SII llega solo a ${escapar(config.marca.nombre)}.`}</p>
 ${estadoDelAviso(config, estado, hayDatos)}${conteosHtml}${hayDatos ? `${fueraDeLasCifras(importacion)}${faltantes(importacion.faltantes)}${catalogo(importacion.catalogo)}` : ''}        </section>
         <section class="tarjeta seccion" aria-labelledby="config-demo">
           <h2 class="tarjeta-titulo" id="config-demo">Demostración</h2>

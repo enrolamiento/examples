@@ -1,4 +1,4 @@
-// El recorrido: monta el widget con la marca del ERP y, al terminar, muestra «Esperando el aviso».
+// El recorrido: monta el widget con la marca del ERP y, al terminar, muestra la espera de los datos.
 // Es un script clásico, no un módulo: `Enrolamiento` lo dejó global el script del widget.
 //
 // Lo que este archivo pinta es solo la presentación del ERP alrededor del widget: el esqueleto mientras
@@ -46,9 +46,9 @@ async function empezar() {
   if (typeof Enrolamiento !== 'function') {
     cargando.hidden = true;
     seccionWidget.hidden = true;
-    mostrarError(
-      'No cargó el script del widget (enrolamiento.js). Revise su conexión, un bloqueador de contenido o ENROLAMIENTO_WIDGET en el .env, y recargue la página.',
-    );
+    mostrarError('No pudimos abrir la activación. Revisa tu conexión o tu bloqueador de contenido, y recarga la página.');
+    // Para quien integra.
+    console.info('No cargó el script del widget (enrolamiento.js): revise ENROLAMIENTO_WIDGET en el .env.');
     return;
   }
   let clientSecret;
@@ -59,7 +59,7 @@ async function empezar() {
       // Sin sesión, el recuadro del widget quedaría vacío: se oculta hasta «Reintentar».
       cargando.hidden = true;
       seccionWidget.hidden = true;
-      mostrarError(`No se pudo crear la sesión. ${error.message}`);
+      mostrarError(`No pudimos abrir la activación. ${error.message}`);
     }
     return;
   }
@@ -102,7 +102,7 @@ async function empezar() {
     try {
       portabilidad.update({ clientSecret: await pedirSesion('/sesion?seguir=1') });
     } catch (error) {
-      mostrarError(`No se pudo renovar la sesión. ${error.message}`);
+      mostrarError(`No pudimos continuar la activación. ${error.message}`);
     }
   });
 
@@ -183,7 +183,7 @@ const A_MANO =
 // Al llegar, el inicio. Se va un momento después de pintar la marca verde, para que se vea; el enlace
 // sirve a quien no quiere esperar.
 const PAUSA_AL_LLEGAR = 1200;
-// El inicio con el cartel «Llegó tu empresa». La misma dirección para el enlace y para la ida sola: el
+// El inicio con el cartel «Tus datos ya están aquí». La misma dirección para el enlace y para la ida sola: el
 // servidor muestra el cartel solo con llego=1, y ui.js se lo quita a la dirección para que no se repita.
 const INICIO_AL_LLEGAR = '/?llego=1';
 // Las líneas del CLI entran de a una, con esta pausa. Con movimiento reducido entran todas juntas.
@@ -198,10 +198,10 @@ const detalleEspera = document.querySelector('#esperando-detalle');
 
 // El título y el color del punto en cada fase. Una fase que no está en la tabla se pinta como esperando.
 const TITULO_DE_FASE = {
-  esperando: 'Esperando el aviso',
-  importando: 'Importando el respaldo…',
-  error: 'No se importó el respaldo',
-  listo: `Llegó el respaldo: la empresa ya está en ${marca.nombre}`,
+  esperando: 'Estamos trayendo tus datos',
+  importando: 'Estamos cargando tus datos…',
+  error: 'No pudimos traer tus datos',
+  listo: `Tus datos ya están en ${marca.nombre}`,
 };
 
 let consulta = null;
@@ -236,7 +236,7 @@ function pintarDetalle(texto, esError) {
 }
 
 // Arma el panel una vez. `simulable` es el modo prueba: el estado trae la simulación. En modo real no hay
-// nada que pulsar: dónde seguir el aviso ya lo dice la página.
+// nada que pulsar: los datos llegan solos.
 function armarPanel(simulable) {
   panel = {};
   if (!simulable) return;
@@ -264,7 +264,8 @@ function armarPanel(simulable) {
   const mensaje = crear('p', 'simular-mensaje');
   mensaje.setAttribute('role', 'status');
   raiz.append(
-    crear('p', 'tenue', 'En la prueba el aviso lo manda la línea de comandos del SDK. Pulse el botón, o corra el comando en otra terminal.'),
+    crear('p', 'recorrido-simular-titulo', 'Solo en modo prueba, para quien integra'),
+    linea('Los datos llegan con un aviso firmado de Enrolamiento, no con esta pantalla. En la prueba lo manda usted, con el botón o con el comando en otra terminal. El aviso: ', 'certificacion.finalizada'),
     fila,
     linea('El botón le pide al servidor del ERP que corra el CLI del SDK, que firma el aviso con su secreto y deja el respaldo de ejemplo para descargar: ', COMANDO),
     cli,
@@ -360,8 +361,8 @@ function pintarSimulacion(simulacion) {
 function llegar(estado) {
   clearInterval(consulta);
   pintarFase('listo');
-  pintarDetalle(estado.detalle, false);
-  const ver = crear('a', 'boton recorrido-ver', `Ver la empresa en ${marca.nombre}`);
+  pintarDetalle(estado.mensaje, false);
+  const ver = crear('a', 'boton recorrido-ver', 'Ver mis datos');
   ver.href = INICIO_AL_LLEGAR;
   acciones.append(ver);
   setTimeout(() => location.assign(INICIO_AL_LLEGAR), PAUSA_AL_LLEGAR);
@@ -371,12 +372,12 @@ async function consultarEstado() {
   const miConsulta = ++ultimaConsulta;
   let estado;
   try {
-    const respuesta = await fetch('/estado', { cache: 'no-store' });
+    const respuesta = await fetch('/estado?para=pantalla', { cache: 'no-store' });
     if (!respuesta.ok) throw new Error(String(respuesta.status));
     estado = await respuesta.json();
   } catch {
     if (miConsulta !== ultimaConsulta) return;
-    pintarDetalle('No se pudo consultar el estado del ERP. ¿Sigue corriendo el servidor?', true);
+    pintarDetalle('No pudimos revisar en qué van tus datos. Lo intentamos de nuevo en unos segundos.', true);
     return;
   }
   if (miConsulta !== ultimaConsulta) return;
@@ -386,7 +387,7 @@ async function consultarEstado() {
   }
   if (!panel) armarPanel(estado.simulacion !== undefined);
   pintarFase(estado.fase);
-  pintarDetalle(estado.detalle, estado.fase === 'error');
+  pintarDetalle(estado.mensaje, estado.fase === 'error');
   if (estado.simulacion && panel.boton) pintarSimulacion(estado.simulacion);
 }
 
