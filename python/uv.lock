@@ -13,11 +13,11 @@ wheels = [
 
 [[package]]
 name = "enrolamiento"
-version = "0.1.0"
+version = "0.3.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/af/ee/287b49e2ed1d93dc3a33591c7f2ed7d2e75dfa27bbce16ab4c2af0c26e44/enrolamiento-0.1.0.tar.gz", hash = "sha256:065ad82788acf6eaac31f64b1bb91b9284d2b1f523dcbf299a13bb182d488f6b", size = 224590, upload-time = "2026-12-10T12:55:06.564Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/cf/753998a5c1078c46cb1196255b7c614d6a713262bc9997138c0d7221e517/enrolamiento-0.3.1.tar.gz", hash = "sha256:49935f600d93f6b348e40651179d23207b0510f72c28247a8f90b23ee87a92ca", size = 227510, upload-time = "2026-12-13T15:05:04.758Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/64/dd/bf37091a097b5b96254538f9488e3935d2879afb404fd52a404204025158/enrolamiento-0.1.0-py3-none-any.whl", hash = "sha256:4d0e63cd1bafa94827ad3237e1ea73c0c62a7bcd9eba1244c731aaa30e7c0162", size = 90364, upload-time = "2026-12-10T12:55:05.379Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/67/e63c00fb5d6793c4e32dc132bb6761681f9a31a35319872468128fee5f74/enrolamiento-0.3.1-py3-none-any.whl", hash = "sha256:786d11786f066a2ed2cadef22aa2c38eb7b148d791ac2e1fb395a26185309d6b", size = 91839, upload-time = "2026-12-13T15:05:03.475Z" },
 ]
 
 [[package]]
@@ -34,7 +34,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "enrolamiento", specifier = "==0.1.0" }]
+requires-dist = [{ name = "enrolamiento", specifier = "==0.3.1" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.2,<10" }]

@@ -6,7 +6,7 @@ description = "Ejemplos en Python de la API de Enrolamiento, sobre el SDK oficia
 requires-python = ">=3.11"
 license = "MIT"
 # Fijado exacto, como en php/composer.json: Dependabot sube la versión con un pull request que corre las pruebas.
-dependencies = ["enrolamiento==0.1.0"]
+dependencies = ["enrolamiento==0.3.1"]
 
 [dependency-groups]
 dev = ["pytest>=9.2,<10"]
